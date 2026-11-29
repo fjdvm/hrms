@@ -1,45 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Eye, Loader2, Pencil, TriangleAlert } from "lucide-react";
+import { Eye, Loader2, Pencil, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
 import { SECTION_FORMS, idsToValues, sectionPayload, validateSection, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
-import { WEEKDAYS, formatWorkingDays, parseWorkingDays, serializeWorkingDays } from "@/lib/validators/weekdays";
-
-const INPUT_BOX = "h-[40px] w-full rounded-lg border-[#e4e4e7] px-[12px] py-[9px] text-sm shadow-none";
-const ERROR_COLOUR = "text-[#9a3412]";
-const ERROR_BORDER = "border-[#9a3412]";
-
-/** Working days: a field that reads "Mon, Tue, Wed" and opens a short list of days to tick. Held as "1,2,3". */
-function WorkingDaysField({ id, value, disabled, invalid, describedBy, onChange }: { id: string; value: string; disabled: boolean; invalid: boolean; describedBy?: string; onChange: (value: string) => void }) {
-  const days = parseWorkingDays(value) ?? [];
-  const toggle = (day: number, on: boolean) => onChange(serializeWorkingDays(on ? [...days, day] : days.filter((d) => d !== day)));
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button type="button" id={id} disabled={disabled} aria-describedby={describedBy}
-          className={`flex ${INPUT_BOX} items-center border bg-white text-left disabled:opacity-50 ${invalid ? ERROR_BORDER : ""}`}>
-          {days.length ? formatWorkingDays(days) : <span className="text-zinc-400">Choose days</span>}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-[220px] flex-col gap-[8px] p-[12px]">
-        {WEEKDAYS.map(({ day, short }) => (
-          <label key={day} className="flex cursor-pointer items-center gap-[8px] text-sm">
-            <Checkbox checked={days.includes(day)} onCheckedChange={(on) => toggle(day, on === true)} aria-label={short} />
-            {short}
-          </label>
-        ))}
-      </PopoverContent>
-    </Popover>
-  );
-}
+import { ERROR_BORDER, ERROR_COLOUR, INPUT_BOX } from "./edit-field-styles";
+import { WorkingDaysField } from "./working-days-field";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
@@ -80,7 +51,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
           : f.kind === "days"
             ? <WorkingDaysField id={id} value={values[f.name] ?? ""} disabled={pending} invalid={hasError} describedBy={describedBy} onChange={(value) => set(f.name, value)} />
             : <Input {...common} type={f.kind === "date" ? "date" : f.kind === "time" ? "time" : f.kind === "number" ? "number" : "text"} inputMode={f.kind === "number" ? "numeric" : undefined}
-              className={shift ? `${INPUT_BOX} ${hasError ? ERROR_BORDER : ""}` : undefined} onChange={e => set(f.name, e.target.value)} />}
+              placeholder={f.placeholder} className={`${INPUT_BOX} ${hasError ? ERROR_BORDER : ""}`} onChange={e => set(f.name, e.target.value)} />}
         {hasError && <p id={`${id}-error`} role="alert" className={`text-xs ${shift ? ERROR_COLOUR : "text-destructive"}`}>{errors[f.name]}</p>}
         {f.help && <p id={`${id}-help`} className="text-xs text-zinc-500">{f.help}</p>}
       </div>
@@ -88,18 +59,18 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col">
-      <div className="grid gap-[14px] px-[24px] py-[20px] sm:grid-cols-2">
+    <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className="grid min-h-0 flex-1 gap-[14px] overflow-y-auto px-[24px] py-[20px] sm:grid-cols-2">
         {spec.fields.map(fieldFor)}
         {spec.effectiveDate && (
           <div className="flex flex-col gap-[6px] sm:col-span-2">
             <label htmlFor={`edit-${section}-effective`} className="text-[13px] font-medium text-zinc-800">Effective date</label>
-            <Input id={`edit-${section}-effective`} type="date" value={values.effectiveDate} disabled={pending} onChange={e => set("effectiveDate", e.target.value)} />
+            <Input id={`edit-${section}-effective`} type="date" value={values.effectiveDate} disabled={pending} className={INPUT_BOX} onChange={e => set("effectiveDate", e.target.value)} />
             {errors.effectiveDate ? <p role="alert" className="text-xs text-destructive">{errors.effectiveDate}</p>
               : <p className="text-xs text-zinc-500">{effectiveHint ?? "When a change to position, department, branch, employment type, reports to or pay takes effect. Defaults to today."}</p>}
           </div>
         )}
-        {spec.notice && (
+        {spec.notice && (spec.noticeWhen?.(values) ?? true) && (
           <div role="note" className="flex items-start gap-[8px] rounded-lg bg-[#fdf1d8] px-[12px] py-[10px] sm:col-span-2">
             <TriangleAlert aria-hidden className="mt-[2px] size-[16px] shrink-0 text-[#8a5a00]" />
             <p className="text-[13px] leading-[19px] text-[#8a5a00]">{spec.notice}</p>
@@ -107,7 +78,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
         )}
         {failure && <p role="alert" className="text-sm text-destructive sm:col-span-2">{failure}</p>}
       </div>
-      <div className="flex items-center justify-end gap-sm border-t border-[#ebebeb] bg-zinc-50 px-[24px] py-[14px]">
+      <div className="flex shrink-0 items-center justify-end gap-sm border-t border-[#ebebeb] bg-zinc-50 px-[24px] py-[14px]">
         {spec.footnote && <p className="mr-auto text-xs text-zinc-500">{spec.footnote}</p>}
         <DialogClose asChild><Button type="button" variant="outline" disabled={pending} className="h-auto rounded-lg border-zinc-200 px-[16px] py-[9px] shadow-none">Cancel</Button></DialogClose>
         <Button type="submit" disabled={pending} className="h-auto rounded-lg bg-[#5b2a86] px-[16px] py-[9px]">{pending && <Loader2 className="animate-spin" />}Save changes</Button>
@@ -140,12 +111,18 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
           : <Button variant="outline" aria-label={`Edit ${SECTION_FORMS[section].title}`} className="h-auto gap-[6px] rounded-lg border-[#e6e1ee] px-[12px] py-[6px] text-[13px] shadow-none"><Pencil className="size-[14px]" />{label}</Button>}
       </DialogTrigger>
       <DialogContent showClose={false} overlayClassName="bg-[rgba(18,13,26,0.45)]"
-        className="w-[calc(100vw-32px)] max-w-[580px] gap-0 rounded-2xl border-0 p-0 shadow-[0_20px_24px_rgba(0,0,0,0.2)] sm:max-w-[580px] sm:rounded-2xl sm:p-0 md:max-w-[580px] lg:max-w-[580px]">
-        <div className="flex flex-col gap-[3px] border-b border-[#ebebeb] pb-[16px] pl-[24px] pr-[18px] pt-[20px]">
-          <DialogTitle className="text-[17px] font-semibold leading-[normal] tracking-normal text-foreground">Edit {SECTION_FORMS[section].title.toLowerCase()}</DialogTitle>
-          <DialogDescription className="text-[13px] leading-[normal] text-zinc-500">
-            {needsReveal ? "Opening this shows the full numbers and is recorded in the activity log." : section === "employment" && subject ? subject : "Changes are recorded in the activity log."}
-          </DialogDescription>
+        className="flex w-[calc(100vw-32px)] max-w-[580px] flex-col gap-0! overflow-hidden rounded-2xl border-0 p-0! shadow-[0_20px_24px_rgba(0,0,0,0.2)] sm:max-w-[580px] sm:rounded-2xl sm:p-0! md:max-w-[580px] lg:max-w-[580px] max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:max-h-[92dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-2xl">
+        {/* Phone: a bottom sheet. The header and the footer stay put and only the fields scroll. From `sm` up it is the centred dialog it was. */}
+        <div className="flex shrink-0 items-start justify-between gap-[12px] border-b border-[#ebebeb] pb-[16px] pl-[24px] pr-[18px] pt-[20px]">
+          <div className="flex min-w-0 flex-col gap-[3px]">
+            <DialogTitle className="text-[17px] font-semibold leading-[normal] tracking-normal text-foreground">Edit {SECTION_FORMS[section].title.toLowerCase()}</DialogTitle>
+            <DialogDescription className="text-[13px] leading-[normal] text-zinc-500">
+              {needsReveal ? "Opening this shows the full numbers and is recorded in the activity log." : section === "employment" && subject ? subject : "Changes are recorded in the activity log."}
+            </DialogDescription>
+          </div>
+          <DialogClose asChild>
+            <button type="button" aria-label="Close" className="-mr-[4px] -mt-[2px] shrink-0 rounded-md p-[6px] text-zinc-500 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X aria-hidden className="size-[18px]" /></button>
+          </DialogClose>
         </div>
         {ready ? <Form employeeId={employeeId} section={section} initial={loaded ?? initial} onDone={() => change(false)} />
           : <p role={loadError ? "alert" : "status"} className={`px-[24px] py-[28px] text-sm ${loadError ? "text-destructive" : "text-zinc-500"}`}>{loadError ?? "Loading…"}</p>}

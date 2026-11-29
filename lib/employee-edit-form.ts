@@ -2,7 +2,7 @@ import type { EmployeeDetail, EmployeeSection, GovernmentIds } from "./employees
 import { isAfter, isClockTime } from "./validators/time";
 import { parseWorkingDays } from "./validators/weekdays";
 
-export type FieldSpec = { name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "time" | "days"; required?: boolean; help?: string };
+export type FieldSpec = { name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "time" | "days"; required?: boolean; help?: string; placeholder?: string };
 export type EditSection = EmployeeSection | "governmentIds";
 export type FormValues = Record<string, string>;
 export type FormErrors = Record<string, string>;
@@ -12,14 +12,17 @@ export const SHIFT_FIELDS = ["shiftStart", "shiftEnd", "workingDays"] as const;
 export const SHIFT_ORDER_MESSAGE = "Shift end must be after shift start. Overnight shifts are not supported yet.";
 export const NO_SHIFT_NOTICE = "An employee with no shift is not scored in Performance until HR sets one.";
 
-export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSpec[]; effectiveDate?: boolean; notice?: string; footnote?: string }> = {
+/** True while all three shift fields are empty, so the no-shift notice shows only then and follows what HR types. A half-filled shift gets field errors instead. */
+export const hasNoShift = (values: FormValues) => SHIFT_FIELDS.every((name) => (values[name] ?? "").trim() === "");
+
+export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSpec[]; effectiveDate?: boolean; notice?: string; noticeWhen?: (values: FormValues) => boolean; footnote?: string }> = {
   personal: { title: "Personal information", fields: [
     { name: "name", label: "Full name", required: true }, { name: "birthday", label: "Birthday", kind: "date" },
     { name: "sex", label: "Sex" }, { name: "civilStatus", label: "Civil status" }, { name: "mobile", label: "Mobile" },
     { name: "email", label: "Email", required: true }, { name: "homeAddress", label: "Home address", kind: "textarea" },
   ] },
-  employment: { title: "Employment", effectiveDate: true, notice: NO_SHIFT_NOTICE, footnote: "Saved to the employee history.", fields: [
-    { name: "position", label: "Position", required: true }, { name: "department", label: "Department" },
+  employment: { title: "Employment", effectiveDate: true, notice: NO_SHIFT_NOTICE, noticeWhen: hasNoShift, footnote: "Saved to the employee history.", fields: [
+    { name: "position", label: "Position", required: true }, { name: "department", label: "Department", placeholder: "Not set" },
     { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true },
     { name: "startDate", label: "Start date", kind: "date", required: true }, { name: "probationEndDate", label: "Probation ends", kind: "date" },
     { name: "reportsTo", label: "Reports to", required: true },
