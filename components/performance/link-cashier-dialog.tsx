@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
@@ -8,9 +9,13 @@ import { Input } from "@/components/ui/input";
 import { linkPosCashier } from "@/app/(hrms)/performance/actions";
 import type { LinkCandidate, PosAccountNeedingLink } from "@/lib/performance";
 import { pesos } from "@/lib/performance-pos-import-terms";
+import { NO_CASHIER_NOTICE, NOT_A_CASHIER_REASON } from "@/lib/performance-pos-links-terms";
 import { accountsTag, canChoose, checkLinkForm, disabledReason, filterCandidates, monthsCovered, REASON_OPTIONS } from "@/lib/performance-pos-links-form";
 import { cn } from "@/lib/utils";
 import { BOX, Callout, DialogActions, DialogBody, DialogFrame, FieldLabel, Help } from "./dialog-frame";
+
+/** The notice around its one link to KPI Setup. */
+const [NOTICE_BEFORE, NOTICE_AFTER] = NO_CASHIER_NOTICE.split("KPI Setup");
 
 /** The account's name as HR recognises it: the Portal's, or the staff number alone when the Portal has none. */
 export const accountTitle = (account: PosAccountNeedingLink) => account.name ?? (account.staffNumber ? `Staff no. ${account.staffNumber}` : "POS account");
@@ -26,6 +31,7 @@ function Form({ account, candidates, onLinked }: { account: PosAccountNeedingLin
   const [pending, start] = useTransition();
   const matches = useMemo(() => filterCandidates(candidates, chosen ? "" : search), [candidates, chosen, search]);
   const state = checkLinkForm(chosen, reason);
+  const noCashiers = candidates.length > 0 && candidates.every((candidate) => !candidate.cashier);
 
   const choose = (candidate: LinkCandidate) => {
     if (!canChoose(candidate)) return;
@@ -65,6 +71,13 @@ function Form({ account, candidates, onLinked }: { account: PosAccountNeedingLin
               className={cn(BOX, "pr-[36px]", listOpen && "border-[#5b2a86]")} />
             <ChevronDown aria-hidden className="pointer-events-none absolute right-[12px] top-1/2 size-4 -translate-y-1/2 text-zinc-500" />
           </div>
+          {noCashiers && (
+            <p id="link-no-cashiers" className="text-xs text-zinc-500">
+              {NOTICE_BEFORE}
+              <Link href="/performance/kpis" className="font-semibold text-[#5b2a86] underline-offset-2 hover:underline">KPI Setup</Link>
+              {NOTICE_AFTER}
+            </p>
+          )}
           {listOpen && (
             <ul id="link-employee-list" role="listbox" aria-label="Employees" className="overflow-hidden rounded-lg border border-[#e4e4e7] bg-white">
               {matches.length === 0 && <li className="px-[14px] py-[12px] text-sm text-zinc-500">No employee matches.</li>}
@@ -78,6 +91,7 @@ function Form({ account, candidates, onLinked }: { account: PosAccountNeedingLin
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className={cn("text-sm font-medium", why ? "text-zinc-400" : "text-foreground")}>{candidate.name}</span>
                         <span className={cn("text-xs", why ? "text-zinc-400" : "text-zinc-500")}>{candidate.employeeNumber} · {candidate.position} · {candidate.branch}</span>
+                        {why && <span className="text-xs text-zinc-400">{NOT_A_CASHIER_REASON}</span>}
                       </span>
                       {why ? <span className="shrink-0 rounded-full bg-[#f4f4f5] px-[10px] py-[3px] text-xs text-zinc-400">{why}</span>
                         : tag && <span className="shrink-0 text-xs font-semibold text-[#5b2a86]">{tag}</span>}
