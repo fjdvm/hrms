@@ -145,11 +145,11 @@ describe("opening an Evaluation period", () => {
 
 describe("the company calendar", () => {
   it("keeps non-working dates with a name, a type, optional notes and who added them", async () => {
-    const holiday = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    const holiday = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
     await performance().addNonWorkingDate({ date: "2026-11-02", name: "  Inventory   closure ", type: "Closure", notes: "  Stock count, all branches  " });
     await performance().addNonWorkingDate({ date: "2026-12-24", name: "Company outing (Antipolo)", type: "Other", notes: "" });
 
-    expect(holiday).toMatchObject({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", notes: null, addedByName: "Ada Okafor" });
+    expect(holiday).toMatchObject({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular", notes: null, addedByName: "Ada Okafor" });
     expect(await performance().listNonWorkingDates()).toEqual([
       expect.objectContaining({ date: "2026-11-02", name: "Inventory closure", type: "Closure", notes: "Stock count, all branches" }),
       expect.objectContaining({ date: "2026-11-30", name: "Bonifacio Day" }),
@@ -159,7 +159,7 @@ describe("the company calendar", () => {
   });
 
   it("does not add the same date twice, however it is written, and says which entry has it", async () => {
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
     const again = await problem(performance().addNonWorkingDate({ date: "2026-11-30", name: "Another name", type: "Closure" }));
     expect(again.problem).toBe("date-taken");
@@ -169,7 +169,7 @@ describe("the company calendar", () => {
   });
 
   it("refuses a bad date, name, type or notes instead of changing them", async () => {
-    const ok = { date: "2026-12-25", name: "Christmas Day", type: "Holiday" };
+    const ok = { date: "2026-12-25", name: "Christmas Day", type: "Holiday", kind: "Regular" };
     for (const [change, expected] of [[{ date: "2026-02-30" }, "date-invalid"], [{ date: "" }, "date-invalid"], [{ date: "1999-12-25" }, "date-invalid"], [{ date: undefined }, "date-invalid"],
       [{ name: "" }, "name-empty"], [{ name: "   " }, "name-empty"], [{ name: "x".repeat(101) }, "name-too-long"], [{ name: "Day<b>" }, "name-characters"], [{ name: "Day\u0000" }, "name-characters"], [{ name: 5 }, "name-characters"],
       [{ type: "Birthday" }, "calendar-type-invalid"], [{ type: undefined }, "calendar-type-invalid"], [{ notes: "x".repeat(501) }, "notes-invalid"], [{ notes: "a\u0007b" }, "notes-invalid"], [{ notes: 5 }, "notes-invalid"]] as const) {
@@ -180,15 +180,15 @@ describe("the company calendar", () => {
   });
 
   it("records who added a date", async () => {
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
-    expect(await audit()).toEqual([{ actor_name: "Ada Okafor", action: "non-working-date-added", subject: "calendar", detail: { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" } }]);
+    expect(await audit()).toEqual([{ actor_name: "Ada Okafor", action: "non-working-date-added", subject: "calendar", detail: { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" } }]);
   });
 });
 
 describe("editing and removing company calendar dates", () => {
   it("edits a date's details and records the change", async () => {
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio", type: "Holiday", kind: "Regular" });
 
     const changed = await performance().updateNonWorkingDate(entry.id, { date: "2026-12-01", name: " Bonifacio  Day ", type: "Closure", notes: "Moved" });
 
@@ -196,38 +196,38 @@ describe("editing and removing company calendar dates", () => {
     expect(await performance().listNonWorkingDates()).toHaveLength(1);
     expect(await audit()).toEqual([
       expect.objectContaining({ action: "non-working-date-added" }),
-      { actor_name: "Ada Okafor", action: "non-working-date-updated", subject: "calendar", detail: { before: { date: "2026-11-30", name: "Bonifacio", type: "Holiday", notes: null }, after: { date: "2026-12-01", name: "Bonifacio Day", type: "Closure", notes: "Moved" } } },
+      { actor_name: "Ada Okafor", action: "non-working-date-updated", subject: "calendar", detail: { before: { date: "2026-11-30", name: "Bonifacio", type: "Holiday", kind: "Regular", notes: null }, after: { date: "2026-12-01", name: "Bonifacio Day", type: "Closure", kind: null, notes: "Moved" } } },
     ]);
   });
 
   it("keeps a date when it is saved unchanged, but not onto another entry's date, and validates like adding", async () => {
-    const first = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
-    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday" });
+    const first = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
+    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday", kind: "Regular" });
 
-    expect((await performance().updateNonWorkingDate(first.id, { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" })).date).toBe("2026-11-30");
-    const taken = await problem(performance().updateNonWorkingDate(first.id, { date: "2026-12-25", name: "Bonifacio Day", type: "Holiday" }));
+    expect((await performance().updateNonWorkingDate(first.id, { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" })).date).toBe("2026-11-30");
+    const taken = await problem(performance().updateNonWorkingDate(first.id, { date: "2026-12-25", name: "Bonifacio Day", type: "Holiday", kind: "Regular" }));
     expect(taken.problem).toBe("date-taken");
     expect(taken.extra.existing).toBe("Christmas Day");
-    expect((await problem(performance().updateNonWorkingDate(first.id, { date: "2026-11-30", name: "", type: "Holiday" }))).problem).toBe("name-empty");
-    expect((await problem(performance().updateNonWorkingDate(9999, { date: "2026-11-30", name: "X", type: "Holiday" }))).problem).toBe("unknown-entry");
-    expect((await problem(performance().updateNonWorkingDate("1" as never, { date: "2026-11-30", name: "X", type: "Holiday" }))).problem).toBe("unknown-entry");
+    expect((await problem(performance().updateNonWorkingDate(first.id, { date: "2026-11-30", name: "", type: "Holiday", kind: "Regular" }))).problem).toBe("name-empty");
+    expect((await problem(performance().updateNonWorkingDate(9999, { date: "2026-11-30", name: "X", type: "Holiday", kind: "Regular" }))).problem).toBe("unknown-entry");
+    expect((await problem(performance().updateNonWorkingDate("1" as never, { date: "2026-11-30", name: "X", type: "Holiday", kind: "Regular" }))).problem).toBe("unknown-entry");
   });
 
   it("removes a date and records what it was", async () => {
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
     await performance().removeNonWorkingDate(entry.id);
 
     expect(await performance().listNonWorkingDates()).toEqual([]);
-    expect((await audit()).at(-1)).toEqual({ actor_name: "Ada Okafor", action: "non-working-date-removed", subject: "calendar", detail: { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" } });
+    expect((await audit()).at(-1)).toEqual({ actor_name: "Ada Okafor", action: "non-working-date-removed", subject: "calendar", detail: { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" } });
     expect((await problem(performance().removeNonWorkingDate(entry.id))).problem).toBe("unknown-entry");
   });
 
   it("needs the Performance Module to edit or remove", async () => {
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
     const denied = performance(portal.signIn({ ...staff, id: "u-bo", username: "bo" }, ["Training"]));
 
-    await expect(denied.updateNonWorkingDate(entry.id, { date: "2026-11-30", name: "X", type: "Holiday" })).rejects.toMatchObject({ reason: "denied" });
+    await expect(denied.updateNonWorkingDate(entry.id, { date: "2026-11-30", name: "X", type: "Holiday", kind: "Regular" })).rejects.toMatchObject({ reason: "denied" });
     await expect(denied.removeNonWorkingDate(entry.id)).rejects.toMatchObject({ reason: "denied" });
     expect(await performance().listNonWorkingDates()).toHaveLength(1);
   });
@@ -266,10 +266,10 @@ describe("scheduled days", () => {
     const period = await performance().openPeriod(NOV);
     const fri = await employee("Ana Cruz", { days: [1, 2, 3, 4, 5] });
     const sat = await employee("Bea Reyes", { days: [1, 2, 3, 4, 5, 6] });
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" }); // a Monday
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" }); // a Monday
     await performance().addNonWorkingDate({ date: "2026-11-07", name: "Inventory", type: "Closure" }); // a Saturday
     await performance().addNonWorkingDate({ date: "2026-11-08", name: "Town fiesta", type: "Other" }); // a Sunday
-    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday" }); // another period
+    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday", kind: "Regular" }); // another period
 
     const ana = await performance().scheduleFor(fri, period.id);
     const bea = await performance().scheduleFor(sat, period.id);
@@ -284,8 +284,8 @@ describe("scheduled days", () => {
     const custom = await performance().openPeriod({ type: "Custom", start: "2027-01-01", end: "2027-01-31" });
     const ana = await employee("Ana Cruz", { days: [1, 2, 3, 4, 5] });
     const before = await performance().scheduleFor(ana, month.id);
-    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday" }); // a Friday
-    await performance().addNonWorkingDate({ date: "2027-01-01", name: "New Year's Day", type: "Holiday" }); // a Friday
+    await performance().addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday", kind: "Regular" }); // a Friday
+    await performance().addNonWorkingDate({ date: "2027-01-01", name: "New Year's Day", type: "Holiday", kind: "Regular" }); // a Friday
 
     const after = await performance().scheduleFor(ana, month.id);
     expect(before.scorable && before.scheduledDays).toHaveLength(23);
@@ -361,7 +361,7 @@ describe("access is the Module grant alone", () => {
     const denied = performance(portal.signIn({ ...staff, role: "Super Admin" }, ["Training", "Employee Information"]));
 
     for (const call of [() => denied.listPeriods(), () => denied.openPeriod({ type: "Month", year: 2027, month: 1 }), () => denied.listNonWorkingDates(),
-      () => denied.addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday" }), () => denied.excuseDays(ana, period.id, ["2026-11-10"]), () => denied.scheduleFor(ana, period.id)]) {
+      () => denied.addNonWorkingDate({ date: "2026-12-25", name: "Christmas Day", type: "Holiday", kind: "Regular" }), () => denied.excuseDays(ana, period.id, ["2026-11-10"]), () => denied.scheduleFor(ana, period.id)]) {
       await expect(call()).rejects.toMatchObject({ reason: "denied" });
     }
     expect(await performance().listPeriods()).toHaveLength(1);
@@ -372,7 +372,7 @@ describe("access is the Module grant alone", () => {
   it("records each Staff member's own name, and never reads a bad session as no access", async () => {
     const bea = portal.signIn({ ...staff, id: "u-bea", name: "Bea Reyes", username: "bea", role: "Cashier" }, ["Performance"]);
     await performance().openPeriod(NOV);
-    await performance(bea).addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance(bea).addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
     expect((await audit()).map((a) => [a.actor_name, a.action])).toEqual([["Ada Okafor", "period-opened"], ["Bea Reyes", "non-working-date-added"]]);
     await expect(performanceFor(undefined, db).listPeriods()).rejects.toMatchObject({ reason: "invalid" });

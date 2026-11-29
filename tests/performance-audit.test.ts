@@ -110,7 +110,7 @@ describe("one Audit event per Staff action", () => {
     const created = await performance().saveWeightSet({ position: "Branch Cashier", weights: WEIGHTS });
     await performance().saveWeightSet({ id: created.id, position: "Branch Cashier", weights: { ...WEIGHTS, attendanceRate: 35, evaluatorRating: 10 } });
     const period = await performance().openPeriod(NOV);
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
     await performance().updateNonWorkingDate(entry.id, { date: "2026-11-27", name: "Company day off", type: "Closure" });
     await performance().removeNonWorkingDate(entry.id);
 
@@ -212,7 +212,7 @@ describe("one Audit event per Staff action", () => {
     const id = await employee("Ana Cruz");
     await performance().importAttendance({ fileName: "n.csv", rows: fullMonth(id) });
     await performance().excuseDays(id, period.id, WEEKDAYS);
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "A holiday", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "A holiday", type: "Holiday", kind: "Regular" });
     await performance().removeNonWorkingDate(entry.id);
     const walk = (value: unknown, visit: (key: string) => void) => {
       if (Array.isArray(value)) value.forEach((item) => walk(item, visit));
@@ -243,7 +243,7 @@ describe("the change, its history, its event and its notification commit togethe
     const before = { history: (await history()).length };
     await expect(performance().saveRating(id, period.id, { rating: 10 })).rejects.toBeDefined(); // already submitted
     await expect(performance().setKpiStatus("nonsense", "Active")).rejects.toBeDefined();
-    await expect(performance().addNonWorkingDate({ date: "not-a-date", name: "x", type: "Holiday" })).rejects.toBeDefined();
+    await expect(performance().addNonWorkingDate({ date: "not-a-date", name: "x", type: "Holiday", kind: "Regular" })).rejects.toBeDefined();
     await expect(performance().flagDevelopmentNeed(id, period.id, { gap: "", action: "" })).rejects.toBeDefined();
     await expect(performance().reopenEvaluation(id, 999, "x")).rejects.toBeDefined();
     expect(audits).toHaveLength(0);
@@ -323,8 +323,8 @@ describe("Staff notifications to the Performance Module holders", () => {
     await performance().setKpiStatus("fullShift", "Inactive");
     await performance().saveWeightSet({ position: "Cook", weights: WEIGHTS });
     await performance().saveRating(id, period.id, { rating: 70 });
-    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Holiday", type: "Holiday" });
-    await performance().updateNonWorkingDate(entry.id, { date: "2026-11-27", name: "Holiday", type: "Holiday" });
+    const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Holiday", type: "Holiday", kind: "Regular" });
+    await performance().updateNonWorkingDate(entry.id, { date: "2026-11-27", name: "Holiday", type: "Holiday", kind: "Regular" });
     await performance().removeNonWorkingDate(entry.id);
     await performance().excuseDays(id, period.id, ["2026-11-02"]);
     await performance().confirmNoAttendance(await employee("Cy Dee"), period.id, "No records");

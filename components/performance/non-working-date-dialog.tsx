@@ -58,7 +58,8 @@ function Form({ entry, entries, periods, onDone }: Props) {
     event.preventDefault();
     setTouched(true);
     if (!canSave || pending) return;
-    const input = { date, name, type, notes: notes === "" ? null : notes };
+    // Until the Holiday kind picker lands (the Company calendar front-end tickets of #526), a Holiday keeps its saved kind, or is Regular when it is new.
+    const input = { date, name, type, kind: type === "Holiday" ? (entry?.kind ?? "Regular") : null, notes: notes === "" ? null : notes };
     start(async () => {
       const result = entry ? await editNonWorkingDate(entry.id, input) : await addNonWorkingDate(input);
       if (!result.ok) { setFailure(result.error); return; }

@@ -20,6 +20,8 @@ export function periodMessage(problem: PeriodProblem, extra: { overlaps?: { id: 
     case "name-characters": return NAME_CHARACTERS_MESSAGE;
     case "notes-invalid": return `Notes can't contain control characters and are ${NOTES_MAX_LENGTH} characters at most.`;
     case "calendar-type-invalid": return "Choose Holiday, Closure or Other.";
+    case "holiday-kind-required": case "holiday-kind-invalid": return "Choose Regular, Special non-working or Special working.";
+    case "holiday-kind-not-allowed": return "Only a Holiday has a kind.";
     case "date-taken": return extra.existing ? `That date is already on the calendar as ${extra.existing}.` : "That date is already on the calendar.";
     case "unknown-entry": return "That date is no longer on the calendar. Reload the page.";
     default: return "Something went wrong. Reload the page and try again.";

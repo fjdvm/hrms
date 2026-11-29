@@ -17,7 +17,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
-const entry = (id: number, date: string, name: string, type: CalendarEntry["type"], notes: string | null = null, addedOn = "2026-11-03"): CalendarEntry => ({ id, date, name, type, notes, addedByName: "Ada Okafor", addedOn });
+const entry = (id: number, date: string, name: string, type: CalendarEntry["type"], notes: string | null = null, addedOn = "2026-11-03"): CalendarEntry => ({ id, date, name, type, kind: type === "Holiday" ? "Regular" : null, source: "manual", estimated: false, notes, addedByName: "Ada Okafor", addedOn });
 const ENTRIES = [
   entry(1, "2026-11-30", "Bonifacio Day", "Holiday"),
   entry(2, "2026-12-08", "Immaculate Conception", "Holiday"),
@@ -117,7 +117,7 @@ describe("the company calendar list", () => {
     await userEvent.click(screen.getByRole("button", { name: "Closure" }));
     await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
-    expect(actions.editNonWorkingDate).toHaveBeenCalledWith(3, { date: "2026-12-25", name: "Christmas  Eve", type: "Closure", notes: "Public holiday" });
+    expect(actions.editNonWorkingDate).toHaveBeenCalledWith(3, { date: "2026-12-25", name: "Christmas  Eve", type: "Closure", kind: null, notes: "Public holiday" });
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Edit non-working date" })).toBeNull());
   });
 });
@@ -154,7 +154,7 @@ describe("Add non-working date", () => {
     await userEvent.type(screen.getByLabelText(/Notes/), "Office closed");
     await userEvent.click(add());
 
-    expect(actions.addNonWorkingDate).toHaveBeenCalledWith({ date: "2026-11-20", name: "  Founders   Day ", type: "Closure", notes: "Office closed" });
+    expect(actions.addNonWorkingDate).toHaveBeenCalledWith({ date: "2026-11-20", name: "  Founders   Day ", type: "Closure", kind: null, notes: "Office closed" });
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Founders Day added to the company calendar"));
     await waitFor(() => expect(screen.queryByRole("heading", { name: "Add non-working date" })).toBeNull());
   });
@@ -166,7 +166,7 @@ describe("Add non-working date", () => {
 
     await userEvent.click(add());
 
-    expect(actions.addNonWorkingDate).toHaveBeenCalledWith({ date: "2026-11-20", name: "Founders Day", type: "Holiday", notes: null });
+    expect(actions.addNonWorkingDate).toHaveBeenCalledWith({ date: "2026-11-20", name: "Founders Day", type: "Holiday", kind: "Regular", notes: null });
   });
 
   it("refuses a date already on the calendar, naming it, before anything is sent", async () => {

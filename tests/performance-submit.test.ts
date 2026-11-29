@@ -276,7 +276,7 @@ describe("a submitted evaluation does not change", () => {
     await performance().saveWeightSet({ position: "Branch Cashier", weights: { attendanceRate: 50, punctuality: 20, fullShift: 10, trainingCompletion: 10, evaluatorRating: 10 } });
     await performance().setKpiStatus("punctuality", "Inactive");
     // The company calendar and an excused day.
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
     await performance().excuseDays(id, period.id, ["2026-11-03"]);
     // Training results edited afterwards.
     await db.query(`UPDATE hrms_training_assignments SET status = 'Did not attend' WHERE employee_id = $1`, [id]);
