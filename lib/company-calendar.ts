@@ -65,6 +65,15 @@ export function readCalendarEntry(input: CalendarInput): { date: string; name: s
   return { date: given.date, name, type, kind, notes };
 }
 
+/**
+ * Whether a calendar date takes a day off the schedule. A Special working holiday is listed on the calendar but people still work and are scored
+ * on it; every other Holiday (Regular, Special non-working), Closure and Other date is a day off.
+ */
+export const isDayOff = (entry: Pick<CalendarEntry, "type" | "kind">) => !(entry.type === "Holiday" && entry.kind === "Special working");
+
+/** The dates that are really off, in the form `scheduledDays` takes: a Special working date is not in it. */
+export const daysOff = (entries: readonly Pick<CalendarEntry, "date" | "type" | "kind">[]): string[] => entries.filter(isDayOff).map((entry) => entry.date);
+
 export function calendarModule(db: Database) {
   const entryOf = async (id: number): Promise<CalendarEntry | undefined> => {
     if (!validId(id)) return undefined;

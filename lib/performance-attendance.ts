@@ -1,4 +1,5 @@
 import type { Database } from "./database";
+import { daysOff } from "./company-calendar";
 import { isCalendarDate, scheduledDays } from "./performance-calendar";
 import { MAX_BATCH_ROWS, coverageOf, numberKey, validateRows, type Coverage, type RawAttendanceRow, type RejectedRow } from "./performance-attendance-rows";
 import type { Actor } from "./performance-kpis";
@@ -124,7 +125,7 @@ export function attendanceModule(db: Database, periods: ReturnType<typeof period
     const withRecords = new Set([...stored.map((row) => row.employeeId), ...inPeriod.map((row) => row.employeeId)]);
 
     const scheduled = roster.flatMap((employee) => employee.workingDays?.length
-      ? scheduledDays({ periodStart: period.start, periodEnd: period.end, employeeStart: employee.start, workingDays: employee.workingDays, nonWorkingDates: calendar.map((entry) => entry.date) }) : []).sort();
+      ? scheduledDays({ periodStart: period.start, periodEnd: period.end, employeeStart: employee.start, workingDays: employee.workingDays, nonWorkingDates: daysOff(calendar) }) : []).sort();
     const expected = { from: scheduled[0] ?? period.start, to: scheduled.at(-1) ?? period.end };
 
     const replaces = usable.length === 0 ? 0 : (await db.query<{ n: number }>(`
