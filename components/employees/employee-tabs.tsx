@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
-const TRIGGER = "rounded-lg px-[14px] py-[8px] text-sm text-[#6e6680] data-[state=active]:bg-[#efe6f8] data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
+const TRIGGER = "shrink-0 rounded-lg px-[14px] py-[8px] text-sm text-[#6e6680] data-[state=active]:bg-[#efe6f8] data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
 
 /** The data is already on the page, so switching tabs never refetches. */
 export function EmployeeTabs({ documentCount, details, documents, history, activity, training }: {
@@ -13,7 +13,8 @@ export function EmployeeTabs({ documentCount, details, documents, history, activ
 }) {
   return (
     <Tabs defaultValue="details" className="flex flex-col gap-[20px]">
-      <TabsList aria-label="Employee record" className="h-auto flex-wrap justify-start gap-[4px] bg-transparent p-0">
+      {/* Phone: one row that scrolls sideways, the next tab cut off at the edge. From `sm` up the tabs wrap as they always did. */}
+      <TabsList aria-label="Employee record" className="h-auto w-full flex-nowrap justify-start gap-[4px] overflow-x-auto bg-transparent p-0 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
         <TabsTrigger value="details" className={TRIGGER}>Details</TabsTrigger>
         <TabsTrigger value="documents" className={TRIGGER}>Documents {documentCount}</TabsTrigger>
         <TabsTrigger value="history" className={TRIGGER}>Employment history</TabsTrigger>

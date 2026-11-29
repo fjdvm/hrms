@@ -117,7 +117,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
 }
 
 /** A section's own Edit button and dialog. Government IDs ask the server for the real values when the dialog opens. */
-export function EditSectionButton({ employeeId, section, initial, label = "Edit", primary, subject }: { employeeId: number; section: EditSection; initial: FormValues; label?: string; primary?: boolean; subject?: string }) {
+export function EditSectionButton({ employeeId, section, initial, label = "Edit", primary, subject, className }: { employeeId: number; section: EditSection; initial: FormValues; label?: string; primary?: boolean; subject?: string; className?: string }) {
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<FormValues>();
   const [loadError, setLoadError] = useState<string>();
@@ -136,7 +136,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
     <Dialog open={open} onOpenChange={change}>
       <DialogTrigger asChild>
         {primary
-          ? <Button className="h-auto rounded-lg bg-[#5b2a86] px-[14px] py-[9px]"><Pencil /> {label}</Button>
+          ? <Button className={`h-auto rounded-lg bg-[#5b2a86] px-[14px] py-[9px] ${className ?? ""}`}><Pencil /> {label}</Button>
           : <Button variant="outline" aria-label={`Edit ${SECTION_FORMS[section].title}`} className="h-auto gap-[6px] rounded-lg border-[#e6e1ee] px-[12px] py-[6px] text-[13px] shadow-none"><Pencil className="size-[14px]" />{label}</Button>}
       </DialogTrigger>
       <DialogContent showClose={false} overlayClassName="bg-[rgba(18,13,26,0.45)]"

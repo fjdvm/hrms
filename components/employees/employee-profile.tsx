@@ -19,19 +19,20 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
   return (
     <>
       <BackLink href="/employee-information">Employee information</BackLink>
-      <div className="flex flex-wrap items-center gap-[16px]">
+      {/* Phone: avatar and name on one row, the subtitle under them, the two buttons full width. From `sm` up it is the single row it always was. */}
+      <div className="grid grid-cols-[auto_1fr] items-center gap-x-[14px] gap-y-[12px] sm:flex sm:flex-wrap sm:gap-[16px]">
         <span aria-hidden className="flex size-[56px] shrink-0 items-center justify-center rounded-full bg-[#efe6f8] text-lg font-semibold text-[#5b2a86]">{initialsOf(personal.name)}</span>
-        <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
-          <div className="flex flex-wrap items-center gap-[10px]">
-            <h1 className="text-2xl font-semibold text-[#1f1a2e]">{personal.name}</h1>
+        <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:gap-[4px]">
+          <div className="flex min-w-0 flex-col items-start gap-[6px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[10px]">
+            <h1 className="min-w-0 break-words text-[22px] font-semibold text-[#1f1a2e] sm:text-2xl">{personal.name}</h1>
             <Badge variant={employment.status === "Onboarding" ? "info" : "success"}>{employment.status}</Badge>
           </div>
-          <p className="text-sm text-[#6e6680]">{headerSubtitle(employee)}</p>
+          <p className="col-span-2 text-[13px] leading-[18px] text-[#6e6680] sm:col-auto sm:text-sm sm:leading-5">{headerSubtitle(employee)}</p>
         </div>
-        <Button asChild variant="outline" className="h-auto rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none">
+        <Button asChild variant="outline" className="col-span-2 h-auto w-full rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none sm:col-auto sm:w-auto">
           <Link href={ONBOARDING_ROW_URL(employee.id)}><ClipboardCheck /> View onboarding</Link>
         </Button>
-        <EditSectionButton primary label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
+        <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
       <EmployeeTabs
         documentCount={submittedCount(documents)}
