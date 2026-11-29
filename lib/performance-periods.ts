@@ -2,7 +2,7 @@ import type { Database } from "./database";
 import { daySpan, isCalendarDate, monthRange, periodName, quarterRange, scheduledDays } from "./performance-calendar";
 import type { Actor } from "./performance-kpis";
 import { LISTED, performanceAudit } from "./performance-audit";
-import { calendarModule } from "./company-calendar";
+import { calendarModule, daysOff } from "./company-calendar";
 import { PeriodError, inYears, isCode, validId, validYear } from "./performance-period-shared";
 
 export { PeriodError, type PeriodProblem } from "./performance-period-shared";
@@ -165,7 +165,7 @@ export function periodsModule(db: Database) {
     const closed = await calendar.listNonWorkingDates({ from: period.start, to: period.end });
     return {
       scorable: true,
-      scheduledDays: scheduledDays({ periodStart: period.start, periodEnd: period.end, employeeStart: rows[0].start, workingDays: rows[0].workingDays, nonWorkingDates: closed.map((entry) => entry.date) }),
+      scheduledDays: scheduledDays({ periodStart: period.start, periodEnd: period.end, employeeStart: rows[0].start, workingDays: rows[0].workingDays, nonWorkingDates: daysOff(closed) }),
       excusedDays: await excusedDaysOf(employeeId, periodId),
     };
   }

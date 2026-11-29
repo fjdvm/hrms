@@ -13,6 +13,7 @@ import { PerformanceRetry } from "@/components/performance/retry-button";
 import { TopSalesCard } from "@/components/performance/top-sales-card";
 import { TopSalesSkeleton } from "@/components/performance/top-sales-skeleton";
 import { SetUpPeriodDialog } from "@/components/performance/set-up-period-dialog";
+import { daysOff } from "@/lib/company-calendar";
 import { PerformanceError, RosterError } from "@/lib/performance";
 import { pickPeriod } from "@/lib/performance-list";
 import { performanceForRequest } from "@/lib/portal/performance";
@@ -41,7 +42,7 @@ const load = cache(async (searchParams: Promise<Record<string, string | string[]
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     const selected = pickPeriod(periods, today, one(requested));
     const roster = selected ? await performance.roster(selected.id) : null;
-    return { setup: { today, periods, nonWorkingDates: dates.map((entry) => entry.date), sets, kpis }, selected: selected ?? null, roster };
+    return { setup: { today, periods, nonWorkingDates: daysOff(dates), sets, kpis }, selected: selected ?? null, roster };
   } catch (error) {
     if (error instanceof PerformanceError || error instanceof RosterError) return null;
     throw error;
