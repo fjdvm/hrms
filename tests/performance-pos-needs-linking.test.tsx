@@ -128,6 +128,31 @@ describe("the Link POS cashier dialog", () => {
     expect(linkButton().disabled).toBe(true);
   });
 
+  it("says why an employee cannot be chosen, and says nothing extra while some employee is a cashier", async () => {
+    await openList();
+    await openLink("Roberto Dela Cruz");
+    await userEvent.click(screen.getByPlaceholderText("Search by name, number or position"));
+
+    const option = within(linkDialog()).getByRole("option", { name: /Carlos Mendoza/ });
+    expect(within(option).getByText("No sales weight for this position in KPI Setup")).toBeTruthy();
+    expect(screen.queryByText(/No employee has a cashier position yet/)).toBeNull();
+  });
+
+  it("explains, with a link to KPI Setup, that no employee has a cashier position yet, and still blocks everyone", async () => {
+    actions.loadPosLinks.mockResolvedValue({ ok: true, employees: [], accounts: [ROBERTO], candidates: CANDIDATES.map((candidate) => ({ ...candidate, cashier: false })) });
+    await openList();
+    await openLink("Roberto Dela Cruz");
+    await userEvent.click(screen.getByPlaceholderText("Search by name, number or position"));
+
+    const notice = within(linkDialog()).getByText(/No employee has a cashier position yet\./);
+    expect(notice.textContent).toBe("No employee has a cashier position yet. Set a sales weight for a position in KPI Setup, then employees with that position can be linked.");
+    expect(within(notice).getByRole("link", { name: "KPI Setup" }).getAttribute("href")).toBe("/performance/kpis");
+    for (const option of within(linkDialog()).getAllByRole("option")) expect(option.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(within(linkDialog()).getByRole("option", { name: /Carla Reyes/ }));
+    expect(linkButton().disabled).toBe(true);
+    expect(actions.linkPosCashier).not.toHaveBeenCalled();
+  });
+
   it("shows an employee who is not a cashier, greyed with Not a cashier position, and will not let them be chosen", async () => {
     await openList();
     await openLink("Roberto Dela Cruz");

@@ -10,6 +10,10 @@ export const UNLINK_REASONS = ["Wrong person linked", "Linked to the wrong POS a
 export type UnlinkReason = (typeof UNLINK_REASONS)[number];
 export const NOTE_MAX_LENGTH = 300;
 export const NOT_A_CASHIER_MESSAGE = "Not a cashier position";
+/** Why an employee cannot be chosen: a cashier is whoever holds a position with a sales weight above 0 in KPI Setup. */
+export const NOT_A_CASHIER_REASON = "No sales weight for this position in KPI Setup";
+/** Shown above the employee list when nobody on it holds a cashier position yet. */
+export const NO_CASHIER_NOTICE = "No employee has a cashier position yet. Set a sales weight for a position in KPI Setup, then employees with that position can be linked.";
 
 /** What the warning in the Unlink dialog says: the sales leave the Employee, past months included, and a new Portal account is added, not unlinked. */
 export const UNLINK_WARNING =
