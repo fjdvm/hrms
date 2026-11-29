@@ -14,7 +14,7 @@ beforeEach(() => {
   cache.revalidatePath.mockClear();
 });
 const NOV = { type: "Month", year: 2026, month: 11, graceMinutes: 10 } as const;
-const HOLIDAY = { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", notes: null };
+const HOLIDAY = { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular", notes: null };
 
 describe("the Evaluation period and company calendar server actions", () => {
   it("opens a period through the interface and refreshes the list and the calendar", async () => {

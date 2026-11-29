@@ -46,7 +46,7 @@ export { RosterError, type EvaluationDetail, type KpiLine, type Roster, type Ros
 export { EVALUATION_TABS, type EvaluationStatus, type EvaluationTab, type SubmitCheck, type SubmitCheckId, type SubmitReadiness } from "./performance-evaluations-terms";
 export { AttendanceError, type AttendanceImport, type AttendanceIssue, type AttendancePreview, type AttendanceProblem, type AttendanceState, type EmployeeWithoutRecords, type Resolution } from "./performance-attendance";
 export { REJECTION_REASONS, type RawAttendanceRow, type RejectedRow, type RowRejection } from "./performance-attendance-rows";
-export { PeriodError, type CalendarEntry, type CalendarInput, type OpenPeriodInput, type Period, type PeriodProblem, type Schedule } from "./performance-periods";
+export { PeriodError, type CalendarCounts, type CalendarEntry, type CalendarInput, type HolidayKind, type OpenPeriodInput, type Period, type PeriodProblem, type Schedule } from "./performance-periods";
 
 export class PerformanceError extends Error {
   constructor(public readonly reason: "invalid" | "unavailable" | "denied") {
@@ -161,7 +161,9 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
     openPeriod: async (input: OpenPeriodInput) => periods.openPeriod(await acting(), input),
     /** The company calendar's non-working dates, optionally within a range of dates. */
     listNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.listNonWorkingDates(range); },
-    /** Adds a holiday, closure or other non-working date for the whole company. The same date cannot be added twice. */
+    /** How many non-working dates there are of each type (Holiday, Closure, Other), optionally within a range of dates. */
+    countNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.countNonWorkingDates(range); },
+    /** Adds a holiday, closure or other non-working date for the whole company. A Holiday needs a kind. The same date cannot be added twice. */
     addNonWorkingDate: async (input: CalendarInput) => periods.addNonWorkingDate(await acting(), input),
     /** Edits a non-working date. A submitted evaluation keeps the scheduled days it was submitted with. */
     updateNonWorkingDate: async (id: number, input: CalendarInput) => periods.updateNonWorkingDate(await acting(), id, input),

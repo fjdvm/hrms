@@ -305,7 +305,7 @@ describe("one Employee's evaluation", () => {
     await attend(ana);
     await save(ana, period.id, 85, "In review", "Reliable and punctual.");
     await performance().excuseDays(ana, period.id, ["2026-11-04"]);
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
     const detail = await performance().evaluationFor(ana, period.id);
     expect(detail).toMatchObject({

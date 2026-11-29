@@ -112,7 +112,7 @@ describe("previewing a batch", () => {
   it("looks at the company calendar when working out the first and last day to expect", async () => {
     const period = await performance().openPeriod(NOV);
     await employee("Ana Cruz");
-    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday" });
+    await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
 
     const preview = await performance().previewAttendance({ periodId: period.id, rows: WEEKDAYS.slice(0, -1).map((date) => row(1, date)) });
     expect(preview.coverage).toMatchObject({ covers: true, expectedTo: "2026-11-27" });
