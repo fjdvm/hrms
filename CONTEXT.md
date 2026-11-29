@@ -108,11 +108,11 @@ The first production day HRMS may read POS sales from, set in KPI Setup and audi
 _Avoid_: Start date, cutover date
 
 **Stored POS figures**:
-What an import saves: one row per POS account, POS branch and Manila business day, with orders, gross sales, refund amount and net sales. They hold no customer data, no order numbers or lines and no Employee id (the Employee is found through the POS account links when the figures are read), and an import can re-create them from the POS. A run is recorded with who ran it, when, the days read and the result.
+What an import saves: one row per POS account, POS branch and Manila business day, with orders, gross sales, refund amount and net sales. They hold no customer data, no order numbers or lines and no Employee id (the Employee is found through the POS account links when the figures are read), and an import can re-create them from the POS. A POS account with sales but no Portal user is named in the import preview and never stored. A run is recorded with who ran it, when, the days read and the result.
 _Avoid_: Sales table, synced sales
 
 **Net sales**:
-Gross sales minus approved refunds, by the sale definition `net-sales-v1` in the access contract: Store orders from the POS at a branch (a bazaar is a branch type), Completed, Refund Requested or Refunded with at least one line, counted on the Manila day of the sale, with each refund subtracted on the day it was approved. A day can therefore be negative.
+Gross sales minus approved refunds, by the sale definition `net-sales-v1`, which the POS works out and returns (the POS team's setup guide, summarised in `docs/pos-sales.md`; HRMS does not recompute it): Store orders from the POS at a branch (a bazaar is a branch type), Completed, Refund Requested or Refunded with at least one line, counted on the Manila day of the sale, with each refund subtracted on the day it was approved. A day can therefore be negative.
 
 **Sales KPI**:
 For a Cashier, the KPI whose source is net sales per present day: net sales in the Evaluation period (all the Employee's linked accounts, all branches) divided by present days from the attendance import, as a percentage of the Sales target, capped at 100, with negative net sales scoring 0. A present day with no orders counts as zero sales. It is Not applicable, with the reason shown and never read as 0, when the Employee has no linked account, the period starts before the POS go-live date, no import ran after the period ended, there are fewer than 5 present days (a placeholder until HR confirms), or no target is set; the other weights are then rescaled to 100. Its weight starts at 0 in every weight set, which keeps it off until HR sets it.
