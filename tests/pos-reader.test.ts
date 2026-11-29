@@ -35,7 +35,6 @@ describe("reading cashier sales", () => {
       { portalUserId: "u-ana", staffId: 1000, locationId: 1, businessDate: "2026-11-13", orders: 0, grossSales: 0, refundAmount: 320, netSales: -320 }]);
     expect(read.locations).toEqual([{ locationId: 1, name: "Cainta", type: "Store", isActive: true }, { locationId: 2, name: "Bazaar Kiosk", type: "Bazaar", isActive: true }]);
     expect(read.unattributed).toEqual([{ staffId: 1500, locationId: 1, branchName: "Cainta", orders: 3, netSales: 100 }]);
-    expect(read.leftOut).toEqual({ orders: 0, grossSales: 0 });
     expect(await reader().readSales(NOV)).toHaveLength(3);
     expect(await reader().readLocations(NOV)).toHaveLength(2);
   });

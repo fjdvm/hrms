@@ -16,7 +16,8 @@ const PREVIEW: ImportPreview = {
   months: [{ month: "2026-10", orders: 1612, netSales: 681904, cashiers: 5, linkedCashiers: 4 }, { month: "2026-11", orders: 1567, netSales: 663560.5, cashiers: 5, linkedCashiers: 4 }],
   totals: { days: 40, orders: 3179, grossSales: 1400000, refundAmount: 54535.5, netSales: 1345464.5 },
   accounts: { linked: 4, unlinked: [{ portalUserId: "u-rob", name: "Roberto Dela Cruz", staffNumber: "1004", branch: "Cainta branch", orders: 120, netSales: 64210 }] },
-  matched: ["Angelica Cruz", "Carla Mendoza", "Liza Navarro", "Patricia Gomez"], leftOut: { orders: 6, grossSales: 1800 }, schemaCheck: "passed",
+  matched: ["Angelica Cruz", "Carla Mendoza", "Liza Navarro", "Patricia Gomez"], rulesVersion: "net-sales-v1",
+  unattributed: [{ staffNumber: "1500", branch: "Cainta branch", orders: 6, netSales: 1800 }],
 };
 const SAVED = { id: 3, range: PREVIEW.range, days: 40, orders: 3179, netSales: 1345464.5, removedDays: 0, importedByName: "Ada Okafor", importedAt: "2026-11-22 07:11:00+00" };
 
@@ -97,15 +98,15 @@ describe("Import POS sales: reading and Preview", () => {
     expect(actions.confirmPosImport).not.toHaveBeenCalled();
   });
 
-  it("shows the months, cashiers, orders, net sales, the database check, the unlinked accounts by name and the orders left out", async () => {
+  it("shows the months, cashiers, orders, net sales, the rules version, the unlinked accounts by name and the accounts with no Portal user", async () => {
     await readPreview();
 
     expect(screen.getByText("November 2026 and October 2026 · read from the POS just now")).toBeTruthy();
-    expect(screen.getByText("POS database check passed: every table and column HRMS reads was found.")).toBeTruthy();
+    expect(screen.getByText("POS sales read with the sale rules net-sales-v1.")).toBeTruthy();
     const rows = within(dialog()).getAllByRole("row").map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent));
     expect(rows).toEqual([["Month", "Cashiers", "Orders", "Net sales"], ["November 2026", "5 (4 linked)", "1,567", "₱663,560.50"], ["October 2026", "5 (4 linked)", "1,612", "₱681,904.00"]]);
     expect(screen.getByText(/1 POS cashier is not linked to an employee: Roberto Dela Cruz \(Portal account · Cainta branch · ₱64,210\.00 net\)\. Their sales are saved but not ranked or scored/)).toBeTruthy();
-    expect(screen.getByText("Left out of the totals: 6 orders with no cashier recorded (₱1,800.00).")).toBeTruthy();
+    expect(screen.getByText("Not saved, no Portal user: Staff no. 1500 (Cainta branch · 6 orders · ₱1,800.00 net).")).toBeTruthy();
     expect(screen.getByText("Not saved yet")).toBeTruthy();
   });
 
@@ -151,22 +152,33 @@ describe("Import POS sales: errors", () => {
     expect(button("Close")).toBeTruthy();
 
     await userEvent.click(button("Try again"));
-    await screen.findByText("POS database check passed: every table and column HRMS reads was found.");
+    await screen.findByText("POS sales read with the sale rules net-sales-v1.");
     expect(actions.previewPosSales).toHaveBeenCalledTimes(2);
     expect(actions.confirmPosImport).not.toHaveBeenCalled();
   });
 
-  it("POS data changed names what changed, says nothing was saved, and offers Try again or Close", async () => {
-    actions.previewPosSales.mockResolvedValueOnce({ ok: false, at: AT, kind: "pos-data-changed", problems: ["Orders.OrderStatus: missing or not readable"] });
+  it("POS rules changed names what changed, says nothing was saved, and offers Try again or Close", async () => {
+    actions.previewPosSales.mockResolvedValueOnce({ ok: false, at: AT, kind: "pos-rules-changed", problems: ["sale definition net-sales-v2"] });
     await open();
     await userEvent.click(button("Read from POS"));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("The POS data has changed. Nothing was saved.");
-    expect(screen.getByText("Orders.OrderStatus: missing or not readable")).toBeTruthy();
-    expect(screen.getByText(/Ask the POS owner about their latest migration/)).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toBe("The POS sales rules have changed. Nothing was saved.");
+    expect(screen.getByText("sale definition net-sales-v2")).toBeTruthy();
+    expect(screen.getByText(/Ask the POS owner about the change/)).toBeTruthy();
     expect(button("Try again")).toBeTruthy();
     await userEvent.click(button("Close"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(actions.confirmPosImport).not.toHaveBeenCalled();
+  });
+
+  it("POS key rejected says nothing was saved, and offers Try again or Close", async () => {
+    actions.previewPosSales.mockResolvedValueOnce({ ok: false, at: AT, kind: "pos-key-rejected", problems: [] });
+    await open();
+    await userEvent.click(button("Read from POS"));
+
+    expect((await screen.findByRole("alert")).textContent).toBe("The POS did not accept HRMS’s key. Nothing was saved.");
+    expect(button("Try again")).toBeTruthy();
+    expect(button("Close")).toBeTruthy();
     expect(actions.confirmPosImport).not.toHaveBeenCalled();
   });
 

@@ -18,6 +18,13 @@ import { pickPeriod } from "@/lib/performance-list";
 import { performanceForRequest } from "@/lib/portal/performance";
 import { staffWithModule } from "@/lib/portal/staff";
 
+/**
+ * Import POS sales runs as a server action on this route. A cold POS start can take about a minute and the client retries twice (90 s timeout,
+ * waits of 10 s and 30 s), so a read can take up to 310 s: the longest a function may run is set here (300 s, the most the plans allow
+ * without a higher limit). A longer wait ends as "POS unreachable" and saves nothing.
+ */
+export const maxDuration = 300;
+
 const OUTLINE = "h-auto rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none";
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 

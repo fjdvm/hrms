@@ -112,7 +112,7 @@ describe("preview and confirm", () => {
       accounts: { linked: 0, unlinked: [
         { portalUserId: "u-ben", name: "Ben Reyes", staffNumber: "1001", branch: "Bazaar Kiosk", orders: 1, netSales: 500 },
         { portalUserId: "u-ana", name: null, staffNumber: "1000", branch: "Cainta", orders: 2, netSales: 400 }] },
-      matched: [], leftOut: { orders: 0, grossSales: 0 }, schemaCheck: "passed",
+      matched: [], rulesVersion: "net-sales-v1", unattributed: [{ staffNumber: "1500", branch: "Cainta", orders: 1, netSales: 50 }],
     });
     expect(await count("hrms_pos_sales_daily")).toBe(0);
     expect(await count("hrms_pos_imports")).toBe(0);
@@ -139,6 +139,7 @@ describe("preview and confirm", () => {
     sale("2026-11-12", { total: 300 });
     sale("2026-11-12", { total: 100 });
     sale("2026-12-01", { staff: 1001, total: 500, location: 2 });
+    api.add({ businessDate: "2026-11-12", staffId: 1500, portalUserId: null, grossSales: 70 });
 
     const saved = await performance().importPosSales();
 
@@ -204,7 +205,7 @@ describe("errors save nothing", () => {
   it("when the POS rejects the key", async () => {
     api.status = 401;
 
-    expect((await importError(performance().importPosSales())).problem).toBe("pos-unreachable");
+    expect((await importError(performance().importPosSales())).problem).toBe("pos-key-rejected");
     expect(api.calls).toHaveLength(1);
     await nothingSaved();
   });
@@ -213,7 +214,14 @@ describe("errors save nothing", () => {
     api.definition = "net-sales-v2";
 
     const error = await importError(performance().importPosSales());
-    expect(error).toMatchObject({ problem: "pos-data-changed", problems: ["sale definition net-sales-v2"] });
+    expect(error).toMatchObject({ problem: "pos-rules-changed", problems: ["sale definition net-sales-v2"] });
+    await nothingSaved();
+  });
+
+  it("when the POS answers in a shape HRMS does not know", async () => {
+    api.body = { definition: "net-sales-v1", rows: [{ nope: true }] };
+
+    expect((await importError(performance().importPosSales())).problem).toBe("pos-rules-changed");
     await nothingSaved();
   });
 
@@ -235,5 +243,13 @@ describe("access", () => {
     await expect(other.importPosSales()).rejects.toThrow();
     await expect(other.posGoLive()).rejects.toThrow();
     expect(await count("hrms_performance_settings")).toBe(0);
+  });
+});
+
+describe("import duration", () => {
+  it("lets the Performance page run an import for as long as a cold POS start and the retries need", async () => {
+    const page = await readFile(new URL("../app/(hrms)/performance/page.tsx", import.meta.url), "utf8");
+
+    expect(Number(/export const maxDuration = (\d+);/.exec(page)?.[1])).toBeGreaterThanOrEqual(300);
   });
 });

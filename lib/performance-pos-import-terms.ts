@@ -3,10 +3,10 @@
  * months a run reads, the problems it can end in, and the words for months, days, pesos and times as the Figma frames show them.
  */
 
-export type ImportProblem = "go-live-not-set" | "go-live-not-reached" | "pos-unreachable" | "pos-data-changed" | "pos-not-configured";
+export type ImportProblem = "go-live-not-set" | "go-live-not-reached" | "pos-unreachable" | "pos-key-rejected" | "pos-rules-changed" | "pos-not-configured";
 
 export class ImportError extends Error {
-  /** `problems` lists what changed in the POS data (table and column names only) for "pos-data-changed". */
+  /** `problems` lists what changed in the POS answer (the sale rules version or the field that was wrong; never a key or an address) for "pos-rules-changed". */
   constructor(public readonly problem: ImportProblem, public readonly problems: readonly string[] = []) {
     super(`POS import: ${problem}`);
   }
