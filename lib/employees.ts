@@ -1,4 +1,5 @@
 import { documentZip } from "./employee-document-zip";
+import { employmentOf } from "./employee-employment";
 import { isClockTime } from "./validators/time";
 import { isWorkingDays } from "./validators/weekdays";
 import { encryptEmployeeId, decryptEmployeeId } from "./employee-encryption";
@@ -585,10 +586,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       return {
         id: e.id, employeeNumber: e.employeeNumber,
         personal: { name: e.name, email: e.email, birthday: e.birthday, age, sex: e.sex, civilStatus: e.civilStatus, mobile: e.mobile, homeAddress: e.homeAddress },
-        employment: { position: e.position, department: e.department, branch: e.branch, startDate: e.startDate, status: e.status,
-          probationEndDate: e.probationEndDate, reportsTo: e.reportsTo, schedule: e.schedule,
-          shiftStart: e.shiftStart, shiftEnd: e.shiftEnd, workingDays: e.workingDays,
-          hiredFrom: { offerId: e.offerId, applicationId: e.applicationId, offerUrl: `/offers/${e.offerId}`, applicationUrl: `/applicants/${e.applicationId}` } },
+        employment: employmentOf(e),
         governmentIds,
         canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: sensitive, contract: sensitive },
         emergencyContact: contacts[0] && Object.values(contacts[0]).some(Boolean) ? contacts[0] : EMPTY_EMPLOYEE_SECTION,
