@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAGE, PageHeader } from "@/components/hiring/parts";
+import { FILTER_BAR, FILTER_CHIPS } from "./filter-bar";
 import { TopSalesSkeleton } from "./top-sales-skeleton";
 
 const ROWS = 6;
@@ -25,8 +26,11 @@ export function PerformanceListSkeleton() {
         <Skeleton className="h-10 min-w-[240px] flex-1" />
       </Card>
       <TopSalesSkeleton />
-      <div className="flex flex-wrap items-center gap-xs" aria-hidden>
-        {TABS.map((name, i) => <span key={name} className={`rounded-lg px-[14px] py-[8px] text-sm font-medium ${i === 0 ? "bg-accent text-primary" : "text-muted-foreground"}`}>{name}</span>)}
+      <div className={FILTER_BAR} aria-hidden>
+        <div className={FILTER_CHIPS}>
+          {TABS.map((name, i) => <span key={name} className={`shrink-0 whitespace-nowrap rounded-lg px-[14px] py-[8px] text-sm font-medium ${i === 0 ? "bg-accent text-primary" : "text-muted-foreground"}`}>{name}</span>)}
+        </div>
+        <Skeleton className="h-[38px] w-full rounded-lg sm:w-[240px]" />
       </div>
       <Card className="flex flex-col gap-[14px] overflow-hidden rounded-xl p-[20px] shadow-none">
         <div className="flex gap-md border-b border-border-subtle pb-[6px] text-xs font-medium text-muted-foreground" aria-hidden>

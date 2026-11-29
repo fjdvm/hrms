@@ -1,6 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAGE, PageHeader } from "@/components/hiring/parts";
+import { FILTER_BAR, FILTER_CHIPS } from "./filter-bar";
 
 export const CALENDAR_TITLE = "Company calendar";
 export const CALENDAR_SUBTITLE = "Non-working dates · holidays and closures are not counted as absences";
@@ -16,9 +17,9 @@ export function CompanyCalendarBodySkeleton() {
         <div className="flex w-[300px] flex-col gap-[10px]"><Skeleton className="h-4 w-40" /><Skeleton className="h-8 w-24" /></div>
         <Skeleton className="h-10 min-w-[240px] flex-1" />
       </Card>
-      <div className="flex flex-wrap items-center gap-[12px]">
-        {[0, 1, 2].map((i) => <Skeleton key={i} className="h-[36px] w-[88px] rounded-lg" />)}
-        <Skeleton className="ml-auto h-[38px] w-[240px] rounded-lg" />
+      <div className={FILTER_BAR}>
+        <div className={FILTER_CHIPS}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[33px] w-[88px] shrink-0 rounded-lg" />)}</div>
+        <Skeleton className="h-[38px] w-full rounded-lg sm:w-[240px]" />
       </div>
       <Card className="flex flex-col gap-[14px] rounded-xl p-[20px] shadow-none">
         <Skeleton className="h-4 w-full" />

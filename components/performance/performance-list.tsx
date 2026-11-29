@@ -2,16 +2,16 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { BarChart3, Search, TriangleAlert } from "lucide-react";
+import { BarChart3, TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
 import { EVALUATION_TABS, type EvaluationTab } from "@/lib/performance-evaluations-terms";
 import type { Roster } from "@/lib/performance-evaluations";
 import { evaluationHref, importText, inTab, matchesSearch, notScoredText, profileHref, scoreText, shiftText, statusBadge } from "@/lib/performance-list";
 import { cn } from "@/lib/utils";
+import { FilterBar } from "./filter-bar";
 import { SetUpPeriodDialog, type SetUpPeriodData } from "./set-up-period-dialog";
 
 const NOTE = "Any Staff member who holds Performance can rate, submit or reopen an evaluation. An employee with no shift is not scored until HR sets one. Attendance records are used only to compute scores, not shown as an attendance record.";
@@ -80,21 +80,7 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
     <>
       <Progress roster={roster} />
       {topSales}
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <div role="group" aria-label="Status" className="flex flex-1 flex-wrap gap-xs">
-          {EVALUATION_TABS.map((name) => (
-            <button key={name} type="button" aria-pressed={name === tab} onClick={() => setTab(name)}
-              className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-              {name} {roster.counts[name]}
-            </button>
-          ))}
-        </div>
-        <label className="relative w-[240px] max-w-full">
-          <span className="sr-only">Search employees</span>
-          <Search aria-hidden className="absolute left-[12px] top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-          <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search employees" className="h-[38px] rounded-lg border-[#e6e1ee] pl-[36px] shadow-none" />
-        </label>
-      </div>
+      <FilterBar label="Status" tabs={EVALUATION_TABS} active={tab} counts={roster.counts} onChange={setTab} searchLabel="Search employees" search={search} onSearch={setSearch} placeholder="Search employees" />
 
       <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
         {empty ? <Empty roster={roster} setup={setup} /> : shown.length === 0 ? (
