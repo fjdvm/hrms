@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Layers, Loader2, Plus, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ function Form({ sets, kpis, onDone }: { sets: WeightSet[]; kpis: Kpi[]; onDone: 
   const [position, setPosition] = useState("");
   const [texts, setTexts] = useState<WeightTexts>(() => startingWeights("default", sets));
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const state = checkWeightForm(position, texts, sets);
   const baseSet = base === "another" ? sets.find((set) => set.id === anotherId) : base === "default" ? sets.find((set) => set.isDefault) : undefined;
   const baseName = base === "blank" ? "Blank" : baseSet?.name ?? "Default set";

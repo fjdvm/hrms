@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,7 @@ function Form({ person, accounts, onAdded }: { person: LinkedEmployee; accounts:
   const [chosen, setChosen] = useState<PosAccountNeedingLink | null>(null);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const matches = useMemo(() => filterAccounts(accounts, search), [accounts, search]);
   const state = checkAddForm(chosen, reason);
 

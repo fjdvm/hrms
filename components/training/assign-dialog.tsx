@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useMemo, useState } from "react";
 import { AlertTriangle, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -21,7 +22,7 @@ export function AssignDialog({ trainingId, title, subtitle, disabled }: { traini
   const [branch, setBranch] = useState("");
   const [picked, setPicked] = useState<Set<number>>(new Set());
   const [department, setDepartment] = useState("");
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   function reset(next: boolean) {
     setOpen(next);

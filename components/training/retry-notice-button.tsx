@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { retryTrainingNotice } from "@/app/(hrms)/training/actions";
 
 /** Retry on one Not reached Employee. A user action, never a timer. */
 export function RetryNoticeButton({ trainingId, noticeId, name }: { trainingId: number; noticeId: number; name: string }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const [error, setError] = useState<string>();
   return (
     <div className="flex flex-col items-end gap-[4px]">

@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { confirmMaterialUpload, deleteTrainingMaterial, requestMaterialUpload } from "@/app/(hrms)/training/actions";
 import { MATERIAL_ACCEPT, formatSize, materialKind, materialProblem, type TrainingMaterial } from "@/lib/training-terms";
+import { putWithProgress } from "@/lib/loading-bar/upload";
 import { cn } from "@/lib/utils";
 
 /**
@@ -33,7 +34,7 @@ export function useMaterials(initial: TrainingMaterial[], trainingId?: number) {
       try {
         const requested = await requestMaterialUpload(request, trainingId);
         if (requested.error || !requested.fileId || !requested.uploadUrl) throw new Error(requested.error ?? "The upload could not start.");
-        const put = await fetch(requested.uploadUrl, { method: "PUT", headers: { "Content-Type": file.type }, body: file });
+        const put = await putWithProgress(requested.uploadUrl, file, { contentType: file.type });
         if (!put.ok) throw new Error("The upload did not finish.");
         const confirmed = await confirmMaterialUpload(requested.fileId, trainingId);
         if (confirmed.error || !confirmed.material) throw new Error(confirmed.error ?? "The upload could not be confirmed.");

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import Link from "next/link";
 import { CalendarPlus, Layers, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -45,7 +46,7 @@ function Form({ today, periods, nonWorkingDates, sets, kpis, onDone }: Props & {
   const [custom, setCustom] = useState({ start: "", end: "" });
   const [graceText, setGraceText] = useState(String(DEFAULT_GRACE_MINUTES));
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   const choice = type === "Month" ? months.find((c) => c.key === monthKey) : type === "Quarter" ? quarters.find((c) => c.key === quarterKey) : undefined;
   const range: DateRange | null = choice ? choice.range : custom.start && custom.end ? custom : null;

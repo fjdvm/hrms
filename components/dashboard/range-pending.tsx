@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useTransition, type ReactNode } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { createContext, useContext, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Skeleton } from "@/components/ui/skeleton";
 import { KEY_SUMMARY_CARD_HEIGHT } from "@/components/dashboard/key-summary-card";
@@ -10,7 +11,7 @@ const RangeContext = createContext<{ pending: boolean; go: (href: string) => voi
 /** Holds the Dashboard Range change as a transition, so only the range-dependent cards need to show a skeleton while it reloads. */
 export function RangeProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   return <RangeContext value={{ pending, go: (href) => startTransition(() => router.push(href)) }}>{children}</RangeContext>;
 }
 

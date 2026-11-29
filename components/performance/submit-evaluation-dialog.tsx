@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
@@ -13,7 +14,7 @@ type Props = { detail: EvaluationDetail; open: boolean; onOpenChange: (open: boo
 
 function Form({ detail, onDone }: { detail: EvaluationDetail; onDone: () => void }) {
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const firstName = detail.name.split(" ")[0];
   // The server decides; this only keeps a press from going out while a check is plainly missing.
   const canSubmit = detail.submit.unlocked;

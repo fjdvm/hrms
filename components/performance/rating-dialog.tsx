@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -24,7 +25,7 @@ function Form({ employeeId, periodId, current, onDone }: Omit<Props, "open" | "o
   const [comments, setComments] = useState(current?.comments ?? "");
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const rating = checkRating(ratingText);
   const commentsError = checkComments(comments);
   const ratingError = touched || ratingText !== "" ? rating.error : null;

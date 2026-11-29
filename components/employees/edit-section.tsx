@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Eye, Loader2, Pencil, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   const [values, setValues] = useState<FormValues>({ ...initial, effectiveDate: "" });
   const [errors, setErrors] = useState<FormErrors>({});
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const set = (name: string, value: string) => { setValues(v => ({ ...v, [name]: value })); setErrors(e => ({ ...e, [name]: "" })); setFailure(undefined); };
 
   const submit = (event: React.FormEvent) => {
@@ -135,7 +136,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
 export function RevealableId({ employeeId, field, masked }: { employeeId: number; field: "sss" | "philhealth" | "pagibigMid" | "tin"; masked: string }) {
   const [value, setValue] = useState<string>();
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const label = { sss: "SSS number", philhealth: "PhilHealth number", pagibigMid: "Pag-IBIG MID", tin: "TIN" }[field];
   const toggle = () => {
     if (value) { setValue(undefined); return; }

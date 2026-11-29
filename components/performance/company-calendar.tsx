@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Card } from "@/components/ui/card";
@@ -39,7 +40,7 @@ export function CompanyCalendar({ entries, periods, today }: { entries: Calendar
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<CalendarEntry | null>(null);
   const [removing, setRemoving] = useState<CalendarEntry | null>(null);
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const year = today.slice(0, 4);
   const thisYear = entries.filter((entry) => entry.date.startsWith(year)).length;
   const counts: Record<Tab, number> = { All: entries.length, Holidays: entries.filter((e) => e.type === "Holiday").length, Closures: entries.filter((e) => e.type === "Closure").length, Other: entries.filter((e) => e.type === "Other").length };

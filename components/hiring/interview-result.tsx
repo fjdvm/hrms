@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useEffect, useState } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -83,7 +84,7 @@ function ResultDialog({ applicationId, interviewId, subtitle, firstName, result,
   const [emailAt, setEmailAt] = useState(() => times.find((time) => time.label.startsWith("Tomorrow"))?.value ?? times[0]?.value ?? "");
   const [error, setError] = useState<string>();
   const [hidden, setHidden] = useState(false);
-  const [saving, startSaving] = useTransition();
+  const [saving, startSaving] = useTrackedTransition();
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     const data = new FormData();

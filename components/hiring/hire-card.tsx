@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Check, Lock, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -34,7 +35,7 @@ function Condition({ met, children }: { met: boolean; children: React.ReactNode 
 /** The Hire card: locked until the Offer is Accepted and all documents are Submitted, and says what is missing. */
 export function HireCard({ offerId, firstName, accepted, submitted, total, withdrawn, hired }: Props) {
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const ready = accepted && submitted >= total && !withdrawn && !hired;
   const hire = () => {
     setError(undefined);

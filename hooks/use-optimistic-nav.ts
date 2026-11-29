@@ -1,6 +1,7 @@
 "use client";
 
-import { useOptimistic, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useOptimistic } from "react";
 import { useRouter } from "next/navigation";
 
 /**
@@ -9,7 +10,7 @@ import { useRouter } from "next/navigation";
  */
 export function useOptimisticNav<T>(current: T) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const [shown, setShown] = useOptimistic(current);
   const go = (value: T, href: string) => (event: React.MouseEvent) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

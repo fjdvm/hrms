@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ApplicationStage } from "@/lib/applications";
 import { stageActions } from "@/lib/application-view";
@@ -13,7 +14,7 @@ import { moveApplication } from "@/app/(hrms)/applicants/[id]/actions";
 /** The forward buttons for the current Stage. */
 export function StageActions({ applicationId, stage, applicantName, applicantEmail, jobTitle, location, interviewers, booked }: { applicationId: number; stage: ApplicationStage; applicantName: string; applicantEmail: string; jobTitle: string; location: string; interviewers: Interviewer[]; booked?: ApplicationInterview }) {
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const { state, apply } = useProfileInterviews({ interviews: booked ? [booked] : [], stage });
   const live = state.interviews.find((interview) => interview.result === null);
   const actions = stageActions(stage);

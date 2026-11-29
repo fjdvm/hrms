@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, Check, UserPlus, X, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -123,7 +124,7 @@ const isOpen = (status: AccountRequestStatus) => status.status === "requested" |
  * allowed (24 hours later) and the button waits. Hidden once the account exists, so a live update that brings the account removes them.
  */
 function Actions({ status, reload, onCancelled, onReminded, onNotice }: { status: AccountRequestStatus; reload: () => void; onCancelled: () => void; onReminded: (at: string) => void; onNotice: (message?: string) => void }) {
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const [confirming, setConfirming] = useState(false);
   const [now] = useState(() => Date.now()); // a snapshot from when the actions appear; no timer, so no polling
   const first = status.employee.name.split(/\s+/u)[0];

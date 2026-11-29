@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useRef, useState } from "react";
 import { Check, CircleAlert, Info, Loader2, Sparkles, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { dismissSuggestedNeed, generateSuggestions } from "@/app/(hrms)/performance/actions";
@@ -90,8 +91,8 @@ type Props = {
 };
 
 export function DevelopmentNeedsSection({ detail, needs, trainings, suggestions, aiStatus }: Props) {
-  const [generating, startGenerate] = useTransition();
-  const [reviewing, startReview] = useTransition();
+  const [generating, startGenerate] = useTrackedTransition();
+  const [reviewing, startReview] = useTrackedTransition();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [left, setLeft] = useState(aiStatus?.left ?? null);
   const [dismissed, setDismissed] = useState<ReadonlySet<number>>(new Set());

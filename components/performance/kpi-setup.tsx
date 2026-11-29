@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,7 @@ export function KpiSetup({ kpis, sets, sales }: { kpis: Kpi[]; sets: WeightSet[]
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(() => sets.find((set) => set.isDefault)?.id ?? sets[0]?.id);
   const [statuses, setStatuses] = useState<Record<string, KpiStatus>>({});
-  const [, start] = useTransition();
+  const [, start] = useTrackedTransition();
   const selected = sets.find((set) => set.id === selectedId) ?? sets[0];
   const statusOf = (kpi: Kpi): KpiStatus => statuses[kpi.id] ?? kpi.status;
   const counts: Record<Tab, number> = { All: kpis.length, Active: kpis.filter((kpi) => statusOf(kpi) === "Active").length, Inactive: kpis.filter((kpi) => statusOf(kpi) === "Inactive").length };

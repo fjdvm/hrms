@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
@@ -18,7 +19,7 @@ function Form({ detail, onDone }: { detail: EvaluationDetail; onDone: () => void
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const problem = checkReopenReason(reason);
   const shown = touched || reason !== "" ? problem : null;
   const submitted = detail.submitted;

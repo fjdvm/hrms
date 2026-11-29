@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { FileText, MessageSquare, Star, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -22,7 +23,7 @@ export function FeedbackDialog({ trainingId, employeeId, employeeName, trainingT
   const [ratingError, setRatingError] = useState<string>();
   const [commentsError, setCommentsError] = useState<string>();
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   function reset(next: boolean) {
     setOpen(next);

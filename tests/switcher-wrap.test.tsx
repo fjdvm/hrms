@@ -9,6 +9,12 @@ vi.mock("@/components/layout/use-visible-systems", async () => {
   const { systems } = await import("@/components/layout/sidebar-nav");
   return { useVisibleSystems: () => systems };
 });
+// Leaving for another System is a full page load; record it instead of navigating jsdom away.
+const leave = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/loading-bar/store", async (importActual) => ({
+  ...(await importActual<typeof import("@/lib/loading-bar/store")>()),
+  leaveForSystem: leave,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), back: vi.fn() }), usePathname: () => "/" }));
 vi.mock("next/font/google", () => {
   const font = () => ({ variable: "" });
@@ -43,3 +49,11 @@ it("shows each System's full name and description without cutting them off", asy
   }
 });
 
+
+it("picking another System leaves through the top loading bar", async () => {
+  renderSwitcher();
+  await userEvent.click(screen.getAllByText("Bren Raphael's")[0]);
+  const menu = await screen.findByRole("menu");
+  await userEvent.click(within(menu).getByText("Inventory Management System"));
+  expect(leave).toHaveBeenCalledWith(expect.stringMatching(/^https?:\/\//));
+});

@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +19,7 @@ function Form({ target, onClose, onUnlinked }: { target: UnlinkTarget; onClose: 
   const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const ready = unlinkReady(reason, note);
   const other = reason === "Other";
 

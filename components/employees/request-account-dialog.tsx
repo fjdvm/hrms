@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2, Mail, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -35,7 +36,7 @@ function Form({ employee, options, onDone }: { employee: Employee; options: Acco
   const [note, setNote] = useState("");
   const [problems, setProblems] = useState<FieldProblems>({});
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const clear = (field: keyof FieldProblems) => { setProblems(p => ({ ...p, [field]: undefined })); setFailure(undefined); };
   const firstName = employee.name.split(/\s+/u)[0];
   const started = neededFrom !== "" && neededFrom <= manilaToday();

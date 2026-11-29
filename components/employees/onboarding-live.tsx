@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { LIVE_EVENT } from "@/lib/live-events";
 
@@ -10,7 +11,7 @@ import { LIVE_EVENT } from "@/lib/live-events";
  */
 export function OnboardingLive() {
   const router = useRouter();
-  const [, start] = useTransition();
+  const [, start] = useTrackedTransition();
   useEffect(() => {
     const refresh = () => start(() => router.refresh());
     window.addEventListener(LIVE_EVENT, refresh);

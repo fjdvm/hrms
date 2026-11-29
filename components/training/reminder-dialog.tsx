@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { AlertTriangle, Bell, Mail, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -17,7 +18,7 @@ const list = (names: string[]) => (names.length <= 1 ? names.join("") : `${names
 export function SendReminderDialog({ trainingId, training, subtitle, people }: { trainingId: number; training: Terms; subtitle: string; people: Person[] }) {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   const emailed = people.filter((person) => person.email);
   const without = people.filter((person) => !person.email).map((person) => person.name);
