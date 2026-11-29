@@ -2,28 +2,21 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GoLiveError, ImportError, performanceFor } from "@/lib/performance";
-import type { PosConnect } from "@/lib/pos-connection";
 import { posReader } from "@/lib/pos-reader";
+import { FAKE_POS_KEY, FAKE_POS_URL, FakePosApi } from "./fake-pos-api";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 let db: PGlite;
-let pos: PGlite;
+let api: FakePosApi;
+let posSettings: { url: string; key: string } | null;
 let portal: FakePortal;
 let handle: string;
-let ids = 0;
-let connects = 0;
-let down = false;
 const clock = new Date("2026-12-01T02:00:00Z");
 const staff = { id: "u-ada", name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const connect: PosConnect = async () => {
-  connects += 1;
-  if (down) throw new (await import("@/lib/pos-connection")).PosReadError("unreachable", [], "ECONNREFUSED");
-  return { session: { query: async <T>(sql: string, values?: unknown[]) => ({ rows: (await pos.query(sql, values)).rows as T[] }) }, close: async () => {} };
-};
-const performance = (session: string | undefined = handle) => performanceFor(session, db, () => clock, {}, undefined, posReader(connect, async () => {}));
+const performance = (session: string | undefined = handle) => performanceFor(session, db, () => clock, {}, undefined, posReader({ fetch: api.fetch, sleep: async () => {}, settings: () => posSettings }));
 
 beforeEach(async () => {
-  ids = 0; connects = 0; down = false;
+  api = new FakePosApi(); posSettings = { url: FAKE_POS_URL, key: FAKE_POS_KEY };
   db = new PGlite();
   await db.exec(await readFile(new URL("./fixtures/careers-job-postings.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("./fixtures/careers-applications.sql", import.meta.url), "utf8"));
@@ -31,10 +24,6 @@ beforeEach(async () => {
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
-  pos = new PGlite();
-  await pos.exec(await readFile(new URL("./fixtures/pos-granted-tables.sql", import.meta.url), "utf8"));
-  await pos.exec(`INSERT INTO "PosStaffUsers" VALUES (1000, 'u-ana'), (1001, 'u-ben'), (1, 'u-legacy');
-    INSERT INTO "Locations" VALUES (1, 'Cainta', 'Branch', true), (2, 'Bazaar Kiosk', 'Bazaar', true)`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);
   vi.stubGlobal("fetch", portalFetch(portal));
@@ -44,13 +33,15 @@ beforeEach(async () => {
   vi.stubEnv("HRMS_DEV_BYPASS", "");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(async () => { for (const database of [db, pos]) if (!database.closed) await database.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterEach(async () => { if (!db.closed) await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 
-async function sale(at: string, { staff = 1000, total = 300, status = "Completed", location = 1 } = {}) {
-  const id = ++ids;
-  await pos.query(`INSERT INTO "Orders" VALUES ($1, 'POS', 'Store', $2, $3, $4, $5, NULL, $6, $6)`, [id, status, total, staff, location, at]);
-  await pos.query(`INSERT INTO "OrderItems" VALUES ($1, $2, 10, 1, $3, $3)`, [id + 1000, id, total]);
-  return id;
+const BRANCHES: Record<number, { name: string; type: "Store" | "Bazaar" }> = { 1: { name: "Cainta", type: "Store" }, 2: { name: "Bazaar Kiosk", type: "Bazaar" } };
+const ACCOUNTS: Record<number, string> = { 1000: "u-ana", 1001: "u-ben" };
+/** One POS sale on the Manila day `day`; sales by the same cashier, branch and day add up into one row, as the POS API returns them. */
+function sale(day: string, { staff = 1000, total = 300, location = 1 }: { staff?: number; total?: number; location?: number } = {}) {
+  const row = api.rows.find((r) => r.businessDate === day && r.staffId === staff && r.branchId === location);
+  if (row) { row.orders += 1; row.grossSales += total; row.netSales += total; return; }
+  api.add({ businessDate: day, staffId: staff, portalUserId: ACCOUNTS[staff] ?? null, branchId: location, branchName: BRANCHES[location].name, branchType: BRANCHES[location].type, grossSales: total });
 }
 const stored = async () => (await db.query<{ portal_user_id: string; location_id: number; business_date: string; orders: number; gross_sales: string; refund_amount: string; net_sales: string }>(
   `SELECT portal_user_id, location_id, business_date::text, orders, gross_sales::text, refund_amount::text, net_sales::text FROM hrms_pos_sales_daily ORDER BY business_date, location_id, portal_user_id`)).rows;
@@ -83,11 +74,11 @@ describe("the go-live date", () => {
 
 describe("the import is blocked until the go-live date is set", () => {
   it("refuses a preview and an import without reading the POS or saving anything", async () => {
-    await sale("2026-11-20T02:00:00Z");
+    sale("2026-11-20");
 
     expect((await importError(performance().previewPosImport())).problem).toBe("go-live-not-set");
     expect((await importError(performance().importPosSales())).problem).toBe("go-live-not-set");
-    expect(connects).toBe(0);
+    expect(api.calls).toHaveLength(0);
     expect(await count("hrms_pos_sales_daily")).toBe(0);
     expect(await count("hrms_pos_imports")).toBe(0);
   });
@@ -96,7 +87,7 @@ describe("the import is blocked until the go-live date is set", () => {
     await performance().setPosGoLive("2027-02-01");
 
     expect((await importError(performance().previewPosImport())).problem).toBe("go-live-not-reached");
-    expect(connects).toBe(0);
+    expect(api.calls).toHaveLength(0);
   });
 });
 
@@ -105,12 +96,11 @@ describe("preview and confirm", () => {
     await performance().setPosGoLive("2026-11-10");
   });
 
-  it("previews the months, orders, net sales, accounts, schema check and orders left out, and saves nothing", async () => {
-    await sale("2026-11-12T02:00:00Z", { total: 300 });
-    await sale("2026-11-12T03:00:00Z", { total: 100 });
-    await sale("2026-12-01T02:00:00Z", { staff: 1001, total: 500, location: 2 });
-    await sale("2026-11-12T02:00:00Z", { staff: 1, total: 50 });
-    await sale("2026-11-12T02:00:00Z", { status: "Voided", total: 70 });
+  it("previews the months, orders, net sales and accounts, ignores rows with no Portal account, and saves nothing", async () => {
+    sale("2026-11-12", { total: 300 });
+    sale("2026-11-12", { total: 100 });
+    sale("2026-12-01", { staff: 1001, total: 500, location: 2 });
+    api.add({ businessDate: "2026-11-12", staffId: 1500, portalUserId: null, grossSales: 50 });
     portal.directory = [{ id: "u-ben", username: "ben", name: "Ben Reyes", modules: [] }];
 
     const preview = await performance().previewPosImport();
@@ -122,7 +112,7 @@ describe("preview and confirm", () => {
       accounts: { linked: 0, unlinked: [
         { portalUserId: "u-ben", name: "Ben Reyes", staffNumber: "1001", branch: "Bazaar Kiosk", orders: 1, netSales: 500 },
         { portalUserId: "u-ana", name: null, staffNumber: "1000", branch: "Cainta", orders: 2, netSales: 400 }] },
-      matched: [], leftOut: { orders: 1, grossSales: 50 }, schemaCheck: "passed",
+      matched: [], leftOut: { orders: 0, grossSales: 0 }, schemaCheck: "passed",
     });
     expect(await count("hrms_pos_sales_daily")).toBe(0);
     expect(await count("hrms_pos_imports")).toBe(0);
@@ -131,8 +121,7 @@ describe("preview and confirm", () => {
   });
 
   it("counts a linked account as linked", async () => {
-    await sale("2026-11-12T02:00:00Z");
-    await pos.query(`UPDATE "Locations" SET "LocationName" = 'Cainta branch' WHERE "LocationId" = 1`);
+    sale("2026-11-12");
     const offer = (await db.query<{ id: number }>(`INSERT INTO hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
       VALUES (1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`)).rows[0].id;
     const employee = (await db.query<{ id: number }>(`INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name)
@@ -146,10 +135,10 @@ describe("preview and confirm", () => {
   });
 
   it("saves on confirm in one go: the figures, the branches, the import record and the audit, and nothing before the go-live date", async () => {
-    await sale("2026-11-05T02:00:00Z", { total: 999 });
-    await sale("2026-11-12T02:00:00Z", { total: 300 });
-    await sale("2026-11-12T03:00:00Z", { total: 100 });
-    await sale("2026-12-01T02:00:00Z", { staff: 1001, total: 500, location: 2 });
+    sale("2026-11-05", { total: 999 });
+    sale("2026-11-12", { total: 300 });
+    sale("2026-11-12", { total: 100 });
+    sale("2026-12-01", { staff: 1001, total: 500, location: 2 });
 
     const saved = await performance().importPosSales();
 
@@ -159,7 +148,7 @@ describe("preview and confirm", () => {
       { portal_user_id: "u-ana", location_id: 1, business_date: "2026-11-12", orders: 2, gross_sales: "400.00", refund_amount: "0.00", net_sales: "400.00" },
       { portal_user_id: "u-ben", location_id: 2, business_date: "2026-12-01", orders: 1, gross_sales: "500.00", refund_amount: "0.00", net_sales: "500.00" }]);
     expect((await db.query(`SELECT pos_location_id, name, pos_type, hrms_branch FROM hrms_pos_locations ORDER BY 1`)).rows).toEqual([
-      { pos_location_id: 1, name: "Cainta", pos_type: "Branch", hrms_branch: null }, { pos_location_id: 2, name: "Bazaar Kiosk", pos_type: "Bazaar", hrms_branch: null }]);
+      { pos_location_id: 1, name: "Cainta", pos_type: "Store", hrms_branch: null }, { pos_location_id: 2, name: "Bazaar Kiosk", pos_type: "Bazaar", hrms_branch: null }]);
     expect(await performance().listPosImports()).toEqual([expect.objectContaining({ id: saved.id, from: "2026-11-10", to: "2026-12-31", days: 2, orders: 3, netSales: 900, unlinkedAccounts: 2, importedByName: "Ada Okafor" })]);
     expect((await audit())[1]).toEqual({ actor_id: "u-ada", actor_name: "Ada Okafor", action: "pos-sales-imported", subject: "pos-import", subject_id: String(saved.id),
       detail: { from: "2026-11-10", to: "2026-12-31", days: 2, orders: 3, netSales: 900, unlinkedAccounts: 2 } });
@@ -172,28 +161,29 @@ describe("preview and confirm", () => {
   });
 
   it("upserts on a re-import, removes a day the POS no longer returns, and leaves days outside the range alone", async () => {
-    const a = await sale("2026-11-12T02:00:00Z", { total: 300 });
-    const b = await sale("2026-11-13T02:00:00Z", { total: 200 });
+    sale("2026-11-12", { total: 300 });
+    sale("2026-11-13", { total: 200 });
     await db.query(`INSERT INTO hrms_pos_imports (range_from, range_to, days, orders, net_sales, unlinked_accounts, imported_by_id, imported_by_name) VALUES ('2026-09-01', '2026-10-31', 1, 1, 80, 0, 'u', 'U')`);
     await db.query(`INSERT INTO hrms_pos_sales_daily VALUES ('u-ana', 1, '2026-09-15', 1, 80, 0, 80, 1)`);
     await performance().importPosSales();
 
-    await pos.query(`UPDATE "Orders" SET "OrderStatus" = 'Voided' WHERE "OrderId" = $1`, [b]);
-    await pos.query(`UPDATE "Orders" SET "TotalAmount" = 350 WHERE "OrderId" = $1`, [a]);
-    await sale("2026-11-12T05:00:00Z", { total: 40 });
+    // The 13th is voided, the 12th is corrected to 350, and a late sale of 40 lands on the 12th.
+    api.rows = [];
+    sale("2026-11-12", { total: 350 });
+    sale("2026-11-12", { total: 40 });
     const again = await performance().importPosSales();
 
     expect(again.removedDays).toBe(1);
     expect((await stored()).map((r) => [r.business_date, r.orders, r.net_sales])).toEqual([["2026-09-15", 1, "80.00"], ["2026-11-12", 2, "390.00"]]);
     expect(await count("hrms_pos_imports")).toBe(3);
-    expect(await count("hrms_pos_locations")).toBe(2);
+    expect(await count("hrms_pos_locations")).toBe(1);
   });
 });
 
 describe("errors save nothing", () => {
   beforeEach(async () => {
     await performance().setPosGoLive("2026-11-10");
-    await sale("2026-11-12T02:00:00Z");
+    sale("2026-11-12");
   });
   const nothingSaved = async () => {
     expect(await count("hrms_pos_sales_daily")).toBe(0);
@@ -202,27 +192,36 @@ describe("errors save nothing", () => {
     expect((await audit()).map((row) => row.action)).toEqual(["pos-go-live-date-set"]);
   };
 
-  it("when the POS is unreachable, after the one retry", async () => {
-    down = true;
+  it("when the POS is unreachable, after the retries", async () => {
+    api.status = 503;
 
     expect((await importError(performance().importPosSales())).problem).toBe("pos-unreachable");
     expect((await importError(performance().previewPosImport())).problem).toBe("pos-unreachable");
-    expect(connects).toBe(4);
+    expect(api.calls).toHaveLength(6);
     await nothingSaved();
   });
 
-  it("when the POS data changed, naming the column", async () => {
-    await pos.exec(`ALTER TABLE "Orders" DROP COLUMN "ApprovedAt"`);
+  it("when the POS rejects the key", async () => {
+    api.status = 401;
+
+    expect((await importError(performance().importPosSales())).problem).toBe("pos-unreachable");
+    expect(api.calls).toHaveLength(1);
+    await nothingSaved();
+  });
+
+  it("when the POS sale definition changed", async () => {
+    api.definition = "net-sales-v2";
 
     const error = await importError(performance().importPosSales());
-    expect(error).toMatchObject({ problem: "pos-data-changed", problems: ["Orders.ApprovedAt: missing or not readable"] });
+    expect(error).toMatchObject({ problem: "pos-data-changed", problems: ["sale definition net-sales-v2"] });
     await nothingSaved();
   });
 
-  it("when no connection string is set", async () => {
-    const unset = performanceFor(handle, db, () => clock, {}, undefined, posReader(async () => { throw new (await import("@/lib/pos-connection")).PosReadError("not-configured"); }, async () => {}));
+  it("when the POS address or key is not set", async () => {
+    posSettings = null;
 
-    expect((await importError(unset.importPosSales())).problem).toBe("pos-not-configured");
+    expect((await importError(performance().importPosSales())).problem).toBe("pos-not-configured");
+    expect(api.calls).toHaveLength(0);
     await nothingSaved();
   });
 });
