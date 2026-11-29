@@ -3,21 +3,19 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
+import { InfoNote } from "@/components/hiring/parts";
 import { removeNonWorkingDate } from "@/app/(hrms)/performance/actions";
-import { dateLabel, periodsHolding } from "@/lib/performance-period-form";
+import { seededNote } from "@/lib/company-calendar-view";
+import { dateLabel } from "@/lib/performance-period-form";
 import type { CalendarEntry, Period } from "@/lib/performance-periods";
+import { CalendarTable } from "./company-calendar-table";
 import { FilterBar } from "./filter-bar";
 import { NonWorkingDateDialog } from "./non-working-date-dialog";
 
 const TABS = ["All", "Holidays", "Closures", "Other"] as const;
 type Tab = (typeof TABS)[number];
-const SUMMARY_TEXT = "A date applies to every Evaluation period it falls in. Holidays and closures are not counted as scheduled days, so nobody is marked absent. Excused days are entered per Employee.";
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const SUMMARY_TEXT = "A date applies to every Evaluation period it falls in. Holidays and closures are not counted as scheduled days, so nobody is marked absent. Excused days are entered per Employee. Special working days are listed but still count as scheduled days.";
 
 /** The tab's name for a type of date: every date is under All and under the tab of its own type. */
 const TAB_OF: Record<CalendarEntry["type"], Tab> = { Holiday: "Holidays", Closure: "Closures", Other: "Other" };
@@ -31,10 +29,9 @@ export function matchesSearch(entry: Pick<CalendarEntry, "date" | "name" | "type
   return needle === "" || [entry.name, entry.notes ?? "", entry.type, dateLabel(entry.date), entry.date].some((text) => text.toLowerCase().includes(needle));
 }
 
-const addedText = (entry: CalendarEntry) => `Added ${Number(entry.addedOn.slice(8, 10))} ${MONTHS[Number(entry.addedOn.slice(5, 7)) - 1]} by ${entry.addedByName}`;
-
 /**
  * The company calendar: every non-working date with tabs All, Holidays, Closures and Other (each with its count) and a search, each date editable or removable.
+ * One table on a desktop; below `sm` the same table is drawn as one card of date rows (date and source with the status on the right, then the name, then the type, periods and who it applies to).
  * A date applies to every Evaluation period it falls in; a submitted evaluation keeps the days it was submitted with.
  */
 export function CompanyCalendar({ entries, periods, today }: { entries: CalendarEntry[]; periods: Period[]; today: string }) {
@@ -47,6 +44,7 @@ export function CompanyCalendar({ entries, periods, today }: { entries: Calendar
   const thisYear = entries.filter((entry) => entry.date.startsWith(year)).length;
   const counts: Record<Tab, number> = { All: entries.length, Holidays: entries.filter((e) => e.type === "Holiday").length, Closures: entries.filter((e) => e.type === "Closure").length, Other: entries.filter((e) => e.type === "Other").length };
   const shown = entries.filter((entry) => inTab(entry, tab) && matchesSearch(entry, search));
+  const note = seededNote(entries);
 
   const confirmRemove = () => {
     const entry = removing;
@@ -62,71 +60,29 @@ export function CompanyCalendar({ entries, periods, today }: { entries: Calendar
   return (
     <>
       <Card className="flex flex-wrap items-center gap-lg rounded-xl p-[20px] shadow-none">
-        <div className="flex w-[300px] max-w-full flex-col gap-[6px]">
+        <div className="flex w-[300px] max-w-full flex-col gap-[6px] max-sm:w-full">
           <p className="text-sm text-muted-foreground">Non-working dates · {year}</p>
           <p className="flex items-baseline gap-[8px]">
             <span className="text-[28px] font-bold leading-none text-foreground" data-testid="year-count">{thisYear}</span>
             <span className="text-sm text-muted-foreground">{thisYear === 1 ? "date this year" : "dates this year"}</span>
           </p>
+          <div aria-hidden className="mt-[6px] h-[6px] w-full rounded-full bg-[#5b2a86]" />
         </div>
-        <p className="min-w-[240px] flex-1 text-xs text-muted-foreground">{SUMMARY_TEXT}</p>
+        <p className="min-w-[240px] flex-1 text-xs text-muted-foreground sm:border-l sm:border-[#e6e1ee] sm:pl-lg max-sm:min-w-0">{SUMMARY_TEXT}</p>
       </Card>
 
       <FilterBar label="Type" tabs={TABS} active={tab} counts={counts} onChange={setTab} searchLabel="Search dates" search={search} onSearch={setSearch} placeholder="Search dates" />
 
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         {shown.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">
             {search.trim() ? "No dates match your search." : entries.length === 0 ? "No non-working dates yet. Add a holiday or closure." : tab === "Other" ? "No other dates yet." : `No ${tab.toLowerCase()} yet.`}
           </p>
         ) : (
-          <Table className="min-w-[900px] table-fixed">
-            <TableHeader>
-              <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} w-[230px]`}>Date</TableHead>
-                <TableHead className={`${HEAD} w-[200px]`}>Name</TableHead>
-                <TableHead className={`${HEAD} w-[90px]`}>Type</TableHead>
-                <TableHead className={`${HEAD} w-[100px]`}>Applies to</TableHead>
-                <TableHead className={`${HEAD} w-[150px]`}>Periods</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Status</TableHead>
-                <TableHead className={HEAD}><span className="sr-only">Actions</span></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {shown.map((entry) => {
-                const holding = periodsHolding(entry.date, periods);
-                const upcoming = entry.date >= today;
-                return (
-                  <TableRow key={entry.id} className="border-border-subtle">
-                    <TableCell className={CELL}>
-                      <div className="flex flex-col gap-[2px]">
-                        <span className="text-sm font-medium text-primary">{dateLabel(entry.date)}</span>
-                        <span className="text-xs text-muted-foreground">{addedText(entry)}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className={CELL}>
-                      <div className="flex flex-col gap-[2px]">
-                        <span>{entry.name}</span>
-                        {entry.notes && <span className="text-xs text-muted-foreground">{entry.notes}</span>}
-                      </div>
-                    </TableCell>
-                    <TableCell className={CELL}>{entry.type}</TableCell>
-                    <TableCell className={CELL}>Everyone</TableCell>
-                    <TableCell className={CELL}>{holding.length ? holding.map((period) => period.name).join(", ") : "No period yet"}</TableCell>
-                    <TableCell className={CELL}><Badge variant={upcoming ? "success" : "secondary"}>{upcoming ? "Upcoming" : "Past"}</Badge></TableCell>
-                    <TableCell className={CELL}>
-                      <div className="flex justify-end gap-[4px]">
-                        <Button type="button" variant="ghost" size="sm" aria-label={`Edit ${entry.name}`} onClick={() => setEditing(entry)} className="h-auto px-[8px] py-[4px] text-primary">Edit</Button>
-                        <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${entry.name}`} onClick={() => setRemoving(entry)} className="h-auto px-[8px] py-[4px] text-[#9a3412]">Remove</Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+          <CalendarTable entries={shown} periods={periods} today={today} onEdit={setEditing} onRemove={setRemoving} />
         )}
         <InfoNote>A date that falls in a submitted evaluation doesn’t change that evaluation. Dates can be edited or removed until then.</InfoNote>
+        {note && <InfoNote>{note}</InfoNote>}
       </Card>
 
       {editing && <NonWorkingDateDialog key={editing.id} entry={editing} entries={entries} periods={periods} open onOpenChange={(open) => { if (!open) setEditing(null); }} />}

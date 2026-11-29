@@ -37,7 +37,7 @@ describe("the company calendar list", () => {
 
     expect(rows()).toHaveLength(5);
     const first = within(rows()[0]).getAllByRole("cell").map((cell) => cell.textContent);
-    expect(first.slice(0, 6)).toEqual(["Mon 30 Nov 2026Added 3 Nov by Ada Okafor", "Bonifacio Day", "Holiday", "Everyone", "November 2026", "Upcoming"]);
+    expect(first.slice(0, 6)).toEqual(["Mon 30 Nov 2026Added 3 Nov by Ada Okafor", "Bonifacio Day", "Holiday · Regular", "Everyone", "November 2026", "Upcoming"]);
     const outing = within(rows()[4]).getAllByRole("cell").map((cell) => cell.textContent);
     expect(outing.slice(3, 6)).toEqual(["Everyone", "No period yet", "Past"]);
     expect(screen.getByTestId("year-count").textContent).toBe("5");

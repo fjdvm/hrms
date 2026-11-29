@@ -10,7 +10,8 @@ import { addNonWorkingDate, editNonWorkingDate } from "@/app/(hrms)/performance/
 import { cleanText, hasControlCharacters, nameProblem } from "@/lib/validators/text";
 import { dateLabel, periodsHolding } from "@/lib/performance-period-form";
 import { periodMessage } from "@/lib/performance-period-messages";
-import { CALENDAR_TYPES, NAME_MAX_LENGTH, NOTES_MAX_LENGTH, type CalendarEntry, type CalendarType, type Period } from "@/lib/performance-periods";
+import { KIND_HELP } from "@/lib/company-calendar-view";
+import { CALENDAR_TYPES, HOLIDAY_KINDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH, type CalendarEntry, type CalendarType, type HolidayKind, type Period } from "@/lib/performance-periods";
 import { cn } from "@/lib/utils";
 import { DatePicker } from "./date-pickers";
 import { BOX, Callout, DialogActions, DialogBody, DialogFrame, FieldLabel, Help, InfoBox, PILL, PILL_ON } from "./dialog-frame";
@@ -41,6 +42,7 @@ type Props = {
 
 function Form({ entry, entries, periods, onDone }: Props) {
   const [type, setType] = useState<CalendarType>(entry?.type ?? "Holiday");
+  const [kind, setKind] = useState<HolidayKind>(entry?.kind ?? "Regular");
   const [date, setDate] = useState(entry?.date ?? "");
   const [name, setName] = useState(entry?.name ?? "");
   const [notes, setNotes] = useState(entry?.notes ?? "");
@@ -58,8 +60,8 @@ function Form({ entry, entries, periods, onDone }: Props) {
     event.preventDefault();
     setTouched(true);
     if (!canSave || pending) return;
-    // Until the Holiday kind picker lands (the Company calendar front-end tickets of #526), a Holiday keeps its saved kind, or is Regular when it is new.
-    const input = { date, name, type, kind: type === "Holiday" ? (entry?.kind ?? "Regular") : null, notes: notes === "" ? null : notes };
+    // A kind goes with a Holiday only: a Closure or Other is sent with none.
+    const input = { date, name, type, kind: type === "Holiday" ? kind : null, notes: notes === "" ? null : notes };
     start(async () => {
       const result = entry ? await editNonWorkingDate(entry.id, input) : await addNonWorkingDate(input);
       if (!result.ok) { setFailure(result.error); return; }
@@ -81,6 +83,18 @@ function Form({ entry, entries, periods, onDone }: Props) {
           </div>
           <Help id="date-type-help">{TYPE_HELP[type]}</Help>
         </div>
+
+        {type === "Holiday" && (
+          <div className="flex flex-col gap-[6px]">
+            <FieldLabel required>Holiday kind</FieldLabel>
+            <div role="group" aria-label="Holiday kind" className="flex flex-wrap gap-xs">
+              {HOLIDAY_KINDS.map((choice) => (
+                <button key={choice} type="button" aria-pressed={kind === choice} disabled={pending} onClick={() => changed(setKind)(choice)} className={cn(PILL, kind === choice && PILL_ON)}>{choice}</button>
+              ))}
+            </div>
+            <Help id="date-kind-help">{KIND_HELP[kind]}</Help>
+          </div>
+        )}
 
         <div className="flex flex-col gap-[6px]">
           <FieldLabel id="date-day" required>Date</FieldLabel>
@@ -117,7 +131,7 @@ function Form({ entry, entries, periods, onDone }: Props) {
   );
 }
 
-/** The Add non-working date dialog, or with an `entry` the same dialog to edit one. A date, a name, a type and optional notes. */
+/** The Add non-working date dialog, or with an `entry` the same dialog to edit one. A date, a name, a type (and for a Holiday its kind) and optional notes. */
 export function NonWorkingDateDialog({ entry, entries, periods, open, onOpenChange, defaultOpen = false }: Omit<Props, "onDone"> & { open?: boolean; onOpenChange?: (open: boolean) => void; defaultOpen?: boolean }) {
   const [inner, setInner] = useState(defaultOpen);
   const controlled = open !== undefined;
@@ -127,7 +141,7 @@ export function NonWorkingDateDialog({ entry, entries, periods, open, onOpenChan
     <Dialog open={shown} onOpenChange={set}>
       {!entry && (
         <DialogTrigger asChild>
-          <Button className="h-auto gap-[6px] rounded-lg bg-[#5b2a86] px-[14px] py-[9px] font-medium shadow-none"><Plus className="size-4" aria-hidden />Add date</Button>
+          <Button className="h-auto gap-[6px] rounded-lg bg-[#5b2a86] px-[14px] py-[9px] font-medium shadow-none max-sm:w-full max-sm:basis-full"><Plus className="size-4" aria-hidden />Add date</Button>
         </DialogTrigger>
       )}
       <DialogFrame title={entry ? "Edit non-working date" : "Add non-working date"} description="Holidays and closures">
