@@ -69,3 +69,6 @@ export function notScoredText(people: readonly { name: string }[]): string {
   const names = people.slice(0, 3).map((person) => person.name).join(", ") + (people.length > 3 ? ` and ${people.length - 3} more` : "");
   return `${people.length} ${people.length === 1 ? "employee is" : "employees are"} not scored: shift missing (${names})`;
 }
+
+/** The note under the Performance list, which the loading page shows too. */
+export const PERFORMANCE_NOTE = "Any Staff member who holds Performance can rate, submit or reopen an evaluation. An employee with no shift is not scored until HR sets one. Attendance records are used only to compute scores, not shown as an attendance record.";

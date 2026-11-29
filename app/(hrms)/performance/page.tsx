@@ -3,10 +3,11 @@ import { cache, Suspense } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PAGE, PageHeader } from "@/components/hiring/parts";
+import { PAGE } from "@/components/hiring/parts";
 import { PerformanceNoAccess } from "@/components/performance/no-access";
 import { PerformanceList } from "@/components/performance/performance-list";
-import { PERFORMANCE_SUBTITLE, PERFORMANCE_TITLE, ImportPosButtonSkeleton, PerformanceListSkeleton, PeriodSelectorSkeleton } from "@/components/performance/performance-skeleton";
+import { PerformanceHeader } from "@/components/performance/performance-header";
+import { ImportPosButtonSkeleton, PerformanceListSkeleton, PeriodSelectorSkeleton } from "@/components/performance/performance-skeleton";
 import { ImportPosSalesDialog } from "@/components/performance/import-pos-sales-dialog";
 import { PeriodSelector } from "@/components/performance/period-selector";
 import { PerformanceRetry } from "@/components/performance/retry-button";
@@ -111,12 +112,12 @@ export default async function Page({ searchParams }: PageProps<"/performance">) 
 
   return (
     <div className={PAGE}>
-      <PageHeader title={PERFORMANCE_TITLE} subtitle={PERFORMANCE_SUBTITLE}>
+      <PerformanceHeader>
         <Suspense fallback={<PeriodSelectorSkeleton />}><Controls searchParams={searchParams} /></Suspense>
         <Suspense fallback={<ImportPosButtonSkeleton />}><ImportPosControl /></Suspense>
         <Button asChild variant="outline" className={OUTLINE}><Link href="/performance/calendar">Company calendar</Link></Button>
         <Button asChild variant="outline" className={OUTLINE}><Link href="/performance/kpis">KPI setup</Link></Button>
-      </PageHeader>
+      </PerformanceHeader>
       <Suspense fallback={<PerformanceListSkeleton />}>
         <EvaluationList searchParams={searchParams} />
       </Suspense>
