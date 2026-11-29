@@ -22,7 +22,7 @@ function employee(over: Partial<EmployeeDetail> = {}): EmployeeDetail {
   return {
     id: 58, employeeNumber: "BR-EMP-0058",
     personal: { name: "Ellaine Mae D. Torres", email: "ellaine@example.com", birthday: "1999-03-14", age: 27, sex: "Female", civilStatus: "Single", mobile: "0917 220 6612", homeAddress: "Cainta, Rizal" },
-    employment: { position: "Branch Cashier", department: "Branches", branch: "Cainta branch", startDate: "2026-11-10", status: "Onboarding", probationEndDate: null, reportsTo: "Paolo Garcia", schedule: "Mon–Sat",
+    employment: { position: "Branch Cashier", department: "Branches", branch: "Cainta branch", startDate: "2026-11-10", status: "Onboarding", probationEndDate: null, reportsTo: "Paolo Garcia", schedule: "Mon–Sat", workSchedule: "Mon–Sat",
       hiredFrom: { offerId: 9, applicationId: 398, offerUrl: "/offers/9", applicationUrl: "/applicants/398" } },
     governmentIds: { sss: "34-•••••••-8", philhealth: null, pagibigMid: null, tin: null },
     emergencyContact: "Not provided yet",
