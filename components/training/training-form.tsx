@@ -6,6 +6,7 @@ import { Bell, Calendar, Clock, MapPin, Printer, UserPlus, Video } from "lucide-
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MaterialsDropzone, useMaterials } from "@/components/training/materials";
+import { NonWorkingNote, useNonWorkingDay } from "@/components/training/non-working-note";
 import { saveTraining, type SaveTrainingState } from "@/app/(hrms)/training/actions";
 import { TRAINING_MODES, type TrainingMode } from "@/lib/training-terms";
 import { cn } from "@/lib/utils";
@@ -47,6 +48,7 @@ export function TrainingForm({ today }: { today: string }) {
   const set = (name: string) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [name]: event.target.value }));
   const mode = (value("mode") || "In person") as TrainingMode;
   const ready = REQUIRED.every((name) => value(name).trim() !== "");
+  const nonWorkingDay = useNonWorkingDay(value("date"));
   const box = (name: keyof typeof errors) => cn(BOX, errors[name] ? "border-destructive" : "border-zinc-200");
 
   return (
@@ -81,6 +83,7 @@ export function TrainingForm({ today }: { today: string }) {
                 <div className={box("endTime")}><input id="training-end" name="endTime" type="time" value={value("endTime")} onChange={set("endTime")} className={INPUT} /><Clock className="size-4 text-zinc-500" aria-hidden /></div>
               </Field>
             </div>
+            <NonWorkingNote day={nonWorkingDay} />
             <fieldset className="flex flex-col gap-[8px]">
               <legend className="mb-[8px] flex gap-[3px] text-[13px] font-medium text-zinc-800">Mode<span className="text-red-600">*</span></legend>
               <div className="flex flex-col gap-[10px] sm:flex-row">

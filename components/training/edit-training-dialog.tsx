@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight, Calendar, Clock, Link2, Lock, Mail, MapPin, 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { NonWorkingNote, useNonWorkingDay } from "@/components/training/non-working-note";
 import { updateTraining, type EditTrainingState } from "@/app/(hrms)/training/actions";
 import { scheduleChangedEmail, scheduleLine } from "@/lib/training-email";
 import { TRAINING_MODES, formatShortDate, manilaToday, scheduleDiffers, type TrainingMode, type TrainingTerms } from "@/lib/training-terms";
@@ -46,6 +47,8 @@ export function EditTrainingDialog({ trainingId, training, assigned, lockedResul
   }, {} as EditTrainingState);
   const [values, setValues] = useState<TrainingTerms>(training);
   const [notify, setNotify] = useState(true);
+  // Only while the dialog is open and the date can change: a closed dialog looks nothing up, and a locked date is not being chosen.
+  const nonWorkingDay = useNonWorkingDay(open && !locked ? values.date : "");
   const errors = state.fieldErrors ?? {};
   const set = (name: keyof TrainingTerms) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [name]: event.target.value }) as TrainingTerms);
   const box = (name: keyof typeof errors) => cn(BOX, errors[name] ? "border-destructive" : "border-zinc-200", locked && ["date", "startTime", "endTime", "location"].includes(name) && "bg-[#fafafa] text-zinc-400");
@@ -113,6 +116,7 @@ export function EditTrainingDialog({ trainingId, training, assigned, lockedResul
                 <div className={box("endTime")}><input id="edit-end" name={named("endTime")} type="time" value={values.endTime} onChange={set("endTime")} disabled={locked} className={INPUT} />{lock || <Clock className="size-4 text-zinc-500" aria-hidden />}</div>
               </Field>
             </div>
+            <NonWorkingNote day={nonWorkingDay} />
             <fieldset className="flex flex-col gap-[8px]">
               <legend className="mb-[8px] flex gap-[3px] text-[13px] font-medium text-zinc-800">Mode<span className="text-red-600">*</span></legend>
               <div className="flex gap-[10px]">
