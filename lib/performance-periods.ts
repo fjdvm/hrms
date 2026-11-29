@@ -6,7 +6,7 @@ import { calendarModule, daysOff } from "./company-calendar";
 import { PeriodError, inYears, isCode, validId, validYear } from "./performance-period-shared";
 
 export { PeriodError, type PeriodProblem } from "./performance-period-shared";
-export { CALENDAR_TYPES, HOLIDAY_KINDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH, readCalendarEntry, type CalendarCounts, type CalendarEntry, type CalendarInput, type CalendarSource, type CalendarType, type HolidayKind } from "./company-calendar";
+export { CALENDAR_TYPES, HOLIDAY_KINDS, NAME_MAX_LENGTH, NOTES_MAX_LENGTH, readCalendarEntry, type CalendarCounts, type CalendarEntry, type CalendarInput, type CalendarSource, type CalendarType, type HolidayKind, type TrainingDate } from "./company-calendar";
 
 /**
  * Evaluation periods, the company calendar of non-working dates, excused days, and an Employee's scheduled days. One of

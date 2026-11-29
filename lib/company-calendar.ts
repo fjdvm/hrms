@@ -1,5 +1,5 @@
 import type { Database } from "./database";
-import { isCalendarDate } from "./performance-calendar";
+import { daySpan, isCalendarDate } from "./performance-calendar";
 import { cleanText, hasControlCharacters, nameProblem } from "./validators/text";
 import type { Actor } from "./performance-kpis";
 import { performanceAudit } from "./performance-audit";
@@ -26,6 +26,13 @@ export type CalendarEntry = {
 /** What the add and edit functions take. There is no `source` or `estimated` here: only seeding can set them. */
 export type CalendarInput = { date: string; name: string; type: string; kind?: string | null; notes?: string | null };
 export type CalendarCounts = Record<CalendarType, number>;
+/**
+ * What the Training screens may know about a calendar date: when, what it is called and, for a Holiday, its kind, so a Special working day can be told from a
+ * day off (a Closure or Other has no kind, and is a day off). Nothing about who added it, its notes, its source or the audit trail.
+ */
+export type TrainingDate = { date: string; name: string; kind: HolidayKind | null };
+/** The lookup for Training covers at most a year, like a Custom period; a calendar view needs weeks, not decades. */
+export const MAX_LOOKUP_DAYS = 366;
 
 export const CALENDAR_TYPES: readonly CalendarType[] = ["Holiday", "Closure", "Other"];
 export const HOLIDAY_KINDS: readonly HolidayKind[] = ["Regular", "Special non-working", "Special working"];
@@ -85,6 +92,19 @@ export function calendarModule(db: Database) {
     const { rows } = await db.query<CalendarEntry>(`
       SELECT ${COLUMNS} FROM public.hrms_company_calendar
       WHERE $1::date IS NULL OR date BETWEEN $1::date AND $2::date ORDER BY date`, [range?.from ?? null, range?.to ?? null]);
+    return rows;
+  }
+
+  /**
+   * The calendar's dates for the Training screens: those in a range, or the one on a single date. Read-only, and only the fields of `TrainingDate`.
+   * Access (Training or Performance) is decided at the Performance seam, so Training code never reads the table.
+   */
+  async function nonWorkingDatesFor(input: { from: string; to: string } | { date: string }): Promise<TrainingDate[]> {
+    const given = (input ?? {}) as Record<string, unknown>;
+    const [from, to] = "date" in given ? [given.date, given.date] : [given.from, given.to];
+    if (!isCalendarDate(from) || !isCalendarDate(to) || !inYears(from) || !inYears(to) || to < from || daySpan(from, to) > MAX_LOOKUP_DAYS) throw new PeriodError("dates-invalid");
+    const { rows } = await db.query<TrainingDate>(`
+      SELECT date::text AS date, name, holiday_kind AS kind FROM public.hrms_company_calendar WHERE date BETWEEN $1::date AND $2::date ORDER BY date`, [from, to]);
     return rows;
   }
 
@@ -184,5 +204,5 @@ export function calendarModule(db: Database) {
     await audit.deliver();
   }
 
-  return { listNonWorkingDates, countNonWorkingDates, addNonWorkingDate, updateNonWorkingDate, removeNonWorkingDate };
+  return { listNonWorkingDates, nonWorkingDatesFor, countNonWorkingDates, addNonWorkingDate, updateNonWorkingDate, removeNonWorkingDate };
 }
