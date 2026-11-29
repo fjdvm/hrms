@@ -9,12 +9,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
 import { EVALUATION_TABS, type EvaluationTab } from "@/lib/performance-evaluations-terms";
 import type { Roster } from "@/lib/performance-evaluations";
-import { evaluationHref, importText, inTab, matchesSearch, notScoredText, profileHref, scoreText, shiftText, statusBadge } from "@/lib/performance-list";
+import { PERFORMANCE_NOTE, evaluationHref, importText, inTab, matchesSearch, notScoredText, profileHref, scoreText, shiftText, statusBadge } from "@/lib/performance-list";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
 import { SetUpPeriodDialog, type SetUpPeriodData } from "./set-up-period-dialog";
 
-const NOTE = "Any Staff member who holds Performance can rate, submit or reopen an evaluation. An employee with no shift is not scored until HR sets one. Attendance records are used only to compute scores, not shown as an attendance record.";
 const EMPTY_NOTE = "Attendance records are used only to compute scores, not shown as an attendance record.";
 const SUMMARY = "Employees whose evaluation is submitted and locked, out of everyone listed this period. Scores use the attendance import, Training completion and the evaluator’s rating.";
 
@@ -23,7 +22,7 @@ function Progress({ roster }: { roster: Roster }) {
   const empty = progress.total === 0;
   return (
     <Card className="flex flex-wrap items-center gap-lg rounded-xl p-[20px] shadow-none">
-      <div className="flex w-[300px] max-w-full flex-col gap-[6px]">
+      <div className="flex w-[300px] max-w-full flex-col gap-[6px] max-sm:w-full">
         <p className="text-[13px] font-medium text-muted-foreground">Evaluation progress · {period.name}</p>
         {empty ? <p className="text-lg font-semibold text-muted-foreground">Nothing to show yet</p> : (
           <>
@@ -37,7 +36,7 @@ function Progress({ roster }: { roster: Roster }) {
           </>
         )}
       </div>
-      <div className="flex min-w-[240px] flex-1 flex-col gap-[4px] border-l border-[#efebf4] pl-lg">
+      <div className="flex min-w-[240px] flex-1 flex-col gap-[4px] border-l border-[#efebf4] pl-lg max-sm:min-w-0 max-sm:basis-full max-sm:rounded-lg max-sm:border-l-0 max-sm:bg-muted max-sm:p-[12px]">
         <p className="text-xs text-muted-foreground">{SUMMARY}</p>
         {empty && <p className="text-xs text-zinc-400">It fills in once an evaluation is submitted this month.</p>}
         {notScored.length > 0 && (
@@ -82,11 +81,11 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
       {topSales}
       <FilterBar label="Status" tabs={EVALUATION_TABS} active={tab} counts={roster.counts} onChange={setTab} searchLabel="Search employees" search={search} onSearch={setSearch} placeholder="Search employees" />
 
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         {empty ? <Empty roster={roster} setup={setup} /> : shown.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">{search.trim() ? "No employees match your search." : `No ${tab.toLowerCase()} evaluations.`}</p>
         ) : (
-          <Table className="min-w-[900px] table-fixed">
+          <div className="max-sm:overflow-auto max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[19px] max-sm:py-[12px]"><Table className="min-w-[900px] table-fixed">
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
                 <TableHead className={`${HEAD} w-[250px]`}>Employee</TableHead>
@@ -125,9 +124,9 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
                 );
               })}
             </TableBody>
-          </Table>
+          </Table></div>
         )}
-        <InfoNote>{empty ? EMPTY_NOTE : NOTE}</InfoNote>
+        <InfoNote>{empty ? EMPTY_NOTE : PERFORMANCE_NOTE}</InfoNote>
       </Card>
     </>
   );

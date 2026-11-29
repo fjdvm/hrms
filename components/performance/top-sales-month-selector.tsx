@@ -13,7 +13,7 @@ export function TopSalesMonthSelector({ choices, selected, period }: { choices: 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" aria-label="Top sales month" className="h-auto gap-[6px] rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none">
+        <Button variant="outline" aria-label="Top sales month" className="h-auto gap-[6px] rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none max-sm:min-w-[180px] max-sm:flex-1 max-sm:justify-start [&>svg:last-child]:max-sm:ml-auto">
           <CalendarDays aria-hidden className="size-4" />{current.label}<ChevronDown aria-hidden className="size-4 text-zinc-500" />
         </Button>
       </DropdownMenuTrigger>

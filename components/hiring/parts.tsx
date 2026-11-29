@@ -91,16 +91,19 @@ export function PageHeader({
   title,
   subtitle,
   badge,
+  stacked,
   children,
 }: {
   title: string;
   subtitle: string;
   badge?: React.ReactNode;
+  /** Below `sm` the title and subtitle take the whole row and the buttons wrap under them. */
+  stacked?: boolean;
   children?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-sm">
-      <div className="flex min-w-0 flex-1 flex-col gap-xs">
+      <div className={cn("flex min-w-0 flex-1 flex-col gap-xs", stacked && "max-sm:basis-full")}>
         <div className="flex items-center gap-[10px]">
           <h1 className="text-2xl font-semibold text-foreground">{title}</h1>
           {badge}
