@@ -61,7 +61,8 @@ export function Employment({ employment, employmentType, edit }: { employment: E
       {text("Start date", formatEmployeeDate(employment.startDate))}
       <Field label="Probation ends" missing={!employment.probationEndDate}>{formatEmployeeDate(employment.probationEndDate)}</Field>
       {text("Reports to", employment.reportsTo)}
-      {text("Work schedule", employment.schedule)}
+      {/* The days and shift hours when the whole shift is set, the stored text otherwise (employees.read decides); the edit form still edits the stored text. */}
+      {text("Work schedule", employment.workSchedule)}
       <Field label="Hired from">
         <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
         {" · "}
