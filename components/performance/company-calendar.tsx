@@ -1,28 +1,29 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
 import { removeNonWorkingDate } from "@/app/(hrms)/performance/actions";
 import { dateLabel, periodsHolding } from "@/lib/performance-period-form";
 import type { CalendarEntry, Period } from "@/lib/performance-periods";
-import { cn } from "@/lib/utils";
+import { FilterBar } from "./filter-bar";
 import { NonWorkingDateDialog } from "./non-working-date-dialog";
 
-const TABS = ["All", "Holidays", "Closures"] as const;
+const TABS = ["All", "Holidays", "Closures", "Other"] as const;
 type Tab = (typeof TABS)[number];
 const SUMMARY_TEXT = "A date applies to every Evaluation period it falls in. Holidays and closures are not counted as scheduled days, so nobody is marked absent. Excused days are entered per Employee.";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** The dates a tab shows: Holidays and Closures are those types; All is everything, Other dates included. */
-export const inTab = (entry: Pick<CalendarEntry, "type">, tab: Tab) => tab === "All" || (tab === "Holidays" ? entry.type === "Holiday" : entry.type === "Closure");
+/** The tab's name for a type of date: every date is under All and under the tab of its own type. */
+const TAB_OF: Record<CalendarEntry["type"], Tab> = { Holiday: "Holidays", Closure: "Closures", Other: "Other" };
+
+/** The dates a tab shows: Holidays, Closures and Other are those types; All is everything. */
+export const inTab = (entry: Pick<CalendarEntry, "type">, tab: Tab) => tab === "All" || TAB_OF[entry.type] === tab;
 
 /** The dates a search finds, by name, notes, type or the date as written ("Mon 30 Nov 2026"), ignoring case. */
 export function matchesSearch(entry: Pick<CalendarEntry, "date" | "name" | "type" | "notes">, search: string) {
@@ -33,7 +34,7 @@ export function matchesSearch(entry: Pick<CalendarEntry, "date" | "name" | "type
 const addedText = (entry: CalendarEntry) => `Added ${Number(entry.addedOn.slice(8, 10))} ${MONTHS[Number(entry.addedOn.slice(5, 7)) - 1]} by ${entry.addedByName}`;
 
 /**
- * The company calendar: every non-working date with tabs All, Holidays and Closures and a search, each date editable or removable.
+ * The company calendar: every non-working date with tabs All, Holidays, Closures and Other (each with its count) and a search, each date editable or removable.
  * A date applies to every Evaluation period it falls in; a submitted evaluation keeps the days it was submitted with.
  */
 export function CompanyCalendar({ entries, periods, today }: { entries: CalendarEntry[]; periods: Period[]; today: string }) {
@@ -44,7 +45,7 @@ export function CompanyCalendar({ entries, periods, today }: { entries: Calendar
   const [pending, start] = useTransition();
   const year = today.slice(0, 4);
   const thisYear = entries.filter((entry) => entry.date.startsWith(year)).length;
-  const counts: Record<Tab, number> = { All: entries.length, Holidays: entries.filter((e) => e.type === "Holiday").length, Closures: entries.filter((e) => e.type === "Closure").length };
+  const counts: Record<Tab, number> = { All: entries.length, Holidays: entries.filter((e) => e.type === "Holiday").length, Closures: entries.filter((e) => e.type === "Closure").length, Other: entries.filter((e) => e.type === "Other").length };
   const shown = entries.filter((entry) => inTab(entry, tab) && matchesSearch(entry, search));
 
   const confirmRemove = () => {
@@ -71,26 +72,12 @@ export function CompanyCalendar({ entries, periods, today }: { entries: Calendar
         <p className="min-w-[240px] flex-1 text-xs text-muted-foreground">{SUMMARY_TEXT}</p>
       </Card>
 
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <div role="group" aria-label="Type" className="flex flex-1 flex-wrap gap-xs">
-          {TABS.map((name) => (
-            <button key={name} type="button" aria-pressed={name === tab} onClick={() => setTab(name)}
-              className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-              {name} {counts[name]}
-            </button>
-          ))}
-        </div>
-        <label className="relative w-[240px] max-w-full">
-          <span className="sr-only">Search dates</span>
-          <Search aria-hidden className="absolute left-[12px] top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-          <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search dates" className="h-[38px] rounded-lg border-[#e6e1ee] pl-[36px] shadow-none" />
-        </label>
-      </div>
+      <FilterBar label="Type" tabs={TABS} active={tab} counts={counts} onChange={setTab} searchLabel="Search dates" search={search} onSearch={setSearch} placeholder="Search dates" />
 
       <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
         {shown.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">
-            {search.trim() ? "No dates match your search." : entries.length === 0 ? "No non-working dates yet. Add a holiday or closure." : `No ${tab.toLowerCase()} yet.`}
+            {search.trim() ? "No dates match your search." : entries.length === 0 ? "No non-working dates yet. Add a holiday or closure." : tab === "Other" ? "No other dates yet." : `No ${tab.toLowerCase()} yet.`}
           </p>
         ) : (
           <Table className="min-w-[900px] table-fixed">

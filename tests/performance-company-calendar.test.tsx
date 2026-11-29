@@ -44,18 +44,42 @@ describe("the company calendar list", () => {
     expect(screen.getByText("Non-working dates · 2026")).toBeTruthy();
   });
 
-  it("has the tabs All, Holidays and Closures with counts, and Other dates only under All", async () => {
+  it("has the tabs All, Holidays, Closures and Other, each with its own count", async () => {
     renderCalendar();
-    expect(screen.getByRole("button", { name: "All 5" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Holidays 3" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Closures 1" })).toBeTruthy();
+    expect([...screen.getByRole("group", { name: "Type" }).querySelectorAll("button")].map((button) => button.textContent)).toEqual(["All 5", "Holidays 3", "Closures 1", "Other 1"]);
 
     await userEvent.click(screen.getByRole("button", { name: "Closures 1" }));
     expect(names()).toEqual(["Year-end inventoryStock count"]);
     await userEvent.click(screen.getByRole("button", { name: "Holidays 3" }));
     expect(names()).toHaveLength(3);
-    expect(inTab({ type: "Other" }, "All")).toBe(true);
-    expect(inTab({ type: "Other" }, "Holidays")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: "Other 1" }));
+    expect(names()).toEqual(["Company outing"]);
+    await userEvent.click(screen.getByRole("button", { name: "All 5" }));
+    expect(names()).toHaveLength(5);
+  });
+
+  it("shows Other 0 when there are no other dates, and says so on that tab", async () => {
+    renderCalendar(ENTRIES.filter((entry) => entry.type !== "Other"));
+    expect(screen.getByRole("button", { name: "Other 0" })).toBeTruthy();
+
+    await userEvent.click(screen.getByRole("button", { name: "Other 0" }));
+    expect(screen.getByText("No other dates yet.")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+
+  it("puts each date under All and under the tab of its own type only", () => {
+    for (const [type, tab] of [["Holiday", "Holidays"], ["Closure", "Closures"], ["Other", "Other"]] as const) {
+      expect(inTab({ type }, "All")).toBe(true);
+      expect(inTab({ type }, tab)).toBe(true);
+      for (const other of ["Holidays", "Closures", "Other"] as const) if (other !== tab) expect(inTab({ type }, other)).toBe(false);
+    }
+  });
+
+  it("searches within the Other tab too", async () => {
+    renderCalendar();
+    await userEvent.click(screen.getByRole("button", { name: "Other 1" }));
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search dates" }), "zzz");
+    expect(screen.getByText("No dates match your search.")).toBeTruthy();
   });
 
   it("searches by name, notes, type or the date as written", async () => {
