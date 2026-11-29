@@ -47,7 +47,9 @@ export function posImportModule(db: Database, now: () => Date, deps: { links: Re
       return { goLive: goLive!, range, read: await deps.reader.readForImport(range) };
     } catch (error) {
       if (!(error instanceof PosReadError)) throw error;
-      throw new ImportError(error.reason === "data-changed" ? "pos-data-changed" : error.reason === "not-configured" ? "pos-not-configured" : "pos-unreachable", error.problems);
+      // Until the dialog has its own wording for each reason (#562), the new reasons use the nearest existing problem.
+      const problem = error.reason === "not-configured" ? "pos-not-configured" : error.reason === "unreachable" || error.reason === "key-rejected" ? "pos-unreachable" : "pos-data-changed";
+      throw new ImportError(problem, error.problems);
     }
   }
 
