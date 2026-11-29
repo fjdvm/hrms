@@ -1,5 +1,5 @@
 // The Training Calendar's URL state and grid maths. No database or server imports, so the client Calendar can use it.
-import { manilaToday } from "./training-terms";
+import { formatShortDate, manilaToday } from "./training-terms";
 import type { TrainingDate } from "./company-calendar";
 import type { CalendarTraining } from "./trainings";
 
@@ -103,3 +103,14 @@ export function trainingCalendarDayEvents(days: readonly TrainingDate[], mode: T
     return off ? [{ ...base, id: `day-${day.date}`, display: "background" as const, classNames: ["hrms-day-off"], extendedProps: { day, chip: false } }, chip] : [chip];
   });
 }
+
+/** What a date is called in the note on the Training form: "Regular holiday", "Special non-working holiday", "Closure" or "Non-working date". */
+const noteKind = (day: Pick<TrainingDate, "type" | "kind">) =>
+  day.type === "Holiday" ? (day.kind === "Special non-working" ? "Special non-working holiday" : "Regular holiday") : day.type === "Closure" ? "Closure" : "Non-working date";
+
+/**
+ * The warning on the New training form and the Edit training dialog when the chosen date is a day off on the Company calendar, or null when it is not (a Special
+ * working day is a working day). It never blocks saving.
+ */
+export const trainingDayNote = (day: TrainingDate): string | null =>
+  trainingDayIsOff(day) ? `${formatShortDate(day.date)} is ${day.name} (${noteKind(day)}) on the Company calendar. You can still save this training.` : null;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trainingCalendarDayEvents, trainingDayIsOff, trainingDayKind, trainingDayText } from "@/lib/training-calendar";
+import { trainingCalendarDayEvents, trainingDayIsOff, trainingDayKind, trainingDayNote, trainingDayText } from "@/lib/training-calendar";
 import type { TrainingDate } from "@/lib/company-calendar";
 
 const bonifacio: TrainingDate = { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" };
@@ -55,5 +55,18 @@ describe("the dates as calendar events", () => {
     expect(new Set(events.map((event) => event.id)).size).toBe(events.length);
     expect(trainingCalendarDayEvents([], "week")).toEqual([]);
     expect(trainingCalendarDayEvents([], "month")).toEqual([]);
+  });
+});
+
+describe("the note on the Training form", () => {
+  it("reads 'date is name (kind) on the Company calendar. You can still save this training.'", () => {
+    expect(trainingDayNote(bonifacio)).toBe("30 Nov 2026 is Bonifacio Day (Regular holiday) on the Company calendar. You can still save this training.");
+    expect(trainingDayNote(saints)).toBe("1 Nov 2026 is All Saints' Day (Special non-working holiday) on the Company calendar. You can still save this training.");
+    expect(trainingDayNote(inventory)).toBe("7 Nov 2026 is Year-end inventory (Closure) on the Company calendar. You can still save this training.");
+    expect(trainingDayNote(outing)).toBe("24 Dec 2026 is Company outing (Non-working date) on the Company calendar. You can still save this training.");
+  });
+
+  it("is none for a Special working day, which is a working day", () => {
+    expect(trainingDayNote(edsa)).toBeNull();
   });
 });

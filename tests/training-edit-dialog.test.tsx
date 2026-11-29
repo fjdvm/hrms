@@ -7,6 +7,7 @@ import { AssignedEmployees } from "@/components/training/assigned-employees";
 
 const actions = vi.hoisted(() => ({ updateTraining: vi.fn(), removeAssignedEmployee: vi.fn() }));
 vi.mock("@/app/(hrms)/training/actions", () => actions);
+vi.mock("@/app/(hrms)/training/date-actions", () => ({ nonWorkingDayFor: vi.fn().mockResolvedValue({ ok: true, day: null }) }));
 
 const training = { title: "POS and cash handling", trainer: "HR", description: "Count cash.", objectives: "", date: "2099-11-20", startTime: "14:00", endTime: "16:00", mode: "Online" as const, location: "https://meet.example.test/pos", rescheduledFrom: null };
 const assigned = [{ name: "Carla Mendoza", email: "carla@example.test" }, { name: "Ana Dizon", email: "ana@example.test" }, { name: "Mylene Santos", email: null }];
