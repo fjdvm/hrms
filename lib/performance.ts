@@ -4,6 +4,8 @@ import type { Staff } from "./portal/client";
 import { kpiModule, type Actor } from "./performance-kpis";
 import { trainingCompletionModule } from "./performance-training";
 import { periodsModule, type CalendarInput, type OpenPeriodInput } from "./performance-periods";
+import { fillCalendarYear } from "./calendar-fill";
+import { PeriodError, validYear } from "./performance-period-shared";
 import { attendanceModule, type Resolution } from "./performance-attendance";
 import { evaluationsModule } from "./performance-evaluations";
 import { ratingModule } from "./performance-rating";
@@ -163,6 +165,12 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
     listNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.listNonWorkingDates(range); },
     /** How many non-working dates there are of each type (Holiday, Closure, Other), optionally within a range of dates. */
     countNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.countNonWorkingDates(range); },
+    /** Fills a year of the Company calendar with the Philippine holidays, once: a year already filled, a date HR removed or edited, and a date HR added by hand are left as they are. */
+    fillCalendarYear: async (year: number) => {
+      const actor = await acting();
+      if (!validYear(year)) throw new PeriodError("year-invalid");
+      return fillCalendarYear(db, year, { id: actor.id, name: actor.name });
+    },
     /** Adds a holiday, closure or other non-working date for the whole company. A Holiday needs a kind. The same date cannot be added twice. */
     addNonWorkingDate: async (input: CalendarInput) => periods.addNonWorkingDate(await acting(), input),
     /** Edits a non-working date. A submitted evaluation keeps the scheduled days it was submitted with. */

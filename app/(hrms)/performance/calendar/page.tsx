@@ -14,9 +14,12 @@ import { staffWithModule } from "@/lib/portal/staff";
 const load = cache(async () => {
   try {
     const performance = await performanceForRequest();
-    const [entries, periods] = await Promise.all([performance.listNonWorkingDates(), performance.listPeriods()]);
     // Read after the request's data, so the clock is only used once the page is already dynamic.
-    return { entries, periods, today: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }) };
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+    // The first time a year with no seeded-years row is opened, HRMS fills it with the Philippine holidays; a year already filled costs one small query.
+    await performance.fillCalendarYear(Number(today.slice(0, 4)));
+    const [entries, periods] = await Promise.all([performance.listNonWorkingDates(), performance.listPeriods()]);
+    return { entries, periods, today };
   } catch (error) {
     if (error instanceof PerformanceError) return null;
     throw error;
