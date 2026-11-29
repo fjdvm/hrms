@@ -45,8 +45,8 @@ export function ReadyBody({ months }: { months: ImportMonth[] }) {
           </div>
         ))}
       </div>
-      <p className={MUTED}>Sales are read from the POS database with a read-only connection. Only totals per cashier, branch and day are kept: no customer data, order numbers or order lines.</p>
-      <Callout>Nothing is saved until you confirm. A read takes a few seconds, and the POS database can take up to 30 seconds to wake up.</Callout>
+      <p className={MUTED}>Sales are read from the POS sales service with a read-only key. Only totals per cashier, branch and day are kept: no customer data, order numbers or order lines.</p>
+      <Callout>Nothing is saved until you confirm. A read takes a few seconds, and the POS can take up to about a minute to wake up.</Callout>
     </DialogBody>
   );
 }
@@ -74,7 +74,7 @@ export function ReadingBody({ months }: { months: ImportMonth[] }) {
           <Loader2 className="size-[20px] shrink-0 animate-spin text-[#5b2a86]" aria-hidden />
           <div className="flex flex-col gap-[2px]">
             <p className="text-sm font-semibold text-[#1f1a2e]">Reading the POS…</p>
-            <p className={MUTED}>Checking the database, then reading {months.map((month) => month.label).join(" and ")}. Up to 30 seconds if it was asleep.</p>
+            <p className={MUTED}>Reading {months.map((month) => month.label).join(" and ")}. Up to about a minute if the POS was asleep.</p>
           </div>
         </div>
         <div className="flex flex-col gap-[14px] px-[0px] pb-[4px] pt-[10px]" aria-hidden>
@@ -127,7 +127,7 @@ export function PreviewBody({ preview }: { preview: ImportPreview }) {
       )}
       {preview.unattributed.length > 0 && (
         <p className={MUTED}>
-          Not saved, no Portal user: {preview.unattributed.map((row) => `Staff no. ${row.staffNumber} (${row.branch} · ${row.orders.toLocaleString("en-PH")} ${row.orders === 1 ? "order" : "orders"} · ${pesos(row.netSales)} net)`).join("; ")}.
+          Not counted, no Portal user: {preview.unattributed.map((row) => `Staff no. ${row.staffNumber} (${row.branch} · ${row.orders.toLocaleString("en-PH")} ${row.orders === 1 ? "order" : "orders"} · ${pesos(row.netSales)} net)`).join("; ")}.
         </p>
       )}
     </DialogBody>
@@ -138,7 +138,7 @@ const RED = "flex items-start gap-[8px] rounded-lg bg-[#fbe6e0] px-[12px] py-[10
 
 /** POS unreachable, key rejected, rules changed or not set up: their own messages, and nothing was saved. */
 export function FailureBody({ kind, problems, at }: { kind: Exclude<ImportProblem, "go-live-not-set" | "go-live-not-reached">; problems: readonly string[]; at: string }) {
-  const headline = kind === "pos-rules-changed" ? "The POS sales rules have changed. Nothing was saved." : kind === "pos-key-rejected" ? "The POS did not accept HRMS’s key. Nothing was saved." : kind === "pos-not-configured" ? "The POS connection is not set up. Nothing was saved." : "We couldn’t reach the POS. Nothing was saved.";
+  const headline = kind === "pos-rules-changed" ? "The POS sales rules have changed. Nothing was saved." : kind === "pos-key-rejected" ? "POS key problem. Nothing was saved." : kind === "pos-not-configured" ? "The POS connection is not set up. Nothing was saved." : "We couldn’t reach the POS. Nothing was saved.";
   return (
     <DialogBody>
       <div role="alert" className={RED}>
@@ -146,14 +146,14 @@ export function FailureBody({ kind, problems, at }: { kind: Exclude<ImportProble
         <p className={`text-sm font-medium ${ERROR_COLOUR}`}>{headline}</p>
       </div>
       <div className={`${PANEL} gap-[10px] text-[13px] leading-[16px] text-[#6e6680]`}>
-        {kind === "pos-unreachable" && <p>The POS database didn’t answer within 30 seconds, and the retry timed out too. It may still be waking up. Try again in a moment; if it keeps happening, tell the POS owner.</p>}
-        {kind === "pos-not-configured" && <p>HRMS has no connection to the POS database yet. Ask whoever looks after the HRMS deployment to add the POS connection setting, then try again.</p>}
-        {kind === "pos-key-rejected" && <p>The POS says the HRMS service key is missing or wrong. Ask whoever looks after the HRMS deployment to check it, then try again.</p>}
+        {kind === "pos-unreachable" && <p>The POS didn’t answer within 90 seconds, and the two retries timed out too. It may still be waking up. Try again in a moment; if it keeps happening, tell the POS team.</p>}
+        {kind === "pos-not-configured" && <p>HRMS has no address or key for the POS yet. Ask whoever looks after the HRMS deployment to add the two POS settings, then try again.</p>}
+        {kind === "pos-key-rejected" && <><p>The POS did not accept the HRMS service key. It may be missing, wrong or not set up on the POS side.</p><p>Ask the POS team to check the key, then try again. HRMS never shows the key itself.</p></>}
         {kind === "pos-rules-changed" && (
           <>
             <p>HRMS only imports sales that follow the rules it was built for. The POS answered with something different, so it stopped instead of risking wrong figures.</p>
             {problems.length > 0 && <ul className="flex flex-col gap-[4px]">{problems.map((problem) => <li key={problem} className="rounded-lg border border-[#e6e1ee] bg-white px-[12px] py-[8px] text-[13px] text-[#1f1a2e]">{problem}</li>)}</ul>}
-            <p>Ask the POS owner about the change (they agreed to give notice before changing the rules). Try again once it is sorted.</p>
+            <p>Ask the POS team about the change (they agreed to give notice before changing the rules). Try again once it is sorted.</p>
           </>
         )}
         {kind === "pos-unreachable" && <p className="text-[12px]">Last attempt: {attemptLabel(at)}</p>}
