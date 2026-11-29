@@ -182,12 +182,12 @@ describe("Top sales on a phone", () => {
     notShown: { unlinkedAccounts: 0, notCashiers: 0 },
   };
 
-  it("puts the month selector on a row of its own, the whole row, under the title", () => {
+  it("puts the month selector on a row of its own under the title, filling it (and sharing it with the Provisional badge when there is one)", () => {
     render(<TopSalesHeader title="Top sales · November 2026"><TopSalesMonthSelector choices={[{ value: "2026-11", label: "November 2026" } as never]} selected="2026-11" /></TopSalesHeader>);
     const selector = screen.getByRole("button", { name: "Top sales month" });
     const title = screen.getByText("Top sales · November 2026").closest("div.min-w-0") as HTMLElement;
 
-    expect(classes(selector)).toEqual(expect.arrayContaining(["max-sm:w-full", "max-sm:justify-start"]));
+    expect(classes(selector)).toEqual(expect.arrayContaining(["max-sm:flex-1", "max-sm:min-w-[180px]", "max-sm:justify-start"]));
     expect(classes(title)).toContain("max-sm:basis-full");
     expect(classes(selector.parentElement)).toContain("flex-wrap");
   });
