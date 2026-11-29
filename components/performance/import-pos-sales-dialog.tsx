@@ -97,7 +97,7 @@ export function ImportPosSalesDialog({ goLiveDate, today, variant = "outline" }:
             <PreviewBody preview={stage.preview} />
             <PosFooter note={saving ? "Saving…" : "Not saved yet"}><CancelButton disabled={saving} /><PrimaryButton onClick={confirm} busy={saving}>Confirm import</PrimaryButton></PosFooter>
           </>
-        ) : failed && (failed.kind === "pos-unreachable" || failed.kind === "pos-data-changed" || failed.kind === "pos-not-configured") ? (
+        ) : failed && (failed.kind === "pos-unreachable" || failed.kind === "pos-key-rejected" || failed.kind === "pos-rules-changed" || failed.kind === "pos-not-configured") ? (
           <>
             <FailureBody kind={failed.kind} problems={failed.problems} at={failed.at} />
             <PosFooter note="Nothing saved"><CancelButton>Close</CancelButton><PrimaryButton onClick={read}>Try again</PrimaryButton></PosFooter>

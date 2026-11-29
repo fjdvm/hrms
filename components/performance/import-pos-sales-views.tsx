@@ -91,14 +91,14 @@ export function ReadingBody({ months }: { months: ImportMonth[] }) {
 const HEAD = "py-[6px] text-[12px] font-medium text-[#6e6680]";
 const CELL = "py-[11px] text-sm text-[#1f1a2e]";
 
-/** The preview: the database check, the months, the unlinked accounts by name, and how many orders were left out. */
+/** The preview: the sale rules version, the months, the unlinked accounts by name, and the POS accounts with no Portal user. */
 export function PreviewBody({ preview }: { preview: ImportPreview }) {
   const { unlinked } = preview.accounts;
   const months = [...preview.months].sort((a, b) => b.month.localeCompare(a.month));
   const shown = unlinked.slice(0, 5);
   return (
     <DialogBody>
-      <p className="flex items-center gap-[8px] text-[13px] font-medium text-[#1e6b3a]"><Check aria-hidden className="size-[16px] text-[#5b2a86]" />POS database check passed: every table and column HRMS reads was found.</p>
+      <p className="flex items-center gap-[8px] text-[13px] font-medium text-[#1e6b3a]"><Check aria-hidden className="size-[16px] text-[#5b2a86]" />POS sales read with the sale rules {preview.rulesVersion}.</p>
       <div className={PANEL}>
         <p className="text-[11px] font-semibold uppercase tracking-[0.66px] text-[#6e6680]">Preview</p>
         {months.length === 0 ? <p className="text-sm text-[#1f1a2e]">The POS has no sales for these months yet.</p> : (
@@ -125,16 +125,20 @@ export function PreviewBody({ preview }: { preview: ImportPreview }) {
           {unlinked.length > shown.length ? `; and ${unlinked.length - shown.length} more` : ""}. Their sales are saved but not ranked or scored until the account is linked to an employee.
         </Callout>
       )}
-      <p className={MUTED}>{preview.leftOut.orders > 0 ? `Left out of the totals: ${preview.leftOut.orders.toLocaleString("en-PH")} ${preview.leftOut.orders === 1 ? "order" : "orders"} with no cashier recorded (${pesos(preview.leftOut.grossSales)}).` : "Left out of the totals: no orders."}</p>
+      {preview.unattributed.length > 0 && (
+        <p className={MUTED}>
+          Not saved, no Portal user: {preview.unattributed.map((row) => `Staff no. ${row.staffNumber} (${row.branch} · ${row.orders.toLocaleString("en-PH")} ${row.orders === 1 ? "order" : "orders"} · ${pesos(row.netSales)} net)`).join("; ")}.
+        </p>
+      )}
     </DialogBody>
   );
 }
 
 const RED = "flex items-start gap-[8px] rounded-lg bg-[#fbe6e0] px-[12px] py-[10px]";
 
-/** POS unreachable, POS data changed or no connection set: their own messages, and nothing was saved. */
+/** POS unreachable, key rejected, rules changed or not set up: their own messages, and nothing was saved. */
 export function FailureBody({ kind, problems, at }: { kind: Exclude<ImportProblem, "go-live-not-set" | "go-live-not-reached">; problems: readonly string[]; at: string }) {
-  const headline = kind === "pos-data-changed" ? "The POS data has changed. Nothing was saved." : kind === "pos-not-configured" ? "The POS connection is not set up. Nothing was saved." : "We couldn’t reach the POS. Nothing was saved.";
+  const headline = kind === "pos-rules-changed" ? "The POS sales rules have changed. Nothing was saved." : kind === "pos-key-rejected" ? "The POS did not accept HRMS’s key. Nothing was saved." : kind === "pos-not-configured" ? "The POS connection is not set up. Nothing was saved." : "We couldn’t reach the POS. Nothing was saved.";
   return (
     <DialogBody>
       <div role="alert" className={RED}>
@@ -144,11 +148,12 @@ export function FailureBody({ kind, problems, at }: { kind: Exclude<ImportProble
       <div className={`${PANEL} gap-[10px] text-[13px] leading-[16px] text-[#6e6680]`}>
         {kind === "pos-unreachable" && <p>The POS database didn’t answer within 30 seconds, and the retry timed out too. It may still be waking up. Try again in a moment; if it keeps happening, tell the POS owner.</p>}
         {kind === "pos-not-configured" && <p>HRMS has no connection to the POS database yet. Ask whoever looks after the HRMS deployment to add the POS connection setting, then try again.</p>}
-        {kind === "pos-data-changed" && (
+        {kind === "pos-key-rejected" && <p>The POS says the HRMS service key is missing or wrong. Ask whoever looks after the HRMS deployment to check it, then try again.</p>}
+        {kind === "pos-rules-changed" && (
           <>
-            <p>HRMS checks the tables and columns it reads before every import. This time {problems.length > 1 ? "some were" : "one was"} missing or different, so it stopped instead of risking wrong figures.</p>
+            <p>HRMS only imports sales that follow the rules it was built for. The POS answered with something different, so it stopped instead of risking wrong figures.</p>
             {problems.length > 0 && <ul className="flex flex-col gap-[4px]">{problems.map((problem) => <li key={problem} className="rounded-lg border border-[#e6e1ee] bg-white px-[12px] py-[8px] text-[13px] text-[#1f1a2e]">{problem}</li>)}</ul>}
-            <p>Ask the POS owner about their latest migration (they agreed to give notice before changing granted columns). Try again once it is fixed.</p>
+            <p>Ask the POS owner about the change (they agreed to give notice before changing the rules). Try again once it is sorted.</p>
           </>
         )}
         {kind === "pos-unreachable" && <p className="text-[12px]">Last attempt: {attemptLabel(at)}</p>}

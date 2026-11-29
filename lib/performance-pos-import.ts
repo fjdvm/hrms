@@ -3,6 +3,7 @@ import type { linksModule, DescribedAccount } from "./performance-links";
 import type { Actor } from "./performance-kpis";
 import type { posSettingsModule } from "./performance-pos-settings";
 import { ImportError, importRange } from "./performance-pos-import-terms";
+import { POS_DEFINITION } from "./pos-api-client";
 import { PosReadError, type PosImportRead, type posReader } from "./pos-reader";
 
 export { ImportError, importRange, type ImportProblem } from "./performance-pos-import-terms";
@@ -15,7 +16,7 @@ export { ImportError, importRange, type ImportProblem } from "./performance-pos-
  * `preview` reads and saves nothing. `confirm` reads again, so what is saved is what the POS says now, and saves in one statement: the import
  * record, the branches, the daily figures (upserted by cashier, branch and day) and the audit row. Days in the range the POS no longer returns
  * (every order on that day was voided, say) are removed in that statement, so a stored figure never outlives the POS data it came from. An error
- * from the POS (unreachable, data changed, not configured) saves nothing.
+ * from the POS (unreachable, key rejected, rules changed, not configured) saves nothing.
  */
 
 export type UnlinkedAccount = DescribedAccount & { orders: number; netSales: number };
@@ -27,10 +28,10 @@ export type ImportPreview = {
   accounts: { linked: number; unlinked: UnlinkedAccount[] };
   /** The Employees whose linked accounts have sales in the range, by name. */
   matched: string[];
-  /** Sales by the definition that could not be credited to a cashier (no staff number, or one below 1000). Not in the figures. */
-  leftOut: { orders: number; grossSales: number };
-  /** The schema check ran before the read and passed (a failure is an error, not a preview). */
-  schemaCheck: "passed";
+  /** POS accounts with sales but no Portal user, by staff number and branch. Listed for HR to follow up; never stored, linked, scored or ranked. */
+  unattributed: { staffNumber: string; branch: string; orders: number; netSales: number }[];
+  /** The POS sale rules version the figures follow (a changed version is an error, not a preview). */
+  rulesVersion: typeof POS_DEFINITION;
 };
 export type SavedImport = { id: number; range: { from: string; to: string }; days: number; orders: number; netSales: number; removedDays: number; importedByName: string; importedAt: string };
 export type ImportRecord = { id: number; from: string; to: string; days: number; orders: number; netSales: number; unlinkedAccounts: number; importedByName: string; importedAt: string };
@@ -47,8 +48,7 @@ export function posImportModule(db: Database, now: () => Date, deps: { links: Re
       return { goLive: goLive!, range, read: await deps.reader.readForImport(range) };
     } catch (error) {
       if (!(error instanceof PosReadError)) throw error;
-      // Until the dialog has its own wording for each reason (#562), the new reasons use the nearest existing problem.
-      const problem = error.reason === "not-configured" ? "pos-not-configured" : error.reason === "unreachable" || error.reason === "key-rejected" ? "pos-unreachable" : "pos-data-changed";
+      const problem = error.reason === "not-configured" ? "pos-not-configured" : error.reason === "key-rejected" ? "pos-key-rejected" : error.reason === "unreachable" || error.reason === "bad-request" ? "pos-unreachable" : "pos-rules-changed";
       throw new ImportError(problem, error.problems);
     }
   }
@@ -80,7 +80,8 @@ export function posImportModule(db: Database, now: () => Date, deps: { links: Re
       range, goLiveDate: goLive,
       months: [...months].sort(([a], [b]) => a.localeCompare(b)).map(([month, m]) => ({ month, orders: m.orders, netSales: cents(m.netSales), cashiers: m.accounts.size, linkedCashiers: [...m.accounts].filter((id) => linked.has(id)).length })),
       totals: { days: totals.days, orders: totals.orders, grossSales: cents(totals.grossSales), refundAmount: cents(totals.refundAmount), netSales: cents(totals.netSales) },
-      accounts: { linked: accounts.size - unlinkedIds.length, unlinked }, matched, leftOut: read.leftOut, schemaCheck: "passed",
+      accounts: { linked: accounts.size - unlinkedIds.length, unlinked }, matched, rulesVersion: POS_DEFINITION,
+      unattributed: read.unattributed.map((row) => ({ staffNumber: String(row.staffId), branch: row.branchName, orders: row.orders, netSales: cents(row.netSales) })),
     };
   }
 
