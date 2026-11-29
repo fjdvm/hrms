@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -27,7 +28,7 @@ export function PostingStatusButton({
   action: () => Promise<FormState>;
 }) {
   const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
 
   function confirm() {
     startTransition(async () => {

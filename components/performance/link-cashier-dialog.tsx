@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { toast } from "sonner";
@@ -28,7 +29,7 @@ function Form({ account, candidates, onLinked }: { account: PosAccountNeedingLin
   const [listOpen, setListOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const matches = useMemo(() => filterCandidates(candidates, chosen ? "" : search), [candidates, chosen, search]);
   const state = checkLinkForm(chosen, reason);
   const noCashiers = candidates.length > 0 && candidates.every((candidate) => !candidate.cashier);

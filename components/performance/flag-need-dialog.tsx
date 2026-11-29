@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Dialog } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -33,7 +34,7 @@ function Form({ detail, trainings, suggestion, onDone }: { detail: EvaluationDet
   const [trainingId, setTrainingId] = useState<number | null>(suggestion?.trainingId ?? null);
   const [touched, setTouched] = useState({ gap: false, action: false });
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   const gapProblem = checkNeedText("gap", gap);
   const actionProblem = checkNeedText("action", action);

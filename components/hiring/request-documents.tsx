@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Send, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,7 +31,7 @@ export function RequestDocuments({ offerId, applicantName, role, startDate, toda
   const [dueDate, setDueDate] = useState(() => defaultDueDate(startDate, today));
   const [message, setMessage] = useState(() => defaultMessage(applicantName, defaultDueDate(startDate, today)));
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const count = chosen.size;
   const toggle = (type: DocumentType, on: boolean) => setChosen((current) => { const next = new Set(current); if (on) next.add(type); else next.delete(type); return next; });
   const submit = () => {

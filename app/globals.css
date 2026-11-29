@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 :root {
+  /* The top loading bar: a lighter ube purple than --primary. */
+  --loading-bar: #a77fd4;
   color-scheme: light;
   --radius: 0.65rem;
   --background: oklch(1 0 0);
@@ -329,3 +331,15 @@ body {
 .hrms-calendar .fc-event.hrms-day-chip { cursor: default; }
 .hrms-calendar .fc-more-link { padding: 0 8px; font-size: 11px; color: var(--primary); }
 .hrms-calendar .fc-timegrid-now-indicator-line { border-color: var(--primary); }
+
+/* The top loading bar before the page has hydrated (components/loading-bar/top-loading-bar.tsx). */
+@keyframes loading-bar-boot {
+  from {
+    opacity: 1;
+    transform: scaleX(0.08);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(0.85);
+  }
+}

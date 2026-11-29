@@ -52,6 +52,8 @@ it("uploads straight to the signed address, then confirms and lists the file", a
   actions.confirmMaterialUpload.mockResolvedValue({ material: { fileId: "f9", filename: "Poster.png", contentType: "image/png", size: 1_153_434 } });
   const put = vi.fn().mockResolvedValue({ ok: true });
   vi.stubGlobal("fetch", put);
+  // Without XMLHttpRequest the upload sends the same PUT with fetch (no progress to report).
+  vi.stubGlobal("XMLHttpRequest", undefined);
   render(<MaterialsCard trainingId={4} initial={[]} />);
   await userEvent.upload(screen.getByLabelText("Choose material files"), new File(["x"], "Poster.png", { type: "image/png" }));
   await screen.findByText("Image · 1.1 MB");

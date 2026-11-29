@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Info } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ function Form({ current, onDone }: { current: SalesSettingsCurrent; onDone: () =
   const [goLive, setGoLive] = useState(current.goLive ?? "");
   const [touched, setTouched] = useState({ target: false, goLive: false });
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const state = checkSalesSettings({ target, goLive }, current);
   const targetError = touched.target || target !== typed(current.target) ? state.targetError : null;
   const goLiveError = touched.goLive || goLive !== (current.goLive ?? "") ? state.goLiveError : null;

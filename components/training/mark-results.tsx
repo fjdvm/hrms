@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Calendar, Check, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,7 @@ export function MarkResults({ trainingId, trainingTitle, trainingDate, today, pe
   const [bulkDate, setBulkDate] = useState(trainingDate <= today ? trainingDate : today);
   const [error, setError] = useState<string>();
   const [done, setDone] = useState<string>();
-  const [pending, start_] = useTransition();
+  const [pending, start_] = useTrackedTransition();
 
   const count = (status: ResultStatus) => markable.filter((person) => rows[person.employeeId].status === status).length;
   const completed = count("Completed"), absent = count("Did not attend"), still = count("Assigned");

@@ -1,7 +1,8 @@
 "use client";
 
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import Link from "next/link";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -116,7 +117,7 @@ export function OfferForm({ target, applicant, staff, initial, today }: Props) {
 
 function DeleteDraft({ offerId }: { offerId: number }) {
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>

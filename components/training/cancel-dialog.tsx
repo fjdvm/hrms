@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { AlertTriangle, Mail, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -18,7 +19,7 @@ export function CancelTrainingDialog({ trainingId, title, date, subtitle, people
   const [notify, setNotify] = useState(true);
   const [reasonError, setReasonError] = useState<string>();
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   const emailed = people.filter((person) => person.email);
   const direct = people.length - emailed.length;

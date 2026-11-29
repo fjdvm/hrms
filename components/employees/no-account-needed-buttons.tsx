@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +21,7 @@ export function NoAccountNeededButton({ employee }: { employee: Person }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const confirm = (event: React.MouseEvent) => {
     event.preventDefault(); // keep the dialog open until the server answers
     setError(undefined);
@@ -57,7 +58,7 @@ export function NoAccountNeededButton({ employee }: { employee: Person }) {
 /** Undo, offered until the person is Active (an Active person is no longer on this list). */
 export function UndoNoAccountNeededButton({ employee }: { employee: Person }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const undo = () => start(async () => {
     const result = await undoNoAccountNeeded(employee.id);
     if (result.ok) toast.success(`${employee.name} is back to Not requested`);

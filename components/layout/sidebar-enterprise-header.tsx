@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BrandLockup } from "@/components/brand/brand-lockup";
 import { type SystemChild } from "./sidebar-nav";
+import { leaveForSystem } from "@/lib/loading-bar/store";
 import { useVisibleSystems } from "./use-visible-systems";
 
 export function SidebarEnterpriseHeader({ isMobile }: { isMobile: boolean }) {
@@ -48,9 +49,7 @@ export function SidebarEnterpriseHeader({ isMobile }: { isMobile: boolean }) {
                   <DropdownMenuItem
                     key={sys.fullName}
                     onClick={() => {
-                      if (sys.url) {
-                        window.location.href = sys.url;
-                      }
+                      if (sys.url) leaveForSystem(sys.url);
                     }}
                     className={`cursor-pointer text-xs flex items-center justify-between p-2.5 rounded-lg transition-all font-medium gap-3 ${
                       sys.active

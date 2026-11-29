@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -20,7 +21,7 @@ export function OfferReplyBy({ mode, offerId, applicantName, min, current }: Pro
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(current ?? "");
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const sending = mode === "send";
   const submit = () => {
     if (!date) return setError("Choose a reply-by date.");

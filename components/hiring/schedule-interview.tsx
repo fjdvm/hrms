@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Calendar as CalendarIcon, Clock, Link2, Mail, Map as MapIcon, MapPin, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -255,7 +256,7 @@ const toSaved = (input: InterviewInput, interviewerId: string) => ({
  */
 export function ScheduleInterview({ label, today, compact, controlled, onOptimistic, ...props }: Props) {
   const [ownOpen, setOwnOpen] = useState(false);
-  const [saving, startSaving] = useTransition();
+  const [saving, startSaving] = useTrackedTransition();
   const [hidden, setHidden] = useState(false);
   const draft = useDraft(props.interview);
   const open = controlled?.open ?? ownOpen, setOpen = controlled?.onOpenChange ?? setOwnOpen;

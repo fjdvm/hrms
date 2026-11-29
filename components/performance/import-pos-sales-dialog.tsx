@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useMemo, useRef, useState } from "react";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ const PRIMARY = "h-auto gap-[6px] rounded-lg bg-[#5b2a86] px-[14px] py-[9px] sha
 export function ImportPosSalesDialog({ goLiveDate, today, variant = "outline" }: { goLiveDate: string | null; today: string; variant?: "outline" | "primary" }) {
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>({ name: "ready" });
-  const [saving, startSaving] = useTransition();
+  const [saving, startSaving] = useTrackedTransition();
   // A read that was cancelled or closed finishes on its own, and its answer is dropped.
   const attempt = useRef(0);
 

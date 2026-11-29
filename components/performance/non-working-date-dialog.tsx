@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
+import { useState } from "react";
 import { Info, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ function Form({ entry, entries, periods, onDone }: Props) {
   const [notes, setNotes] = useState(entry?.notes ?? "");
   const [touched, setTouched] = useState(false);
   const [failure, setFailure] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
 
   const taken = date ? entries.find((other) => other.date === date && other.id !== entry?.id) : undefined;
   const nameProblemText = touched || name !== "" ? nameError(name) : null;

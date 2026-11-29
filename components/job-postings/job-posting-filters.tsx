@@ -1,7 +1,8 @@
 "use client";
 
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useOptimistic, useState, useTransition, type ReactNode } from "react";
+import { useOptimistic, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -14,7 +15,7 @@ export function JobPostingFilters({ counts, children }: { counts: Record<string,
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
-  const [pending, startTransition] = useTransition();
+  const [pending, startTransition] = useTrackedTransition();
   const [optimisticParams, setOptimisticParams] = useOptimistic(params.toString());
   const status = new URLSearchParams(optimisticParams).get("status") ?? "";
   const [query, setQuery] = useState(params.get("q") ?? "");
