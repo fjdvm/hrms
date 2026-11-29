@@ -8,10 +8,11 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import type { DayHeaderContentArg, EventContentArg } from "@fullcalendar/core";
 import { ChevronLeft, ChevronRight, Clock, Link2, MapPin, User, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import type { TrainingDate } from "@/lib/company-calendar";
 import type { CalendarTraining } from "@/lib/trainings";
 import {
-  MODE_COLOUR, shiftTrainingCalendar, trainingCalendarEvents, trainingCalendarHref, trainingCalendarNow,
-  type TrainingCalendarEvent, type TrainingCalendarMode, type TrainingCalendarState,
+  MODE_COLOUR, shiftTrainingCalendar, trainingCalendarDayEvents, trainingCalendarEvents, trainingCalendarHref, trainingCalendarNow, trainingDayText,
+  type TrainingCalendarDayEvent, type TrainingCalendarEvent, type TrainingCalendarMode, type TrainingCalendarState,
 } from "@/lib/training-calendar";
 import { formatTrainingDate, formatTrainingTimes, manilaToday } from "@/lib/training-terms";
 import { useOptimisticNav } from "@/hooks/use-optimistic-nav";
@@ -22,6 +23,13 @@ const CANCELLED = "#71717a";
 
 function Nav({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   return <Link href={href} aria-label={label} className="flex size-[34px] items-center justify-center rounded-lg border bg-white text-zinc-700 hover:bg-zinc-50">{children}</Link>;
+}
+
+/** A date from the Company calendar: a muted chip with its name and kind, never clickable. A day off's shading is the background event itself; in the month view that event has no chip. */
+function DayChip({ arg }: { arg: EventContentArg }) {
+  const { day, chip } = arg.event.extendedProps as TrainingCalendarDayEvent["extendedProps"];
+  if (!chip) return null;
+  return <div data-company-calendar-date={day.date} className="mx-[8px] my-[8px] truncate rounded-md bg-[#efebf4] px-[8px] py-[4px] text-xs text-[#6e6680]">{trainingDayText(day)}</div>;
 }
 
 function EventBody({ arg }: { arg: EventContentArg }) {
@@ -91,9 +99,9 @@ function Popover({ training, anchor, onClose }: { training: CalendarTraining; an
 }
 
 /** The Training Calendar, copying the Interviews Calendar: FullCalendar for the grid, our own header, a Mode legend and a click popover. */
-export function TrainingCalendar({ state, title, trainings }: { state: TrainingCalendarState; title: string; trainings: CalendarTraining[] }) {
+export function TrainingCalendar({ state, title, trainings, days = [], daysUnavailable = false }: { state: TrainingCalendarState; title: string; trainings: CalendarTraining[]; days?: TrainingDate[]; daysUnavailable?: boolean }) {
   const [selected, setSelected] = useState<{ training: CalendarTraining; anchor: DOMRect }>();
-  const events = useMemo(() => trainingCalendarEvents(trainings), [trainings]);
+  const events = useMemo(() => [...trainingCalendarEvents(trainings), ...trainingCalendarDayEvents(days, state.mode)], [trainings, days, state.mode]);
   const [today] = useState(() => manilaToday());
   const nav = useOptimisticNav(state.mode);
   const modes: [TrainingCalendarMode, string][] = [["week", "Week"], ["month", "Month"]];
@@ -116,6 +124,7 @@ export function TrainingCalendar({ state, title, trainings }: { state: TrainingC
       <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] text-xs text-zinc-500">
         <li className="flex items-center gap-[6px]"><span className="size-[10px] rounded-full" style={{ background: MODE_COLOUR.Online }} /><Video className="size-3" /> Online</li>
         <li className="flex items-center gap-[6px]"><span className="size-[10px] rounded-full" style={{ background: MODE_COLOUR["In person"] }} /><MapPin className="size-3" /> In person</li>
+        <li>Holidays and closures come from the Company calendar.{daysUnavailable && " They could not be loaded just now."}</li>
       </ul>
       <div aria-busy={nav.pending} className={cn("hrms-calendar overflow-hidden rounded-xl border bg-white transition-opacity", nav.pending && "opacity-60")}>
         <FullCalendar
@@ -139,10 +148,11 @@ export function TrainingCalendar({ state, title, trainings }: { state: TrainingC
           dayMaxEvents={3}
           displayEventTime={false}
           events={events}
-          eventContent={(arg) => <EventBody arg={arg} />}
+          eventContent={(arg) => (arg.event.extendedProps.day ? <DayChip arg={arg} /> : <EventBody arg={arg} />)}
           dayHeaderContent={(arg) => <DayHeader arg={arg} />}
           eventClick={({ event, el, jsEvent }) => {
             jsEvent.preventDefault();
+            if (event.extendedProps.day) return; // a date from the Company calendar is read-only here
             setSelected({ training: (event.extendedProps as TrainingCalendarEvent["extendedProps"]).training, anchor: el.getBoundingClientRect() });
           }}
           navLinks={false}

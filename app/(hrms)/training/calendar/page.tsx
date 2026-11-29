@@ -3,9 +3,12 @@ import { Card } from "@/components/ui/card";
 import { TrainingCalendar } from "@/components/training/training-calendar";
 import { TrainingNoAccess } from "@/components/training/no-access";
 import { TrainingRetry } from "@/components/training/training-retry";
+import { performanceForRequest } from "@/lib/portal/performance";
 import { staffWithModule } from "@/lib/portal/staff";
 import { trainingsForRequest } from "@/lib/portal/trainings";
 import { trainingCalendarRange, trainingCalendarState, trainingCalendarSubtitle, trainingCalendarTitle } from "@/lib/training-calendar";
+import type { TrainingDate } from "@/lib/company-calendar";
+import { PerformanceError } from "@/lib/performance";
 import { TrainingError, type CalendarTraining } from "@/lib/trainings";
 
 export default async function Page({ searchParams }: PageProps<"/training/calendar">) {
@@ -28,10 +31,20 @@ export default async function Page({ searchParams }: PageProps<"/training/calend
     );
   }
 
+  // The Company calendar's holidays and closures, through the Performance interface (open to a holder of Training); a failure leaves the Trainings showing.
+  let days: TrainingDate[] = [];
+  let daysUnavailable = false;
+  try {
+    days = await (await performanceForRequest()).nonWorkingDatesFor(trainingCalendarRange(state));
+  } catch (error) {
+    if (!(error instanceof PerformanceError)) throw error;
+    daysUnavailable = true;
+  }
+
   return (
     <div className={PAGE}>
       <PageHeader title="Calendar" subtitle={trainingCalendarSubtitle(state, trainings.length)} />
-      <TrainingCalendar state={state} title={trainingCalendarTitle(state)} trainings={trainings} />
+      <TrainingCalendar state={state} title={trainingCalendarTitle(state)} trainings={trainings} days={days} daysUnavailable={daysUnavailable} />
     </div>
   );
 }

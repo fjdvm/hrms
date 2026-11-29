@@ -27,10 +27,10 @@ export type CalendarEntry = {
 export type CalendarInput = { date: string; name: string; type: string; kind?: string | null; notes?: string | null };
 export type CalendarCounts = Record<CalendarType, number>;
 /**
- * What the Training screens may know about a calendar date: when, what it is called and, for a Holiday, its kind, so a Special working day can be told from a
- * day off (a Closure or Other has no kind, and is a day off). Nothing about who added it, its notes, its source or the audit trail.
+ * What the Training screens may know about a calendar date: when, what it is called, whether it is a Holiday, Closure or Other and, for a Holiday, its kind, so a
+ * Special working day can be told from a day off (a Closure or Other has no kind, and is a day off). Nothing about who added it, its notes, its source or the audit trail.
  */
-export type TrainingDate = { date: string; name: string; kind: HolidayKind | null };
+export type TrainingDate = { date: string; name: string; type: CalendarType; kind: HolidayKind | null };
 /** The lookup for Training covers at most a year, like a Custom period; a calendar view needs weeks, not decades. */
 export const MAX_LOOKUP_DAYS = 366;
 
@@ -104,7 +104,7 @@ export function calendarModule(db: Database) {
     const [from, to] = "date" in given ? [given.date, given.date] : [given.from, given.to];
     if (!isCalendarDate(from) || !isCalendarDate(to) || !inYears(from) || !inYears(to) || to < from || daySpan(from, to) > MAX_LOOKUP_DAYS) throw new PeriodError("dates-invalid");
     const { rows } = await db.query<TrainingDate>(`
-      SELECT date::text AS date, name, holiday_kind AS kind FROM public.hrms_company_calendar WHERE date BETWEEN $1::date AND $2::date ORDER BY date`, [from, to]);
+      SELECT date::text AS date, name, type, holiday_kind AS kind FROM public.hrms_company_calendar WHERE date BETWEEN $1::date AND $2::date ORDER BY date`, [from, to]);
     return rows;
   }
 

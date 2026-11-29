@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PerformanceError, PeriodError, performanceFor } from "@/lib/performance";
+import { trainingCalendarDayEvents, trainingCalendarRange } from "@/lib/training-calendar";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 const staff = { id: "u-ada", name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
@@ -45,22 +46,33 @@ const problem = async (promise: Promise<unknown>) => {
 describe("the calendar's dates for Training", () => {
   it("lets a holder of the Training Module, who does not hold Performance, read a range, in date order", async () => {
     expect(await training().nonWorkingDatesFor({ from: "2026-11-01", to: "2026-11-30" })).toEqual([
-      { date: "2026-11-07", name: "Inventory", kind: null },
-      { date: "2026-11-14", name: "Special working Saturday", kind: "Special working" },
-      { date: "2026-11-30", name: "Bonifacio Day", kind: "Regular" },
+      { date: "2026-11-07", name: "Inventory", type: "Closure", kind: null },
+      { date: "2026-11-14", name: "Special working Saturday", type: "Holiday", kind: "Special working" },
+      { date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" },
     ]);
   });
 
+  it("is what the Training calendar draws for a holder of Training who does not hold Performance: a shaded day and a chip for each day off, none for a Special working day", async () => {
+    const range = trainingCalendarRange({ mode: "week", date: "2026-11-14" }); // Mon 9 Nov to Mon 16 Nov, exclusive; the Special working Saturday is the 14th
+    const events = trainingCalendarDayEvents(await training().nonWorkingDatesFor(range), "week");
+
+    expect(events.map((event) => [event.start, event.title, event.classNames[0]])).toEqual([["2026-11-14", "Special working Saturday · Special working day", "hrms-day-working"]]);
+    const month = trainingCalendarDayEvents(await training().nonWorkingDatesFor(trainingCalendarRange({ mode: "month", date: "2026-11-14" })), "month");
+    expect(month.filter((event) => event.display === "background").map((event) => event.start)).toEqual(["2026-11-07", "2026-11-30"]);
+    expect(month.filter((event) => event.extendedProps.chip).map((event) => event.title)).toEqual(
+      ["Inventory · Closure", "Special working Saturday · Special working day", "Bonifacio Day · Holiday"]);
+  });
+
   it("reads a single date, and nothing for a date that is not on the calendar", async () => {
-    expect(await training().nonWorkingDatesFor({ date: "2026-11-30" })).toEqual([{ date: "2026-11-30", name: "Bonifacio Day", kind: "Regular" }]);
+    expect(await training().nonWorkingDatesFor({ date: "2026-11-30" })).toEqual([{ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" }]);
     expect(await training().nonWorkingDatesFor({ date: "2026-11-29" })).toEqual([]);
     expect(await training().nonWorkingDatesFor({ from: "2027-03-01", to: "2027-03-31" })).toEqual([]);
   });
 
-  it("returns only the date, the name and the kind: never who added it, the notes, the source, the estimate or any audit data", async () => {
+  it("returns only the date, the name, the type and the kind: never who added it, the notes, the source, the estimate or any audit data", async () => {
     const [entry] = await training().nonWorkingDatesFor({ date: "2026-11-30" });
 
-    expect(Object.keys(entry).sort()).toEqual(["date", "kind", "name"]);
+    expect(Object.keys(entry).sort()).toEqual(["date", "kind", "name", "type"]);
     expect(JSON.stringify(await training().nonWorkingDatesFor({ from: "2026-01-01", to: "2026-12-31" }))).not.toMatch(/Secret note|Stock count|Ada Okafor|addedBy|source|estimated|notes/);
   });
 
