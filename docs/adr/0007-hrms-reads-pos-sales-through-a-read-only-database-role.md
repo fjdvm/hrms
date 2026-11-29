@@ -1,3 +1,5 @@
+Status: superseded by [ADR 0008](0008-hrms-reads-pos-sales-through-the-pos-cashier-sales-api.md). The POS team built a cashier sales endpoint, so the database role was never created.
+
 # HRMS reads POS sales through a read-only database role
 
 HRMS reads the POS's sales straight from the POS database (`pos_db` on Neon), through a read-only Postgres role, `hrms_reader`, that the POS owner creates in SQL with column-level `GRANT SELECT` on the few tables the sale definition needs. HRMS opens one connection per read, runs a schema check first, reads the current and the previous month, and stores only daily aggregates per POS account, branch and day. It never writes to the POS database, never runs migrations on it and never calls the POS API. The POS and the Portal are not changed. The grants and the sale definition (`net-sales-v1`) are in the access contract, summarised in `docs/pos-sales.md`.
