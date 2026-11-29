@@ -322,5 +322,10 @@ body {
 .hrms-calendar .fc-timegrid-event-harness-inset .fc-timegrid-event { box-shadow: none; }
 .hrms-calendar .fc-event-main { padding: 0; height: 100%; }
 .hrms-calendar .fc-daygrid-event { margin: 1px 4px; }
+/* Training Calendar: a date from the Company calendar is shaded when it is a day off, with a muted chip; a Special working day has the chip only. */
+.hrms-calendar .fc-bg-event.hrms-day-off { background: #f7f5fa; opacity: 1; }
+.hrms-calendar .fc-bg-event.hrms-day-working { background: transparent; opacity: 1; }
+.hrms-calendar .fc-bg-event .fc-event-title { display: block; }
+.hrms-calendar .fc-event.hrms-day-chip { cursor: default; }
 .hrms-calendar .fc-more-link { padding: 0 8px; font-size: 11px; color: var(--primary); }
 .hrms-calendar .fc-timegrid-now-indicator-line { border-color: var(--primary); }

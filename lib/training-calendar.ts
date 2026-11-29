@@ -1,5 +1,6 @@
 // The Training Calendar's URL state and grid maths. No database or server imports, so the client Calendar can use it.
 import { manilaToday } from "./training-terms";
+import type { TrainingDate } from "./company-calendar";
 import type { CalendarTraining } from "./trainings";
 
 /** Days are "YYYY-MM-DD" in Manila. Unlike Interviews, Trainings can fall on any day, so all seven show. */
@@ -73,3 +74,32 @@ export const trainingCalendarEvents = (trainings: CalendarTraining[]): TrainingC
 
 /** Manila "now" as FullCalendar's UTC clock reads it. */
 export const trainingCalendarNow = () => new Date(Date.now() + 8 * 3600000);
+
+/** A date off, or a Special working day, from the Company calendar (read through `nonWorkingDatesFor`). A Special working day is listed but is not a day off. */
+export const trainingDayIsOff = (day: Pick<TrainingDate, "kind">) => day.kind !== "Special working";
+
+/** What a date is called on a chip: "Holiday" (Regular or Special non-working), "Closure", "Special working day", or "Non-working day" for anything else. */
+export const trainingDayKind = (day: Pick<TrainingDate, "type" | "kind">) =>
+  day.kind === "Special working" ? "Special working day" : day.type === "Holiday" ? "Holiday" : day.type === "Closure" ? "Closure" : "Non-working day";
+
+/** The chip's text: "Bonifacio Day · Holiday". */
+export const trainingDayText = (day: Pick<TrainingDate, "name" | "type" | "kind">) => `${day.name} · ${trainingDayKind(day)}`;
+
+/**
+ * The Company calendar's dates as FullCalendar events, read-only and muted. A day off gets a background event that shades its day; the chip with the name and
+ * kind is that event's content in the week view and a separate all-day event in the month view (a background event fills the whole cell there, over the day number).
+ * A Special working day gets the chip but no shading.
+ */
+export type TrainingCalendarDayEvent = {
+  id: string; start: string; end: string; allDay: true; title: string; display?: "background"; classNames: string[]; interactive: false;
+  extendedProps: { day: TrainingDate; chip: boolean };
+};
+export function trainingCalendarDayEvents(days: readonly TrainingDate[], mode: TrainingCalendarMode): TrainingCalendarDayEvent[] {
+  return days.flatMap((day) => {
+    const base = { start: day.date, end: addDays(day.date, 1), allDay: true as const, title: trainingDayText(day), interactive: false as const };
+    const off = trainingDayIsOff(day);
+    if (mode === "week") return [{ ...base, id: `day-${day.date}`, display: "background" as const, classNames: [off ? "hrms-day-off" : "hrms-day-working"], extendedProps: { day, chip: true } }];
+    const chip = { ...base, id: `day-chip-${day.date}`, classNames: ["hrms-day-chip"], extendedProps: { day, chip: true } };
+    return off ? [{ ...base, id: `day-${day.date}`, display: "background" as const, classNames: ["hrms-day-off"], extendedProps: { day, chip: false } }, chip] : [chip];
+  });
+}
