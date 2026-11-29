@@ -46,7 +46,7 @@ describe("Import POS sales: Ready", () => {
     expect(screen.getByText("1 – 30 Nov 2026")).toBeTruthy();
     expect(screen.getByText("October 2026 · previous month")).toBeTruthy();
     expect(screen.getByText("Re-read every time: late voids and refunds can change a closed month")).toBeTruthy();
-    expect(screen.getByText("Nothing is saved until you confirm. A read takes a few seconds, and the POS database can take up to 30 seconds to wake up.")).toBeTruthy();
+    expect(screen.getByText("Nothing is saved until you confirm. A read takes a few seconds, and the POS can take up to about a minute to wake up.")).toBeTruthy();
     expect(screen.getByText("Not read yet")).toBeTruthy();
     expect(within(dialog()).queryByRole("combobox")).toBeNull();
     expect(within(dialog()).queryByRole("textbox")).toBeNull();
@@ -87,7 +87,7 @@ describe("Import POS sales: reading and Preview", () => {
     await userEvent.click(button("Read from POS"));
 
     expect(screen.getByText("Reading the POS…")).toBeTruthy();
-    expect(screen.getByText("Checking the database, then reading November 2026 and October 2026. Up to 30 seconds if it was asleep.")).toBeTruthy();
+    expect(screen.getByText("Reading November 2026 and October 2026. Up to about a minute if the POS was asleep.")).toBeTruthy();
     expect(button("Reading…").disabled).toBe(true);
     await userEvent.click(button("Cancel"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -106,7 +106,7 @@ describe("Import POS sales: reading and Preview", () => {
     const rows = within(dialog()).getAllByRole("row").map((row) => [...row.querySelectorAll("th, td")].map((cell) => cell.textContent));
     expect(rows).toEqual([["Month", "Cashiers", "Orders", "Net sales"], ["November 2026", "5 (4 linked)", "1,567", "₱663,560.50"], ["October 2026", "5 (4 linked)", "1,612", "₱681,904.00"]]);
     expect(screen.getByText(/1 POS cashier is not linked to an employee: Roberto Dela Cruz \(Portal account · Cainta branch · ₱64,210\.00 net\)\. Their sales are saved but not ranked or scored/)).toBeTruthy();
-    expect(screen.getByText("Not saved, no Portal user: Staff no. 1500 (Cainta branch · 6 orders · ₱1,800.00 net).")).toBeTruthy();
+    expect(screen.getByText("Not counted, no Portal user: Staff no. 1500 (Cainta branch · 6 orders · ₱1,800.00 net).")).toBeTruthy();
     expect(screen.getByText("Not saved yet")).toBeTruthy();
   });
 
@@ -146,7 +146,7 @@ describe("Import POS sales: errors", () => {
     await userEvent.click(button("Read from POS"));
 
     expect((await screen.findByRole("alert")).textContent).toBe("We couldn’t reach the POS. Nothing was saved.");
-    expect(screen.getByText(/didn’t answer within 30 seconds, and the retry timed out too/)).toBeTruthy();
+    expect(screen.getByText(/didn’t answer within 90 seconds, and the two retries timed out too/)).toBeTruthy();
     expect(screen.getByText("Last attempt: 22 Nov 2026, 3:10 PM")).toBeTruthy();
     expect(screen.getByText("Nothing saved")).toBeTruthy();
     expect(button("Close")).toBeTruthy();
@@ -164,7 +164,7 @@ describe("Import POS sales: errors", () => {
 
     expect((await screen.findByRole("alert")).textContent).toBe("The POS sales rules have changed. Nothing was saved.");
     expect(screen.getByText("sale definition net-sales-v2")).toBeTruthy();
-    expect(screen.getByText(/Ask the POS owner about the change/)).toBeTruthy();
+    expect(screen.getByText(/Ask the POS team about the change/)).toBeTruthy();
     expect(button("Try again")).toBeTruthy();
     await userEvent.click(button("Close"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -176,18 +176,23 @@ describe("Import POS sales: errors", () => {
     await open();
     await userEvent.click(button("Read from POS"));
 
-    expect((await screen.findByRole("alert")).textContent).toBe("The POS did not accept HRMS’s key. Nothing was saved.");
+    expect((await screen.findByRole("alert")).textContent).toBe("POS key problem. Nothing was saved.");
+    expect(screen.getByText(/did not accept the HRMS service key/)).toBeTruthy();
+    expect(screen.getByText(/Ask the POS team to check the key/)).toBeTruthy();
+    expect(screen.queryByText(/POS database/)).toBeNull();
     expect(button("Try again")).toBeTruthy();
     expect(button("Close")).toBeTruthy();
     expect(actions.confirmPosImport).not.toHaveBeenCalled();
   });
 
-  it("says the POS connection is not set up when there is no connection string", async () => {
+  it("says the POS connection is not set up when there is no address or key", async () => {
     actions.previewPosSales.mockResolvedValueOnce({ ok: false, at: AT, kind: "pos-not-configured", problems: [] });
     await open();
     await userEvent.click(button("Read from POS"));
 
     expect((await screen.findByRole("alert")).textContent).toBe("The POS connection is not set up. Nothing was saved.");
+    expect(screen.getByText(/no address or key for the POS yet/)).toBeTruthy();
+    expect(screen.queryByText(/database/i)).toBeNull();
   });
 
   it("shows a failure on Confirm import as nothing saved, and stays open", async () => {
