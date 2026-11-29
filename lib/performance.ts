@@ -48,7 +48,7 @@ export { RosterError, type EvaluationDetail, type KpiLine, type Roster, type Ros
 export { EVALUATION_TABS, type EvaluationStatus, type EvaluationTab, type SubmitCheck, type SubmitCheckId, type SubmitReadiness } from "./performance-evaluations-terms";
 export { AttendanceError, type AttendanceImport, type AttendanceIssue, type AttendancePreview, type AttendanceProblem, type AttendanceState, type EmployeeWithoutRecords, type Resolution } from "./performance-attendance";
 export { REJECTION_REASONS, type RawAttendanceRow, type RejectedRow, type RowRejection } from "./performance-attendance-rows";
-export { PeriodError, type CalendarCounts, type CalendarEntry, type CalendarInput, type HolidayKind, type OpenPeriodInput, type Period, type PeriodProblem, type Schedule } from "./performance-periods";
+export { PeriodError, type CalendarCounts, type CalendarEntry, type CalendarInput, type HolidayKind, type TrainingDate, type OpenPeriodInput, type Period, type PeriodProblem, type Schedule } from "./performance-periods";
 
 export class PerformanceError extends Error {
   constructor(public readonly reason: "invalid" | "unavailable" | "denied") {
@@ -88,6 +88,21 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
     const result = await accessFor(sessionHandle).check("Performance");
     if (result.decision === "invalid" || result.decision === "unavailable") throw new PerformanceError(result.decision);
     return result.decision === "allowed" ? { decision: "allowed", staff: result.staff } : { decision: "denied" };
+  }
+
+  /**
+   * Reading the Company calendar's dates is open to a holder of the Training Module as well, so the Training calendar and form can show non-working days
+   * without holding Performance (ADR-0004: access is per Module). Either Module is enough; neither is refused. A session the Portal rejects or cannot
+   * answer for throws, so it is never read as "no access".
+   */
+  async function readingCalendar(): Promise<void> {
+    const modules = accessFor(sessionHandle);
+    for (const name of ["Training", "Performance"]) {
+      const result = await modules.check(name);
+      if (result.decision === "invalid" || result.decision === "unavailable") throw new PerformanceError(result.decision);
+      if (result.decision === "allowed") return;
+    }
+    throw new PerformanceError("denied");
   }
 
   /** Every operation proves the Module first and names who is acting, so each change records its Staff member. */
@@ -163,6 +178,8 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
     openPeriod: async (input: OpenPeriodInput) => periods.openPeriod(await acting(), input),
     /** The company calendar's non-working dates, optionally within a range of dates. */
     listNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.listNonWorkingDates(range); },
+    /** The calendar's dates in a range or on one date, for the Training screens: date, name and kind only. Needs the Training or the Performance Module. */
+    nonWorkingDatesFor: async (input: { from: string; to: string } | { date: string }) => { await readingCalendar(); return periods.nonWorkingDatesFor(input); },
     /** How many non-working dates there are of each type (Holiday, Closure, Other), optionally within a range of dates. */
     countNonWorkingDates: async (range?: { from: string; to: string }) => { await acting(); return periods.countNonWorkingDates(range); },
     /** Fills a year of the Company calendar with the Philippine holidays, once: a year already filled, a date HR removed or edited, and a date HR added by hand are left as they are. */
