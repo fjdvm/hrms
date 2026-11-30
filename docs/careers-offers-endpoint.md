@@ -4,6 +4,10 @@ Careers calls HRMS to record an Applicant's reply to an Offer and to submit a Pr
 HRMS makes every change; Careers only reads the shared tables.
 
 Both routes need `Authorization: Bearer $CAREERS_CALLER_KEY`. With the key unset, every call is refused (401).
+The Careers app must hold the same value as `CAREERS_CALLER_KEY` (plus `HRMS_URL` pointing here and
+`CAREERS_OFFER_REPLIES_ENABLED=true`, see its `docs/azure-deployment.md`). If an Applicant cannot accept, decline or
+upload, check the key matches on both sides first: a mismatch shows up here as 401 responses and in Careers only as a
+generic "try again".
 `applicantId` is the Applicant Careers signed in; HRMS checks the Offer belongs to that Applicant's own Application, never trusting it from a browser.
 The routes bypass the Staff sign-in redirect in `proxy.ts` for this reason.
 
