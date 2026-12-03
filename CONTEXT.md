@@ -211,7 +211,8 @@ A kind of Widget that shows more than one headline figure, such as a chart or a 
 _Avoid_: Panel, tile
 
 **Headcount Trend**:
-A kind of Widget, owned by Employee Information, that charts how the Total Employee figure changed over time.
+A kind of Widget, owned by Employee Information, that shows how the number of Employees changed over the Dashboard Range: Starting headcount (Employees whose start date is before the range), Joiners (start date inside the range), Leavers, Ending headcount and Net change (Ending minus Starting), with a chart of the Ending headcount for each of the last six months. People are counted by start date, whatever their status, because an Employee can stay Onboarding after starting. An Employee hired but starting after the range is not counted and appears as "starting later", which is why Total Employee (Active and Onboarding) can be higher than the Ending headcount. Leavers shows "Not tracked yet", never 0, until HRMS records separations. Staff who cannot see the Dashboard Range selector see This month.
+_Avoid_: Attrition (until separations are recorded)
 
 **Branch Distribution**:
 A kind of Widget, owned by Employee Information, that shows how the company's employees split across branches, counted from the Branch on each Employee record, so its slices add up to Total Employee. It replaces Department Distribution, because every Employee record has a Branch while its department can be blank.
