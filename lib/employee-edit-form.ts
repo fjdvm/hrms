@@ -47,7 +47,7 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
     { name: "shiftEnd", label: "Shift end", kind: "time", help: "Used by Performance to score Full shift." },
     { name: "workingDays", label: "Working days", kind: "days", help: "Scheduled days in a period are counted from these." },
     // Onboarding is left only by activation, so the status can be set only once the person has started.
-    { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => initial.status === "Onboarding" },
+    { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => !initial.status || initial.status === "Onboarding" },
   ] },
   emergencyContact: { title: "Emergency contact", fields: [
     { name: "name", label: "Name" }, { name: "relationship", label: "Relationship", kind: "select", options: () => RELATIONSHIPS, placeholder: "Choose a relationship" },

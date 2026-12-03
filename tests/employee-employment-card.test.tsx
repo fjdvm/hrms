@@ -19,7 +19,7 @@ const documents = PRE_EMPLOYMENT_DOCUMENTS.map((d) => ({ ...d, fileName: null, u
 function detail(employment: Partial<EmployeeDetail["employment"]> = {}): EmployeeDetail {
   return {
     id: 58, employeeNumber: "BR-EMP-0058",
-    personal: { name: "Ellaine Mae D. Torres", email: "ellaine@example.com", birthday: null, age: null, sex: null, civilStatus: null, mobile: null, homeAddress: null },
+    personal: { name: "Ellaine Mae D. Torres", email: "ellaine@example.com", birthday: null, age: null, sex: null, civilStatus: null, mobile: null, homeAddress: null, address: { street: null, barangay: null, city: null, province: null, zip: null } },
     employment: { position: "Branch Cashier", department: "Branches", branch: "Cainta branch", startDate: "2026-11-10", status: "Onboarding", probationEndDate: null, reportsTo: "Paolo Garcia",
       schedule: "Mon-Sat, 6 AM-2 PM", workSchedule: "Mon–Sat · 6:00 AM – 2:00 PM", shiftStart: "06:00", shiftEnd: "14:00", workingDays: [1, 2, 3, 4, 5, 6],
       hiredFrom: { offerId: 9, applicationId: 398, offerUrl: "/offers/9", applicationUrl: "/applicants/398" }, ...employment },

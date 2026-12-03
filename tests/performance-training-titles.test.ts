@@ -23,7 +23,7 @@ async function assign(trainingId: number, name: string, status: "Assigned" | "Co
   const offer = (await db.query<{ id: number }>(`INSERT INTO public.hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`, [Math.floor(Math.random() * 1e6)])).rows[0].id;
   const employee = (await db.query<{ id: number }>(`INSERT INTO public.hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name)
-    VALUES ($1, $2, $3, $4, $5, 'Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Active', 'Ada') RETURNING id`,
+    VALUES ($1, $2, $3, $4, $5, 'Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Regular', 'Ada') RETURNING id`,
   [`2026-${Math.floor(Math.random() * 1e6)}`, offer, Math.floor(Math.random() * 1e6), name, `${name.split(" ")[0].toLowerCase()}${Math.floor(Math.random() * 1e6)}@example.test`])).rows[0].id;
   await db.query(`INSERT INTO public.hrms_training_assignments (training_id, employee_id, status, completed_on) VALUES ($1, $2, $3, $4)`, [trainingId, employee, status, status === "Completed" ? "2026-11-20" : null]);
 }

@@ -17,7 +17,7 @@ async function employee(name: string, { start = "2026-01-05", position = "Branch
   const offer = (await db.query<{ id: number }>(`INSERT INTO public.hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, $2, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`, [count, start])).rows[0].id;
   const id = (await db.query<{ id: number }>(`INSERT INTO public.hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name)
-    VALUES ($1, $2, $3, $4, $5, $6, 'Retail', 'Cainta branch', $7, 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Active', 'Ada') RETURNING id`,
+    VALUES ($1, $2, $3, $4, $5, $6, 'Retail', 'Cainta branch', $7, 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Regular', 'Ada') RETURNING id`,
   [`2026-${String(count).padStart(3, "0")}`, offer, count, name, `${name.split(" ")[0].toLowerCase()}${count}@example.test`, position, start])).rows[0].id;
   await db.query(`UPDATE public.hrms_employees SET shift_start = '08:00', shift_end = '17:00', working_days = $2::smallint[] WHERE id = $1`, [id, [1, 2, 3, 4, 5]]);
   return id;

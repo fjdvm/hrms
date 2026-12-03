@@ -109,7 +109,7 @@ describe("an Evaluation submitted before a sixth KPI exists", () => {
     const offer = (await db.query<{ id: number }>(`INSERT INTO hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
       VALUES (1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`)).rows[0].id;
     const id = (await db.query<{ id: number }>(`INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name, shift_start, shift_end, working_days)
-      VALUES ('2026-001', $1, 1, 'Ana Cruz', 'ana1@example.test', 'Branch Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Active', 'Ada', '08:00', '17:00', '{1,2,3,4,5}') RETURNING id`, [offer])).rows[0].id;
+      VALUES ('2026-001', $1, 1, 'Ana Cruz', 'ana1@example.test', 'Branch Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Regular', 'Ada', '08:00', '17:00', '{1,2,3,4,5}') RETURNING id`, [offer])).rows[0].id;
     const rows: RawAttendanceRow[] = days.map((date) => ({ employeeNumber: "2026-001", date, timeIn: "08:00", timeOut: "17:00" }));
     await performance().importAttendance({ fileName: "ana.csv", rows });
     const period = await performance().openPeriod(NOV);

@@ -63,7 +63,6 @@ export function Employment({ employment, employmentType, edit }: { employment: E
       {text("Reports to", employment.reportsTo)}
       {/* The days and shift hours when the whole shift is set, the stored text otherwise (employees.read decides); the edit form still edits the stored text. */}
       {text("Work schedule", employment.workSchedule)}
-      {text("Status", employment.status)}
       <Field label="Hired from">
         <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
         {" · "}
