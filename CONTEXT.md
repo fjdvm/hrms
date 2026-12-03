@@ -207,14 +207,15 @@ _Avoid_: Date filter, period (for the range itself)
 The period a Dashboard Range is compared with. This month is compared with the same days of last month (held at the end of a shorter month), Last month with the month before it, Last 30 or 90 days with the same number of days just before, Year to date with the same days of last year, and a Custom range with the period of the same length just before it. A comparison is left out when either period has no data.
 
 **Detail Widget**:
-A kind of Widget that shows more than one headline figure, such as a chart or a list, on the Dashboard beside or below the Key Summary Cards. The Detail Widgets are Hiring pipeline, Needs attention, Applicants by job, Where applicants come from, Upcoming interviews, Headcount Trend, Department Distribution, Recent Activity, and Upcoming Events. The hiring ones are owned by Job Postings, Applications, Interviews and Offers, and Hiring pipeline and Needs attention are cross-cutting. Where a Detail Widget has a headline sentence, it is computed from the data and falls back to a neutral line when there is none. In the code, `Widget` on its own is not used; the Key Summary Cards and the Detail Widgets are separate types.
+A kind of Widget that shows more than one headline figure, such as a chart or a list, on the Dashboard beside or below the Key Summary Cards. The Detail Widgets are Hiring pipeline, Needs attention, Applicants by job, Where applicants come from, Upcoming interviews, Headcount Trend, Branch Distribution, Recent Activity, and Upcoming Events. The hiring ones are owned by Job Postings, Applications, Interviews and Offers, and Hiring pipeline and Needs attention are cross-cutting. Where a Detail Widget has a headline sentence, it is computed from the data and falls back to a neutral line when there is none. In the code, `Widget` on its own is not used; the Key Summary Cards and the Detail Widgets are separate types.
 _Avoid_: Panel, tile
 
 **Headcount Trend**:
 A kind of Widget, owned by Employee Information, that charts how the Total Employee figure changed over time.
 
-**Department Distribution**:
-A kind of Widget, owned by Employee Information, that shows how the company's employees split across departments.
+**Branch Distribution**:
+A kind of Widget, owned by Employee Information, that shows how the company's employees split across branches, counted from the Branch on each Employee record, so its slices add up to Total Employee. It replaces Department Distribution, because every Employee record has a Branch while its department can be blank.
+_Avoid_: Department Distribution
 
 **Recent Activity**:
 A kind of Widget, owned by Employee Information, that lists the latest employee-record events such as hires, transfers and status changes. It does not draw on other Modules.
