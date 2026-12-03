@@ -3,8 +3,9 @@ import { Paperclip, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CELL, HEAD, InfoNote, PAGE, PageHeader } from "@/components/hiring/parts";
+import { CELL, HEAD, InfoNote, PAGE, PageHeader, TABLE_PANEL } from "@/components/hiring/parts";
 import { TrainingCompletionCard } from "@/components/training/completion-card";
 import { TrainingNoAccess } from "@/components/training/no-access";
 import { TrainingRetry } from "@/components/training/training-retry";
@@ -50,22 +51,8 @@ export default async function Page({ searchParams }: PageProps<"/training">) {
         </Button>
       </PageHeader>
       <TrainingCompletionCard month={month} completion={completion} needResults={needResults} />
-      <nav aria-label="Status" className="flex flex-wrap gap-xs">
-        {TRAINING_TABS.map((name) => (
-          <Link
-            key={name}
-            href={trainingsHref(name)}
-            aria-current={name === tab ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground",
-              name === tab && "bg-accent text-primary hover:text-primary",
-            )}
-          >
-            {name} {counts[name]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <StatusTabs label="Status" active={tab} tabs={TRAINING_TABS.map((name) => ({ key: name, label: name, count: counts[name], href: trainingsHref(name) }))} />
+      <div className={TABLE_PANEL}>
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-sm p-xl text-center">
             <p className="text-muted-foreground">{EMPTY[tab]}</p>
@@ -76,14 +63,14 @@ export default async function Page({ searchParams }: PageProps<"/training">) {
             )}
           </div>
         ) : (
-          <Table className="min-w-[960px] table-fixed">
+          <Table className="min-w-[960px]">
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} w-[270px]`}>Training</TableHead>
-                <TableHead className={`${HEAD} w-[230px]`}>Date and time</TableHead>
-                <TableHead className={`${HEAD} w-[100px]`}>Mode</TableHead>
-                <TableHead className={`${HEAD} w-[90px]`}>Assigned</TableHead>
-                <TableHead className={`${HEAD} w-[160px]`}>Completed</TableHead>
+                <TableHead className={`${HEAD}`}>Training</TableHead>
+                <TableHead className={`${HEAD}`}>Date and time</TableHead>
+                <TableHead className={`${HEAD}`}>Mode</TableHead>
+                <TableHead className={`${HEAD}`}>Assigned</TableHead>
+                <TableHead className={`${HEAD}`}>Completed</TableHead>
                 <TableHead className={HEAD}>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -122,10 +109,12 @@ export default async function Page({ searchParams }: PageProps<"/training">) {
             </TableBody>
           </Table>
         )}
-        <InfoNote>
-          Assigned employees are notified by email. For employees without an email, print the schedule from the training page.
-        </InfoNote>
-      </Card>
+        <div className="py-3">
+          <InfoNote>
+            Assigned employees are notified by email. For employees without an email, print the schedule from the training page.
+          </InfoNote>
+        </div>
+      </div>
     </div>
   );
 }

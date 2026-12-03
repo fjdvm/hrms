@@ -4,7 +4,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CompanyCalendar } from "@/components/performance/company-calendar";
 import { CompanyCalendarBodySkeleton } from "@/components/performance/company-calendar-skeleton";
-import { FILTER_BAR, FILTER_CHIPS, FILTER_SEARCH, FilterBar } from "@/components/performance/filter-bar";
+import { FILTER_BAR, FILTER_CHIPS, FILTER_ROW, FILTER_SEARCH, FilterBar } from "@/components/performance/filter-bar";
 import { PerformanceListSkeleton } from "@/components/performance/performance-skeleton";
 import { PerformanceList } from "@/components/performance/performance-list";
 import type { Roster } from "@/lib/performance-evaluations";
@@ -32,7 +32,7 @@ describe("the shared filter bar", () => {
 
     expect(chips.map((chip) => chip.textContent)).toEqual(["All 5", "Draft 2", "In review 1", "Evaluated 2"]);
     expect(chips.map((chip) => chip.getAttribute("aria-pressed"))).toEqual(["false", "true", "false", "false"]);
-    expect(classes(chips[1])).toEqual(expect.arrayContaining(["bg-accent", "text-primary"]));
+    expect(classes(chips[1])).toEqual(expect.arrayContaining(["border-primary", "text-primary"]));
     await userEvent.click(screen.getByRole("button", { name: "Evaluated 2" }));
     expect(onChange).toHaveBeenCalledWith("Evaluated");
   });
@@ -43,27 +43,28 @@ describe("the shared filter bar", () => {
     expect(onSearch).toHaveBeenLastCalledWith("b");
   });
 
-  it("is one row of chips that scrolls sideways on a phone, and wraps beside the search from sm up", () => {
+  it("is one row of underline tabs that scrolls sideways when it runs out of room", () => {
     bar();
     const group = screen.getByRole("group", { name: "Status" });
 
-    expect(classes(group)).toEqual(expect.arrayContaining(["flex", "min-w-0", "overflow-x-auto", "sm:flex-1", "sm:flex-wrap", "sm:overflow-visible"]));
+    expect(classes(group)).toEqual(expect.arrayContaining(["flex", "min-w-0", "overflow-x-auto", "border-b"]));
     expect(classes(group)).not.toContain("flex-wrap");
     for (const chip of group.querySelectorAll("button")) expect(classes(chip)).toEqual(expect.arrayContaining(["shrink-0", "whitespace-nowrap"]));
     expect(group.className).toBe(FILTER_CHIPS);
   });
 
-  it("puts the search on its own full-width row on a phone, and 240 px beside the chips from sm up", () => {
+  it("puts the tabs and, under them, the search in one card; the search is full width on a phone and 280 px from sm up", () => {
     bar();
     const search = screen.getByRole("searchbox", { name: "Search employees" }).closest("label") as HTMLElement;
     const container = screen.getByRole("group", { name: "Status" }).parentElement as HTMLElement;
 
     expect(container.className).toBe(FILTER_BAR);
-    expect(classes(container)).toEqual(expect.arrayContaining(["flex-col", "sm:flex-row", "sm:flex-wrap", "sm:items-center"]));
+    expect(classes(container)).toEqual(expect.arrayContaining(["flex-col", "rounded-xl", "border"]));
     expect(search.className).toBe(FILTER_SEARCH);
-    expect(classes(search)).toEqual(expect.arrayContaining(["w-full", "sm:w-[240px]"]));
+    expect(classes(search)).toEqual(expect.arrayContaining(["w-full", "sm:w-[280px]"]));
     expect(container.children[0]).toBe(screen.getByRole("group", { name: "Status" }));
-    expect(container.children[1]).toBe(search);
+    expect(container.children[1].className).toBe(FILTER_ROW);
+    expect(search.parentElement).toBe(container.children[1]);
   });
 });
 

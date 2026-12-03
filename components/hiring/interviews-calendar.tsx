@@ -10,6 +10,8 @@ import type { DayHeaderContentArg, EventContentArg } from "@fullcalendar/core";
 import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Link2, MapPin, User, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { TAB, TAB_OFF, TAB_ON } from "@/components/ui/status-tabs";
+import { FILTER_FIELD } from "@/components/hiring/parts";
 import { RecordResultDialog, useStarted } from "@/components/hiring/interview-result";
 import { ScheduleInterview } from "@/components/hiring/schedule-interview";
 import type { ApplicationInterview, CalendarConflict, CalendarInterview } from "@/lib/applications";
@@ -142,24 +144,24 @@ export function InterviewsCalendar({ state, title, interviews: serverInterviews,
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="flex flex-wrap items-center gap-[10px]">
+      <div className="flex flex-wrap items-center gap-[10px] rounded-xl border border-border bg-card px-4 py-3">
         <Eyebrow href={calendarHref({ ...state, date: shiftCalendar(state, -1) })} label="Back"><ChevronLeft className="size-4" /></Eyebrow>
         <Eyebrow href={calendarHref({ ...state, date: shiftCalendar(state, 1) })} label="Next"><ChevronRight className="size-4" /></Eyebrow>
-        <Link href={calendarHref({ ...state, date: today })} className="rounded-lg border bg-white px-[12px] py-[7px] text-sm font-medium text-zinc-800 hover:bg-zinc-50">Today</Link>
+        <Link href={calendarHref({ ...state, date: today })} className={cn(FILTER_FIELD, "font-medium hover:bg-muted")}>Today</Link>
         <h2 className="text-[17px] font-semibold text-zinc-900">{title}</h2>
         <div className="flex-1" />
-        <div role="group" aria-label="Calendar view" className="flex gap-[2px] rounded-lg bg-zinc-100 p-[3px]">
+        <div role="group" aria-label="Calendar view" className="flex gap-5">
           {modes.map(([mode, label]) => (
             <Link key={mode} href={calendarHref({ ...state, mode })} onClick={nav.go(mode, calendarHref({ ...state, mode }))} aria-current={nav.shown === mode ? "true" : undefined}
-              className={cn("rounded-md px-[12px] py-[5px] text-sm font-medium text-zinc-500", nav.shown === mode && "bg-white text-foreground shadow-sm")}>{label}</Link>
+              className={cn(TAB, "py-2", nav.shown === mode ? TAB_ON : TAB_OFF)}>{label}</Link>
           ))}
         </div>
         <Select value={state.interviewerId ?? EVERYONE} onValueChange={(value) => go({ interviewerId: value === EVERYONE ? undefined : value })}>
-          <SelectTrigger aria-label="Interviewer" className="h-auto w-auto gap-[8px] rounded-lg bg-white px-[12px] py-[8px] shadow-none"><span className="text-zinc-500">Interviewer:</span><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Interviewer" className={cn(FILTER_FIELD, "w-auto")}><span className="text-muted-foreground">Interviewer:</span><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value={EVERYONE}>Everyone</SelectItem>{interviewers.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={state.jobPostingId ?? ALL_JOBS} onValueChange={(value) => go({ jobPostingId: value === ALL_JOBS ? undefined : value })}>
-          <SelectTrigger aria-label="Job Posting" className="h-auto w-auto gap-[8px] rounded-lg bg-white px-[12px] py-[8px] shadow-none"><span className="text-zinc-500">Job:</span><SelectValue /></SelectTrigger>
+          <SelectTrigger aria-label="Job Posting" className={cn(FILTER_FIELD, "w-auto")}><span className="text-muted-foreground">Job:</span><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value={ALL_JOBS}>All posted jobs</SelectItem>{jobs.map((job) => <SelectItem key={job.id} value={job.id}>{job.title}</SelectItem>)}</SelectContent>
         </Select>
       </div>

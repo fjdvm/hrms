@@ -35,7 +35,8 @@ it("shows the title, summary line, three cards, tabs with counts, search, table 
   expect(page).toContain("4 new hires · 2 need a user account");
   expect(page).toContain("Needs account");
   expect(page).toContain("Requested, waiting for admin");
-  for (const tab of [">All 4<", ">Needs account 2<", ">Requested 1<", ">Account created 1<", ">No account needed 0<"]) expect(page).toContain(tab);
+  for (const [tab, count] of [["All", 4], ["Needs account", 2], ["Requested", 1], ["Account created", 1], ["No account needed", 0]] as const)
+    expect(page).toMatch(new RegExp(`>${tab}(<!-- -->)? <span[^>]*>${count}</span>`));
   expect(page).toContain("/employee-onboarding?status=needs-account");
   expect(page).toContain("Search new hires");
   expect(page).toContain("BR-EMP-0058");
@@ -99,7 +100,7 @@ it("offers No account needed beside Request user account, and Undo once marked, 
   state.onboarding.mockResolvedValue({ ...listing([row({}), row({ id: 6, employeeNumber: "BR-EMP-0054", name: "Mario Cruz", accountState: "No account needed", actions: ["undo-no-account-needed"] })]),
     counts: { all: 2, needsAccount: 1, requested: 0, accountCreated: 0, noAccountNeeded: 1 } });
   const page = await html();
-  expect(page).toContain(">No account needed 1<");
+  expect(page).toMatch(/>No account needed(<!-- -->)? <span[^>]*>1<\/span>/);
   expect(page).toContain("/employee-onboarding?status=no-account-needed");
   expect(page.indexOf(">No account needed</button>")).toBeLessThan(page.indexOf("Request user account"));
   expect(page).toContain("Undo");

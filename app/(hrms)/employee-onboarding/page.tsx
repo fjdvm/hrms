@@ -3,8 +3,9 @@ import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell } from "@/components/hiring/parts";
+import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell, TABLE_PANEL } from "@/components/hiring/parts";
 import { RequestAccountDialog } from "@/components/employees/request-account-dialog";
 import { NoAccountNeededButton, UndoNoAccountNeededButton } from "@/components/employees/no-account-needed-buttons";
 import { OnboardingLive } from "@/components/employees/onboarding-live";
@@ -36,15 +37,15 @@ function Actions({ row, canAct }: { row: OnboardingRow; canAct: boolean }) {
 
 function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean }) {
   return (
-    <Table className="table-fixed min-w-[1040px]">
+    <Table className="min-w-[1040px]">
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
-          <TableHead className={`${HEAD} w-[240px]`}>New hire</TableHead>
-          <TableHead className={`${HEAD} w-[190px]`}>Position</TableHead>
-          <TableHead className={`${HEAD} w-[130px]`}>Start date</TableHead>
-          <TableHead className={`${HEAD} w-[230px]`}>Work email</TableHead>
-          <TableHead className={`${HEAD} w-[220px]`}>User account</TableHead>
-          <TableHead className={cn(HEAD, "text-right")}>{canAct ? "Action" : ""}</TableHead>
+          <TableHead className={`${HEAD}`}>New hire</TableHead>
+          <TableHead className={`${HEAD}`}>Position</TableHead>
+          <TableHead className={`${HEAD}`}>Start date</TableHead>
+          <TableHead className={`${HEAD}`}>Work email</TableHead>
+          <TableHead className={`${HEAD}`}>User account</TableHead>
+          <TableHead className={HEAD}>{canAct ? "Action" : ""}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -63,7 +64,7 @@ function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean
                 {row.overdue && <span className="text-[11px] font-medium text-[#8a5a00]">Start date has passed</span>}
               </div>
             </TableCell>
-            <TableCell className={cn(CELL, "break-all text-[13px]")}>{row.workEmail}</TableCell>
+            <TableCell className={cn(CELL, "text-[13px]")}>{row.workEmail}</TableCell>
             <TableCell className={CELL}>
               <div className="flex flex-col items-start gap-[4px]">
                 <Badge variant={BADGE[row.accountState]}>{row.accountState}</Badge>
@@ -114,18 +115,13 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
         <SummaryCard label="Requested, waiting for admin" value={summary.requested} tone="text-[#1d4f91]" />
         <SummaryCard label="Account created" value={summary.accountCreated} tone="text-[#15803d]" />
       </div>
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <nav aria-label="Account state" className="flex flex-1 flex-wrap gap-xs">
-          {ONBOARDING_TABS.map((name) => (
-            <Link key={name} href={onboardingHref({ tab: name, search })} aria-current={name === tab ? "page" : undefined}
-              className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-              {name} {count[name]}
-            </Link>
-          ))}
-        </nav>
-        <OnboardingSearch tab={tab} search={search ?? ""} />
-      </div>
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <StatusTabs label="Account state" active={tab}
+        tabs={ONBOARDING_TABS.map((name) => ({ key: name, label: name, count: count[name], href: onboardingHref({ tab: name, search }) }))}>
+        <div className="flex flex-wrap items-center gap-3">
+          <OnboardingSearch tab={tab} search={search ?? ""} />
+        </div>
+      </StatusTabs>
+      <div className={TABLE_PANEL}>
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-sm p-xl text-center text-muted-foreground">
             <p>{filtered ? "No new hires match these filters." : "No one is onboarding right now. People marked as hired in Offers appear here until they start."}</p>
@@ -134,11 +130,11 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
         ) : (
           <NewHireTable rows={rows} canAct={canAct} />
         )}
-        <InfoNote>
+        <div className="py-3"><InfoNote>
           “Request user account” sends the new hire’s details to the admin portal. The admin creates the account and the login details are emailed to the employee. The status here updates automatically.
           Once their account exists (or no account is needed) and their start date has arrived, they move to Probationary (or Regular) on their own.
-        </InfoNote>
-      </Card>
+        </InfoNote></div>
+      </div>
     </>
   );
 }

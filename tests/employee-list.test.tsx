@@ -120,8 +120,7 @@ it("filters by status and sorts without a request, mirroring the choice into the
   render(<EmployeeList title="Employee information" subtitle="" rows={rows} branches={[]} branch="Cainta branch" initialStatus="All" initialSort="id" />);
   const names = () => screen.getAllByRole("row").slice(1).map(r => r.querySelector("a")?.textContent);
   expect(names()).toEqual(["Maria Santos", "Ana Reyes", "Carlo Cruz"]);
-  await user.click(screen.getByRole("button", { name: /filter by status/i }));
-  await user.click(await screen.findByRole("menuitem", { name: /^Resigned/ }));
+  await user.click(screen.getByRole("tab", { name: /^Resigned/ }));
   expect(names()).toEqual(["Ana Reyes", "Carlo Cruz"]);
   expect(replaceState).toHaveBeenLastCalledWith(null, "", "/employee-information?status=Resigned&branch=Cainta+branch");
   await user.click(screen.getByRole("button", { name: /sort employees/i }));
@@ -130,7 +129,6 @@ it("filters by status and sorts without a request, mirroring the choice into the
   expect(replaceState).toHaveBeenLastCalledWith(null, "", "/employee-information?status=Resigned&branch=Cainta+branch&sort=start");
   expect(push).not.toHaveBeenCalled();
   expect(replace).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: /filter by status/i }));
-  await user.click(await screen.findByRole("menuitem", { name: /^AWOL/ }));
+  await user.click(screen.getByRole("tab", { name: /^AWOL/ }));
   expect(screen.getByText("No employees match these filters.")).toBeTruthy();
 });

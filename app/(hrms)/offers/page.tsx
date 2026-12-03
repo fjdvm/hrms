@@ -2,13 +2,13 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell } from "@/components/hiring/parts";
+import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell, TABLE_PANEL } from "@/components/hiring/parts";
 import { OFFER_TABS, OfferError, type OfferPage } from "@/lib/offers";
 import { OFFER_BADGE, formatOfferDate, formatPeso, formatWaiting, isOverdue, offerTabFromParam, offersHref } from "@/lib/offer-view";
 import { offersForRequest } from "@/lib/portal/offers";
 import { requireModule } from "@/lib/portal/staff";
-import { cn } from "@/lib/utils";
 
 const dash = (value: string | null) => value ?? "—";
 
@@ -41,34 +41,20 @@ export default async function Page({ searchParams }: PageProps<"/offers">) {
           <Link href="/offers/new">New offer</Link>
         </Button>
       </PageHeader>
-      <nav aria-label="Status" className="flex flex-wrap gap-xs">
-        {OFFER_TABS.map((name) => (
-          <Link
-            key={name}
-            href={offersHref(name)}
-            aria-current={name === tab ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground",
-              name === tab && "bg-accent text-primary hover:text-primary",
-            )}
-          >
-            {name} {counts[name]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <StatusTabs label="Status" active={tab} tabs={OFFER_TABS.map((name) => ({ key: name, label: name, count: counts[name], href: offersHref(name) }))} />
+      <div className={TABLE_PANEL}>
         {rows.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">{tab === "All" ? "No offers yet." : `No ${tab.toLowerCase()} offers.`}</p>
         ) : (
-          <Table className="table-fixed min-w-[1000px]">
+          <Table className="min-w-[1000px]">
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} w-[250px]`}>Applicant</TableHead>
-                <TableHead className={`${HEAD} w-[200px]`}>Role</TableHead>
-                <TableHead className={`${HEAD} w-[130px]`}>Monthly salary</TableHead>
-                <TableHead className={`${HEAD} w-[120px]`}>Start date</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Sent</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Reply by</TableHead>
+                <TableHead className={`${HEAD}`}>Applicant</TableHead>
+                <TableHead className={`${HEAD}`}>Role</TableHead>
+                <TableHead className={`${HEAD}`}>Monthly salary</TableHead>
+                <TableHead className={`${HEAD}`}>Start date</TableHead>
+                <TableHead className={`${HEAD}`}>Sent</TableHead>
+                <TableHead className={`${HEAD}`}>Reply by</TableHead>
                 <TableHead className={HEAD}>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -88,7 +74,7 @@ export default async function Page({ searchParams }: PageProps<"/offers">) {
                     {dash(offer.replyBy ? formatOfferDate(offer.replyBy) : null)}
                   </TableCell>
                   <TableCell className={CELL}>
-                    <span className="flex items-center gap-xs">
+                    <span className="flex items-center justify-end gap-xs">
                       <Badge variant={OFFER_BADGE[offer.status]}>{offer.status}</Badge>
                       {isOverdue(offer.status, offer.replyBy, now) && <Badge variant="destructive">Overdue</Badge>}
                     </span>
@@ -98,11 +84,13 @@ export default async function Page({ searchParams }: PageProps<"/offers">) {
             </TableBody>
           </Table>
         )}
-        <InfoNote>
-          When an offer is accepted, the applicant moves to Hired and their
-          details carry over to the employee record.
-        </InfoNote>
-      </Card>
+        <div className="py-3">
+          <InfoNote>
+            When an offer is accepted, the applicant moves to Hired and their
+            details carry over to the employee record.
+          </InfoNote>
+        </div>
+      </div>
     </div>
   );
 }

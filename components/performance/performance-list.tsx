@@ -81,18 +81,18 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
       {topSales}
       <FilterBar label="Status" tabs={EVALUATION_TABS} active={tab} counts={roster.counts} onChange={setTab} searchLabel="Search employees" search={search} onSearch={setSearch} placeholder="Search employees" />
 
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
+      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl px-5 py-1 shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         {empty ? <Empty roster={roster} setup={setup} /> : shown.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">{search.trim() ? "No employees match your search." : `No ${tab.toLowerCase()} evaluations.`}</p>
         ) : (
-          <div className="max-sm:overflow-auto max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[19px] max-sm:py-[12px]"><Table className="min-w-[900px] table-fixed">
+          <div className="max-sm:overflow-auto max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[19px] max-sm:py-[12px]"><Table className="min-w-[900px]">
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} w-[250px]`}>Employee</TableHead>
-                <TableHead className={`${HEAD} w-[210px]`}>Position</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Shift</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Score</TableHead>
-                <TableHead className={`${HEAD} w-[170px]`}>Attendance import</TableHead>
+                <TableHead className={`${HEAD}`}>Employee</TableHead>
+                <TableHead className={`${HEAD}`}>Position</TableHead>
+                <TableHead className={`${HEAD}`}>Shift</TableHead>
+                <TableHead className={`${HEAD}`}>Score</TableHead>
+                <TableHead className={`${HEAD}`}>Attendance import</TableHead>
                 <TableHead className={HEAD}>Status</TableHead>
               </TableRow>
             </TableHeader>

@@ -28,7 +28,7 @@ it("shows the title, summary, Status, Branch and Sort dropdowns, the Manager col
   expect(page).toContain("Employee information");
   expect(page).toContain("3 employees · 2 still onboarding · 1 with missing documents");
   expect(page).toContain('aria-label="Filter by status"');
-  expect(page).toContain("Status:<");
+  expect(page).toContain('role="tablist"');
   expect(page).toContain('aria-label="Sort employees"');
   expect(page).toContain(">Employee ID<");
   expect(page).toContain(">Manager<");

@@ -11,6 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { CELL, HEAD, TABLE_PANEL } from "@/components/hiring/parts";
 import { TableSkeleton } from "@/components/shared/table-skeleton";
 import { Card } from "@/components/ui/card";
 import { JobPostingFilters } from "@/components/job-postings/job-posting-filters";
@@ -57,20 +58,18 @@ function Notice({
   );
 }
 
-const HEAD = "h-auto px-0 py-[6px] text-xs font-medium text-muted-foreground";
-const CELL = "px-0 py-[11px] text-sm text-foreground";
 
 function PostingsTable({ postings }: { postings: JobPostingListItem[] }) {
   return (
-    <Table className="table-fixed min-w-[900px]">
+    <Table className="min-w-[900px]">
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
-          <TableHead className={`${HEAD} w-[26%]`}>Job</TableHead>
-          <TableHead className={`${HEAD} w-[20%]`}>Location</TableHead>
-          <TableHead className={`${HEAD} w-[10%]`}>Type</TableHead>
-          <TableHead className={`${HEAD} w-[10%]`}>Applicants</TableHead>
-          <TableHead className={`${HEAD} w-[11%]`}>Posted</TableHead>
-          <TableHead className={`${HEAD} w-[11%]`}>Deadline</TableHead>
+          <TableHead className={`${HEAD}`}>Job</TableHead>
+          <TableHead className={`${HEAD}`}>Location</TableHead>
+          <TableHead className={`${HEAD}`}>Type</TableHead>
+          <TableHead className={`${HEAD}`}>Applicants</TableHead>
+          <TableHead className={`${HEAD}`}>Posted</TableHead>
+          <TableHead className={`${HEAD}`}>Deadline</TableHead>
           <TableHead className={HEAD}>Status</TableHead>
         </TableRow>
       </TableHeader>
@@ -169,7 +168,7 @@ async function Listing({
     <>
       <Header counts={counts} />
       <JobPostingFilters counts={counts}>
-        <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+        <div className={TABLE_PANEL}>
           {postings.length === 0 ? (
             status || search ? (
               <Notice>
@@ -189,12 +188,12 @@ async function Listing({
           ) : (
             <PostingsTable postings={postings} />
           )}
-          <p className="rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">
+          <p className="my-3 rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">
             Saved templates keep the role, department, description and
             requirements. Pick one from the Job title field when you create a
             new job.
           </p>
-        </Card>
+        </div>
       </JobPostingFilters>
     </>
   );

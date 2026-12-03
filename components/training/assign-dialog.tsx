@@ -8,8 +8,8 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { assignEmployees, loadAssignable } from "@/app/(hrms)/training/actions";
 import { noEmailWarning, type AssignableEmployee } from "@/lib/training-terms";
 import { cn } from "@/lib/utils";
+import { TAB as UNDERLINE_TAB, TAB_OFF, TAB_ON } from "@/components/ui/status-tabs";
 
-const TAB = "rounded-lg px-[14px] py-[8px] text-sm font-medium";
 const PILL = "rounded-full bg-amber-100 px-[10px] py-[3px] text-xs font-medium text-amber-800";
 
 /** Assign employees by person or by whole department. Employee records only; no-email Employees are flagged. */
@@ -77,10 +77,10 @@ export function AssignDialog({ trainingId, title, subtitle, disabled }: { traini
           <DialogClose aria-label="Close" className="cursor-pointer text-zinc-500 hover:text-foreground"><X className="size-[18px]" /></DialogClose>
         </div>
         <div className="flex flex-col gap-[16px] px-[24px] py-[20px]">
-          <div role="tablist" aria-label="Assign by" className="flex gap-xs">
+          <div role="tablist" aria-label="Assign by" className="flex gap-5 border-b border-border">
             {([["person", "By employee"], ["department", "Whole department"]] as const).map(([value, label]) => (
               <button key={value} type="button" role="tab" aria-selected={tab === value} onClick={() => setTab(value)}
-                className={cn(TAB, tab === value ? "bg-accent text-primary" : "text-muted-foreground hover:text-foreground")}>{label}</button>
+                className={cn(UNDERLINE_TAB, tab === value ? TAB_ON : TAB_OFF)}>{label}</button>
             ))}
           </div>
           {people === undefined && !error && <p role="status" className="py-lg text-center text-sm text-muted-foreground">Loading employees…</p>}

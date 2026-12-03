@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { ApplicationInterviews } from "@/components/hiring/application-interviews";
 import type { ApplicationInterview, ApplicationStage } from "@/lib/applications";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 
 vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), recordInterviewResult: vi.fn() }));
 
@@ -21,19 +22,17 @@ function table(interviews: ApplicationInterview[], stage: ApplicationStage = "In
   return screen.getByRole("table", { name: "Interviews" });
 }
 
-const widthOf = (el: Element) => Number(/\bw-\[(\d+)px\]/.exec(el.className)?.[1]);
-
-it("keeps the Date, Type, Interviewer, Score, Status and Actions columns in order, each a fixed width that together fit the table", () => {
+it("keeps the Date, Type, Interviewer, Score, Status and Actions columns in order, spread across the table with no fixed widths", () => {
   const t = table([base]);
   const heads = within(t).getAllByRole("columnheader");
   expect(heads.map((h) => h.textContent)).toEqual(["Date", "Type", "Interviewer", "Score", "Status", "Actions"]);
-  heads.forEach((h) => expect(widthOf(h), h.textContent!).toBeGreaterThan(0));
-  expect(heads.some((h) => /w-\[\d+%\]/.test(h.className))).toBe(false);
-  expect(t.className).toContain("table-fixed");
-  expect(heads.reduce((sum, h) => sum + widthOf(h), 0)).toBe(Number(/min-w-\[(\d+)px\]/.exec(t.className)![1]));
+  expect(heads.some((h) => /\bw-\[/.test(h.className))).toBe(false);
+  expect(t.className).not.toContain("table-fixed");
+  expect(t.className).toContain(JUSTIFY_COLUMNS);
+  expect(t.className).toMatch(/min-w-\[\d+px\]/);
 });
 
-it("puts Status and Actions in separate cells, the Actions header and cells left-aligned as in the Figma", () => {
+it("puts Status and Actions in separate cells, the Actions column flush right as the last column", () => {
   const t = table([{ ...base, interviewerName: longName }]);
   const [row] = within(t).getAllByRole("row").slice(1);
   const cells = within(row).getAllByRole("cell");
@@ -41,25 +40,24 @@ it("puts Status and Actions in separate cells, the Actions header and cells left
   expect(within(cells[4]).getByText("Scheduled")).toBeTruthy();
   expect(within(cells[4]).queryByRole("button")).toBeNull();
   expect(within(cells[5]).queryByText("Scheduled")).toBeNull();
-  expect(cells[5].className).not.toContain("text-right");
-  expect(within(t).getByRole("columnheader", { name: "Actions" }).className).not.toContain("text-right");
+  expect(t.className).toContain(JUSTIFY_COLUMNS);
+  expect(cells[5].firstElementChild!.className).toContain("justify-end");
 });
 
-it("keeps the longest action, Reschedule with Not passed and Passed, on one line in a column wide enough for it", () => {
+it("keeps the longest action, Reschedule with Not passed and Passed, on one line", () => {
   const t = table([base]);
   const actions = within(within(t).getAllByRole("row")[1]).getAllByRole("cell")[5];
   const buttons = within(actions).getAllByRole("button").map((b) => b.textContent!.trim());
   expect(buttons).toEqual(["Reschedule", "Not passed", "Passed"]);
   expect(actions.firstElementChild!.className).toContain("whitespace-nowrap");
-  expect(widthOf(within(t).getByRole("columnheader", { name: "Actions" }))).toBeGreaterThanOrEqual(300);
-  expect(widthOf(within(t).getByRole("columnheader", { name: "Status" }))).toBeGreaterThanOrEqual(96);
 });
 
-it("truncates a long Type and Interviewer to their column, with the full text on hover, and never wraps them", () => {
+it("truncates a long Type and Interviewer at a cap, with the full text on hover, and never wraps them", () => {
   const t = table([{ ...base, interviewerName: longName, location: `${longPlace} · Room 2` }]);
   const cells = within(within(t).getAllByRole("row")[1]).getAllByRole("cell");
   for (const [cell, full] of [[cells[1], `In person · ${longPlace}`], [cells[2], longName]] as const) {
-    expect(cell.className).toContain("truncate");
+    expect(cell.firstElementChild!.className).toMatch(/\bmax-w-\[\d+px\]/);
+    expect(cell.firstElementChild!.className).toContain("truncate");
     expect(cell.className).not.toContain("whitespace-normal");
     expect(cell.getAttribute("title")).toBe(full);
     expect(cell.textContent).toBe(full);

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Initials } from "@/components/hiring/parts";
+import { Initials, TABLE_PANEL } from "@/components/hiring/parts";
+import { StatusTabs } from "@/components/ui/status-tabs";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 import {
   HISTORY_TABS, formatShortDate, formatTrainingDate, formatTrainingTimes, historyHref, historyRowsFor,
   type AssignmentStatus, type HistoryRow, type HistoryTab, type TrainingHistory,
@@ -10,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import type { EmployeeStatus } from "@/lib/employee-fields";
 
-const TH = "py-[6px] text-left text-xs font-medium text-muted-foreground";
+const TH = "py-3 pr-3 text-left text-xs font-medium text-muted-foreground last:pr-0";
 const BADGE: Record<AssignmentStatus, "secondary" | "success" | "destructive"> = {
   Assigned: "secondary", Completed: "success", "Did not attend": "destructive", Cancelled: "secondary",
 };
@@ -21,7 +23,7 @@ export function HistoryTable({ rows, empty }: { rows: HistoryRow[]; empty: strin
   if (rows.length === 0) return <p className="rounded-lg bg-muted px-[14px] py-[18px] text-center text-[13px] font-medium text-zinc-500">{empty}</p>;
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse text-sm">
+      <table className={cn("w-full min-w-[720px] border-collapse text-sm", JUSTIFY_COLUMNS)}>
         <thead>
           <tr className="border-b border-[#efebf4]">
             <th className={TH}>Training</th><th className={TH}>Date and time</th><th className={TH}>Mode</th><th className={TH}>Result</th><th className={TH}>Completion date</th>
@@ -90,20 +92,13 @@ export function TrainingHistoryView({ history, tab }: { history: TrainingHistory
   return (
     <>
       <HistorySummary history={history} />
-      <nav aria-label="Result" className="flex flex-wrap gap-xs">
-        {HISTORY_TABS.map((name) => (
-          <Link key={name} href={historyHref(history.employee.id, name)} aria-current={name === tab ? "page" : undefined}
-            className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-            {name} {history.counts[name]}
-          </Link>
-        ))}
-      </nav>
-      <Card className="flex flex-col gap-[14px] rounded-xl px-[20px] py-[18px] shadow-none">
+      <StatusTabs label="Result" active={tab} tabs={HISTORY_TABS.map((name) => ({ key: name, label: name, count: history.counts[name], href: historyHref(history.employee.id, name) }))} />
+      <div className={cn(TABLE_PANEL, "gap-[14px] py-[14px]")}>
         <HistoryTable rows={rows} empty={history.rows.length === 0 ? "No trainings yet. Assign this employee from a training page." : "Nothing in this list."} />
         <p className="rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">
           Employees don’t sign in to HRMS. Results are recorded by Staff from the paper sign-in sheet.
         </p>
-      </Card>
+      </div>
     </>
   );
 }

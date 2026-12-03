@@ -47,10 +47,10 @@ it("shows the name once, as the page heading, with the status badge beside it", 
   expect(screen.getByText("Onboarding")).toBeTruthy();
 });
 
-it("lets the tab row scroll sideways on a phone and wrap from sm up, without shrinking any tab", () => {
+it("keeps the underline tabs on one row that scrolls sideways when it runs out of room, without shrinking any tab", () => {
   show();
   const list = screen.getByRole("tablist", { name: "Employee record" });
-  has(list, "w-full", "flex-nowrap", "overflow-x-auto", "sm:flex-wrap", "sm:overflow-visible");
+  has(list, "w-full", "flex-nowrap", "overflow-x-auto");
   const tabs = screen.getAllByRole("tab");
   expect(tabs.map((t) => t.textContent)).toEqual(["Details", "Documents 0", "Employment history", "Activity", "Training history"]);
   tabs.forEach((tab) => has(tab, "shrink-0"));

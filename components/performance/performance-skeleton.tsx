@@ -2,7 +2,8 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAGE, InfoNote } from "@/components/hiring/parts";
 import { PERFORMANCE_NOTE } from "@/lib/performance-list";
-import { FILTER_BAR, FILTER_CHIPS } from "./filter-bar";
+import { FILTER_BAR, FILTER_CHIPS, FILTER_ROW } from "./filter-bar";
+import { TAB, TAB_OFF, TAB_ON } from "@/components/ui/status-tabs";
 import { PerformanceHeader } from "./performance-header";
 import { TopSalesSkeleton } from "./top-sales-skeleton";
 
@@ -30,9 +31,9 @@ export function PerformanceListSkeleton() {
       <TopSalesSkeleton />
       <div className={FILTER_BAR} aria-hidden>
         <div className={FILTER_CHIPS}>
-          {TABS.map((name, i) => <span key={name} className={`shrink-0 whitespace-nowrap rounded-lg px-[14px] py-[8px] text-sm font-medium ${i === 0 ? "bg-accent text-primary" : "text-muted-foreground"}`}>{name}</span>)}
+          {TABS.map((name, i) => <span key={name} className={`${TAB} ${i === 0 ? TAB_ON : TAB_OFF}`}>{name}</span>)}
         </div>
-        <Skeleton className="h-[38px] w-full rounded-lg sm:w-[240px]" />
+        <div className={FILTER_ROW}><Skeleton className="h-[38px] w-full rounded-lg sm:w-[280px]" /></div>
       </div>
       <Card className="flex flex-col gap-[14px] overflow-hidden rounded-xl p-[20px] shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         <div className="flex flex-col max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[19px] max-sm:py-[12px]">

@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PAGE, PageHeader } from "@/components/hiring/parts";
-import { FILTER_BAR, FILTER_CHIPS } from "./filter-bar";
+import { FILTER_BAR, FILTER_CHIPS, FILTER_ROW } from "./filter-bar";
 
 export const CALENDAR_TITLE = "Company calendar";
 export const CALENDAR_SUBTITLE = "Non-working dates · holidays and closures are not counted as absences";
@@ -18,8 +18,8 @@ export function CompanyCalendarBodySkeleton() {
         <Skeleton className="h-10 min-w-[240px] flex-1 max-sm:min-w-0" />
       </Card>
       <div className={FILTER_BAR}>
-        <div className={FILTER_CHIPS}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[33px] w-[88px] shrink-0 rounded-lg" />)}</div>
-        <Skeleton className="h-[38px] w-full rounded-lg sm:w-[240px]" />
+        <div className={FILTER_CHIPS}>{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="my-3 h-[18px] w-[72px] shrink-0 rounded" />)}</div>
+        <div className={FILTER_ROW}><Skeleton className="h-[38px] w-full rounded-lg sm:w-[280px]" /></div>
       </div>
       <Card className="flex flex-col gap-[14px] rounded-xl p-[20px] shadow-none max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         <div className="flex flex-col gap-[14px] max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[20px] max-sm:py-[14px]">

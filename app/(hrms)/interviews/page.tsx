@@ -63,9 +63,8 @@ export default async function Page({ searchParams }: PageProps<"/interviews">) {
     const [{ interviews, conflicts }, interviewers] = await Promise.all([applications.calendar(calendarFilters(state)), applications.interviewers()]);
     return (
       <div className={PAGE}>
-        <PageHeader title="Interviews" subtitle={calendarSubtitle(state, interviews.length, conflicts.length)}>
-          <InterviewsViewSwitch current="calendar" />
-        </PageHeader>
+        <PageHeader title="Interviews" subtitle={calendarSubtitle(state, interviews.length, conflicts.length)} />
+        <InterviewsViewSwitch current="calendar" />
         <InterviewsCalendar
           state={state} title={calendarTitle(state)} interviews={interviews} conflicts={conflicts} interviewers={interviewers}
           jobs={jobs.map((job) => ({ id: job.jobPostingId, title: job.title }))}
@@ -77,9 +76,8 @@ export default async function Page({ searchParams }: PageProps<"/interviews">) {
   const now = new Date();
   return (
     <div className={PAGE}>
-      <PageHeader title="Interviews" subtitle={interviewsSubtitle(totals)}>
-        <InterviewsViewSwitch current="by-job" />
-      </PageHeader>
+      <PageHeader title="Interviews" subtitle={interviewsSubtitle(totals)} />
+      <InterviewsViewSwitch current="by-job" />
       {jobs.length === 0 ? (
         <p className="rounded-xl border bg-card px-[20px] py-[28px] text-sm text-zinc-500">
           No jobs are posted yet. Open job postings appear here, ready for applicants moved to Interview.

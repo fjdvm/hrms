@@ -1,6 +1,7 @@
 import type { TopSales, TopSalesRow } from "@/lib/performance-top-sales";
 import { initialsOf, perPresentDay, pesos, presentDaysText, soldAtText } from "@/lib/performance-top-sales-view";
 import { cn } from "@/lib/utils";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 
 const TOP_PER_BRANCH = 2;
 const TH = "text-xs font-medium text-[#6e6680]";
@@ -69,13 +70,13 @@ export function TopByBranchTable({ data }: { data: TopSales }) {
   return (
     <section aria-label="Top by branch" className="flex min-w-0 flex-1 flex-col gap-[10px] overflow-x-auto">
       <p className="text-[13px] font-medium text-[#6e6680]">Top by branch · top {TOP_PER_BRANCH} cashiers</p>
-      <table className="w-full min-w-[640px] table-fixed text-left">
+      <table className={cn("w-full min-w-[640px] text-left", JUSTIFY_COLUMNS)}>
         <thead>
           <tr className="border-b border-[#efebf4]">
-            <th scope="col" className={`${TH} w-[150px] py-[6px] text-left`}>Branch</th>
-            <th scope="col" className={`${TH} w-[250px] py-[6px] text-left`}>Cashier</th>
-            <th scope="col" className={`${TH} w-[130px] py-[6px] text-left`}>Net sales</th>
-            <th scope="col" className={`${TH} w-[80px] py-[6px] text-left`}>Orders</th>
+            <th scope="col" className={`${TH} py-[6px] pr-3 text-left`}>Branch</th>
+            <th scope="col" className={`${TH} py-[6px] pr-3 text-left`}>Cashier</th>
+            <th scope="col" className={`${TH} py-[6px] pr-3 text-left`}>Net sales</th>
+            <th scope="col" className={`${TH} py-[6px] pr-3 text-left`}>Orders</th>
             <th scope="col" className={`${TH} py-[6px] text-left`}>Present days</th>
           </tr>
         </thead>
