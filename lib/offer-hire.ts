@@ -63,8 +63,8 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
           INSERT INTO public.hrms_employee_government_ids (employee_id, sss, philhealth, pagibig_mid, tin)
           SELECT id, $10, $11, $12, $13 FROM employee
         ), employee_contact AS (
-          INSERT INTO public.hrms_employee_emergency_contacts (employee_id, name, relationship, mobile)
-          SELECT id, $9::jsonb->'emergencyContact'->>'name', $9::jsonb->'emergencyContact'->>'relationship',
+          INSERT INTO public.hrms_employee_emergency_contacts (employee_id, name, first_name, relationship, mobile)
+          SELECT id, $9::jsonb->'emergencyContact'->>'name', $9::jsonb->'emergencyContact'->>'name', $9::jsonb->'emergencyContact'->>'relationship',
             $9::jsonb->'emergencyContact'->>'mobile' FROM employee
         ), employee_documents AS (
           INSERT INTO public.hrms_employee_documents (employee_id, document_type, source, file_id, file_name, uploaded_at)

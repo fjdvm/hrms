@@ -226,7 +226,7 @@ it("saves Your details through the Careers route and copies the latest answers a
   const { employeeId } = await offersFor(manager, db).hire(id);
   const employee = employeesFor(manager, db, { viewUrl: async () => "https://files.test/view" });
   expect((await employee.read(employeeId)).personal).toMatchObject({ birthday: "1995-06-15", sex: "Female", civilStatus: "Married" });
-  expect((await employee.read(employeeId)).emergencyContact).toEqual(personalDetails.emergencyContact);
+  expect((await employee.read(employeeId)).emergencyContact).toEqual({ relationship: "Mother", mobile: "09171234567", firstName: "Maria Santos", middleName: null, lastName: null });
   expect(await employee.revealGovernmentIds(employeeId)).toEqual(personalDetails.governmentIds);
   expect((await call(details, id, { applicantId, ...personalDetails })).status).toBe(409);
 });

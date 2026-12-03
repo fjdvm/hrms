@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
-import { SCHEDULE_HELP, SECTION_FORMS, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
+import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
@@ -45,23 +45,26 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   const fieldFor = (f: (typeof spec.fields)[number]) => {
     const id = `edit-${section}-${f.name}`;
     const hasError = Boolean(errors[f.name]);
-    const describedBy = [hasError ? `${id}-error` : "", f.help ? `${id}-help` : ""].filter(Boolean).join(" ") || undefined;
+    const help = helpFor(f, initial);
+    const flagged = !hasError && Boolean(f.flagged?.(initial, values));
+    const border = hasError ? ERROR_BORDER : flagged ? "border-amber-500" : "";
+    const describedBy = [hasError ? `${id}-error` : "", help ? `${id}-help` : ""].filter(Boolean).join(" ") || undefined;
     const common = { id, value: values[f.name] ?? "", disabled: pending, "aria-invalid": hasError || undefined, "aria-describedby": describedBy };
     return (
-      <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || f.help || f.wide ? "sm:col-span-2" : ""}`}>
+      <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || help || f.wide ? "sm:col-span-2" : ""}`}>
         <label htmlFor={id} className="text-[13px] font-medium text-zinc-800">{f.label}{f.required && <span className="text-red-600"> *</span>}</label>
         {f.kind === "textarea"
           ? <Textarea {...common} onChange={e => set(f.name, e.target.value)} />
           : f.kind === "select"
-              ? <select {...common} onChange={e => set(f.name, e.target.value)} className={`${INPUT_BOX.replace("appearance-none ", "")} border ${hasError ? ERROR_BORDER : ""}`}>
+              ? <select {...common} onChange={e => set(f.name, e.target.value)} className={`${INPUT_BOX.replace("appearance-none ", "")} border ${border}`}>
                   <option value="" disabled={f.required}>{f.placeholder ?? `Choose ${f.label.toLowerCase()}`}</option>
                   {selectOptions(f, values, initial).map(option => <option key={option} value={option}>{option}</option>)}
                 </select>
               : <Input {...common} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"}
                   inputMode={f.kind === "number" || f.name === "addressZip" ? "numeric" : undefined} maxLength={f.name === "addressZip" ? 4 : undefined}
-                  placeholder={f.placeholder} className={`${INPUT_BOX} ${hasError ? ERROR_BORDER : ""}`} onChange={e => set(f.name, e.target.value)} />}
+                  placeholder={f.placeholder} className={`${INPUT_BOX} ${border}`} onChange={e => set(f.name, e.target.value)} />}
         {hasError && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{errors[f.name]}</p>}
-        {f.help && <p id={`${id}-help`} className="text-xs text-zinc-500">{f.help}</p>}
+        {help && <p id={`${id}-help`} className="text-xs text-zinc-500">{help}</p>}
       </div>
     );
   };

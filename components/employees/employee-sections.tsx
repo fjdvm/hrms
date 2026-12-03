@@ -90,10 +90,18 @@ export function GovernmentIdsSection({ ids, employeeId, canReveal, edit }: { ids
   );
 }
 
+/** The contact's three name parts, then Relationship and Mobile. An empty Middle name is a dash: it is optional, so it is not "missing". */
 export function EmergencyContact({ contact, edit }: { contact: EmployeeDetail["emergencyContact"]; edit?: React.ReactNode }) {
   return (
     <Section title="Emergency contact" aside={edit}>
-      {typeof contact === "string" ? <Empty /> : <>{text("Name", contact.name)}{text("Relationship", contact.relationship)}{text("Mobile", contact.mobile)}</>}
+      {typeof contact === "string" ? <Empty /> : (
+        <>
+          {text("First name", contact.firstName)}
+          <Field label="Middle name">{contact.middleName?.trim() || "—"}</Field>
+          {text("Last name", contact.lastName)}
+          <div className="grid gap-x-[16px] gap-y-[14px] sm:col-span-3 sm:grid-cols-2">{text("Relationship", contact.relationship)}{text("Mobile", contact.mobile)}</div>
+        </>
+      )}
     </Section>
   );
 }
