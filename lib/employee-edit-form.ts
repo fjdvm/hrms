@@ -2,10 +2,16 @@ import type { EmployeeDetail, EmployeeSection, GovernmentIds } from "./employees
 import { isAfter, isClockTime } from "./validators/time";
 import { parseWorkingDays } from "./validators/weekdays";
 import { scheduleSummary } from "./work-schedule";
+import { CONTACT_NAME_KEYS } from "./employee-contact";
+import { PERSON_NAME_MESSAGE, personNameProblem } from "./validators/person-name";
 import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
 
 export type FieldSpec = {
-  name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "select"; required?: boolean; help?: string;
+  name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "select"; required?: boolean; help?: string | ((initial: FormValues) => string);
+  /** Still marked required, but a blank is not an error for a record that was saved without it (an old contact with no Last name). */
+  optionalWhen?: (initial: FormValues) => boolean;
+  /** Draws attention to a gap without blocking the save (an amber border). */
+  flagged?: (initial: FormValues, values: FormValues) => boolean;
   /** Placeholder text; for a select, the label of its empty choice. */
   placeholder?: string;
   /** For a select: its choices, which may depend on the form's other values. */
@@ -36,6 +42,12 @@ export const NO_SHIFT_NOTICE = "An employee with no shift is not scored in Perfo
 /** True while all three shift fields are empty, so the no-shift notice shows only then and follows what HR types. A half-filled shift gets field errors instead. */
 export const hasNoShift = (values: FormValues) => SHIFT_FIELDS.every((name) => (values[name] ?? "").trim() === "");
 
+/** An emergency contact saved as one name before the split: it has a First name and no Last name yet. */
+export const isLegacyContact = (initial: FormValues) => !!initial.firstName?.trim() && !initial.lastName?.trim();
+const ON_ID = "As on the contact's ID.";
+
+export const helpFor = (field: FieldSpec, initial: FormValues) => (typeof field.help === "function" ? field.help(initial) : field.help);
+
 export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSpec[]; effectiveDate?: boolean; notice?: string; noticeWhen?: (values: FormValues) => boolean; footnote?: string }> = {
   personal: { title: "Personal information", fields: [
     { name: "name", label: "Full name", required: true }, { name: "birthday", label: "Birthday", kind: "date" },
@@ -56,8 +68,12 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
     { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => !initial.status || initial.status === "Onboarding" },
   ] },
   emergencyContact: { title: "Emergency contact", fields: [
-    { name: "name", label: "Name" }, { name: "relationship", label: "Relationship", kind: "select", options: () => RELATIONSHIPS, placeholder: "Choose a relationship" },
-    { name: "mobile", label: "Mobile" },
+    { name: "firstName", label: "First name", required: true, wide: true, help: initial => (isLegacyContact(initial) ? "Saved earlier as one name. Edit it, then add the last name." : ON_ID) },
+    { name: "middleName", label: "Middle name (optional)", placeholder: "Optional", wide: true, help: "Leave blank if none." },
+    { name: "lastName", label: "Last name", required: true, wide: true, optionalWhen: isLegacyContact, flagged: (initial, values) => isLegacyContact(initial) && !(values.lastName ?? "").trim(),
+      placeholder: "Last name", help: initial => (isLegacyContact(initial) ? "Add the last name when you have it." : ON_ID) },
+    { name: "relationship", label: "Relationship", kind: "select", wide: true, options: () => RELATIONSHIPS, placeholder: "Choose a relationship", help: "For example Mother, Spouse, Sibling." },
+    { name: "mobile", label: "Mobile", wide: true },
   ] },
   governmentIds: { title: "Government IDs", fields: [
     { name: "sss", label: "SSS number" }, { name: "philhealth", label: "PhilHealth number" },
@@ -85,10 +101,14 @@ export function validateSection(section: EditSection, values: FormValues, today:
   const errors: FormErrors = {};
   for (const field of visibleFields(section, initial)) {
     const value = (values[field.name] ?? "").trim();
-    if (!value) { if (field.required) errors[field.name] = `${field.label.replace(" (₱)", "")} is required.`; continue; }
+    if (!value) { if (field.required && !field.optionalWhen?.(initial)) errors[field.name] = `${field.label.replace(" (₱)", "")} is required.`; continue; }
     if (value.length > (section === "governmentIds" ? 100 : 1000)) errors[field.name] = "Too long.";
     if (field.kind === "date" && !validDate(value)) errors[field.name] = "Enter a valid date.";
     else if (field.name === "birthday" && value > today) errors[field.name] = "Birthday can't be in the future.";
+    if (section === "emergencyContact" && (CONTACT_NAME_KEYS as readonly string[]).includes(field.name)) {
+      const problem = personNameProblem(value);
+      if (problem) errors[field.name] = problem === "too-long" ? "Too long." : PERSON_NAME_MESSAGE;
+    }
     if (field.name === "mobile" && !/^(09|\+639)\d{9}$/.test(value)) errors[field.name] = "Use 09XXXXXXXXX or +639XXXXXXXXX.";
     if (field.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[field.name] = "Enter a valid email address.";
     if (field.kind === "number" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 2147483647)) errors[field.name] = "Enter a whole peso amount of at least 1.";

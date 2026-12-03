@@ -154,7 +154,8 @@ it("keeps the dialog open with the server's complaint when a save is refused", a
   actions.saveSection.mockResolvedValue({ ok: false, error: "Check the highlighted fields and try again." });
   render(<EmployeeProfile employee={employee()} history={[]} activity={[]} />);
   await userEvent.click(screen.getByRole("button", { name: "Edit Emergency contact" }));
-  await userEvent.type(screen.getByLabelText("Name"), "Marites");
+  await userEvent.type(screen.getByLabelText(/^First name/), "Marites");
+  await userEvent.type(screen.getByLabelText(/^Last name/), "Torres");
   await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
   expect((await screen.findByRole("alert")).textContent).toContain("try again");
 });
@@ -294,7 +295,7 @@ it("edits the address in parts: the city list follows the province, and the whol
 it("offers Relationship as a list, keeping an older free-text value as a choice", async () => {
   actions.saveSection.mockResolvedValue({ ok: true });
   const user = userEvent.setup();
-  render(<EmployeeProfile employee={employee({ emergencyContact: { name: "Juan", relationship: "Kuya", mobile: "09171111111" } })} history={[]} activity={[]} />);
+  render(<EmployeeProfile employee={employee({ emergencyContact: { firstName: "Juan", middleName: null, lastName: "Santos", relationship: "Kuya", mobile: "09171111111" } })} history={[]} activity={[]} />);
   await user.click(screen.getByRole("button", { name: "Edit Emergency contact" }));
   const relationship = within(screen.getByRole("dialog")).getByLabelText("Relationship") as HTMLSelectElement;
   expect(relationship.value).toBe("Kuya");

@@ -1,5 +1,7 @@
 import { documentZip } from "./employee-document-zip";
 import { employmentOf } from "./employee-employment";
+import { cleanText } from "./validators/text";
+import { CONTACT_COLUMNS, CONTACT_NAME_KEYS, READ_CONTACT_SQL, contactEditAllowed, type EmergencyContact } from "./employee-contact";
 import { isClockTime } from "./validators/time";
 import { isWorkingDays } from "./validators/weekdays";
 import { encryptEmployeeId, decryptEmployeeId } from "./employee-encryption";
@@ -97,7 +99,7 @@ const SECTION_FIELDS: Record<string, Record<string,string>> = {
   personal: { name: 'full_name',email: 'email',birthday: 'birthday',sex: 'sex',civilStatus: 'civil_status',mobile: 'mobile',
     addressStreet: 'address_street',addressBarangay: 'address_barangay',addressCity: 'address_city',addressProvince: 'address_province',addressZip: 'address_zip' },
   employment: { position: 'position',department: 'department',branch: 'branch',employmentType: 'employment_type',startDate: 'start_date',probationEndDate: 'probation_end_date',reportsTo: 'reports_to',schedule: 'schedule',shiftStart: 'shift_start',shiftEnd: 'shift_end',workingDays: 'working_days',status: 'status' },
-  emergencyContact: { name: 'name',relationship: 'relationship',mobile: 'mobile' },
+  emergencyContact: CONTACT_COLUMNS,
   contract: { monthlyPay: 'monthly_salary' },
 };
 export type EmployeeSection = 'personal' | 'employment' | 'emergencyContact' | 'contract';
@@ -525,9 +527,13 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         if (!('addressProvince' in input && 'addressCity' in input)) throw new EmployeeError('validation');
         if ((province === null) !== (city === null) || (typeof province === 'string' && !isPlace(province.trim(), String(city).trim()))) throw new EmployeeError('validation');
       }
+      if (section === 'emergencyContact') {
+        const { rows: stored } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);
+        if (!contactEditAllowed(input, stored[0] ?? null)) throw new EmployeeError('validation');
+      }
       const values: unknown[] = [id,staff.id ?? staff.username,staff.name,effectiveDate ?? today];
       const columns = entries.map(([key,value]) => {
-        values.push(typeof value === 'string' ? value.trim() : key === 'workingDays' && Array.isArray(value) ? [...new Set(value as number[])].sort((a,b) => a-b) : value);
+        values.push(typeof value === 'string' ? (section === 'emergencyContact' && (CONTACT_NAME_KEYS as readonly string[]).includes(key) ? cleanText(value) : value.trim()) : key === 'workingDays' && Array.isArray(value) ? [...new Set(value as number[])].sort((a,b) => a-b) : value);
         return { column: fields[key], parameter: `$${values.length}${key === 'workingDays' ? '::smallint[]' : ''}` };
       });
       const actor = `WITH actor AS MATERIALIZED (SELECT set_config('hrms.actor_id',$2,true),set_config('hrms.actor_name',$3,true),set_config('hrms.effective_date',$4,true))`;
@@ -601,8 +607,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         o.status = 'Accepted' AS signed FROM public.hrms_employees e JOIN public.hrms_offers o ON o.id = e.offer_id WHERE e.id = $1`, [id]);
       const e = rows[0];
       if (!e) throw new EmployeeError("not-found");
-      const { rows: contacts } = await db.query<{ name: string | null; relationship: string | null; mobile: string | null }>(
-        `SELECT name, relationship, mobile FROM public.hrms_employee_emergency_contacts WHERE employee_id = $1`, [id]);
+      const { rows: contacts } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);
       const documents = await employeeDocuments(id, e.offerId, e.applicationId);
       const { rows: storedIds } = await db.query<GovernmentIds>(`SELECT sss,philhealth,pagibig_mid AS "pagibigMid",tin
         FROM public.hrms_employee_government_ids WHERE employee_id = $1`, [id]);

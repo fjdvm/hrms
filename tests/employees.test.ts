@@ -85,7 +85,7 @@ it("refuses detail access without the Module, invalid sessions and invalid or mi
 
 it("returns age on the Manila date, emergency contact and HRMS document view links with upload and validity dates", async () => {
   await db.exec(`UPDATE hrms_employees SET birthday = '2000-11-14', sex = 'Female', civil_status = 'Single', mobile = '09170000000', home_address = 'Cainta';
-    INSERT INTO hrms_employee_emergency_contacts VALUES (1,'Juan Santos','Brother','09171111111');
+    INSERT INTO hrms_employee_emergency_contacts (employee_id,first_name,last_name,relationship,mobile) VALUES (1,'Juan','Santos','Brother','09171111111');
     INSERT INTO hrms_employee_documents (employee_id,document_type,source,file_id,file_name,uploaded_at,valid_until)
     VALUES (1,'nbi','upload','nbi-file','nbi.pdf',NULL,'2027-05-01'),
       (1,'resume','application','11','resume.pdf',NULL,NULL);
@@ -100,7 +100,7 @@ it("returns age on the Manila date, emergency contact and HRMS document view lin
     INSERT INTO applicant_documents VALUES (11,'person','actual-resume-file','2026-10-01 00:00:00Z');`);
   const detail = await employeesFor(handle, db, { viewUrl: async id => `https://files.example.test/${id}?signed=yes` }, () => new Date('2026-11-13T16:01:00Z')).read(1);
   expect(detail.personal).toMatchObject({ age: 26, mobile: '09170000000', homeAddress: 'Cainta' });
-  expect(detail.emergencyContact).toEqual({ name: 'Juan Santos', relationship: 'Brother', mobile: '09171111111' });
+  expect(detail.emergencyContact).toEqual({ firstName: 'Juan', middleName: null, lastName: 'Santos', relationship: 'Brother', mobile: '09171111111' });
   expect(detail.documents.find(d => d.type === 'nbi')).toMatchObject({ uploadedAt: expect.stringContaining('2026-11-01'), validUntil: '2027-05-01', viewUrl: '/api/employees/1/documents/nbi' });
   expect(detail.documents.find(d => d.type === 'resume')).toMatchObject({ uploadedAt: expect.stringContaining('2026-10-01'), viewUrl: '/api/employees/1/documents/resume' });
 });
@@ -208,8 +208,8 @@ it('records the hire and every employment change with effective dates, hiding pa
 });
 
 it('edits emergency contacts and government IDs with redacted, newest-first activity', async () => {
-  await employees().editSection(1,'emergencyContact',{ name: 'Juan',relationship: 'Sibling',mobile: '+639171111111' });
-  expect((await employees().read(1)).emergencyContact).toEqual({ name: 'Juan',relationship: 'Sibling',mobile: '+639171111111' });
+  await employees().editSection(1,'emergencyContact',{ firstName: 'Juan',lastName: 'Santos',relationship: 'Sibling',mobile: '+639171111111' });
+  expect((await employees().read(1)).emergencyContact).toEqual({ firstName: 'Juan',middleName: null,lastName: 'Santos',relationship: 'Sibling',mobile: '+639171111111' });
   const manager = portal.signIn({ ...staff,role: 'HRMS Manager' },['Employee Information']);
   await employees(manager).replaceGovernmentIds(1,{ sss: '34-1234567-8' });
   const activity = await employees().activity(1);
@@ -402,9 +402,9 @@ it("lets Staff set a started person's status with an effective date, recorded in
 });
 
 it("accepts only a listed emergency-contact Relationship, and keeps an older free-text one untouched", async () => {
-  await db.exec(`INSERT INTO hrms_employee_emergency_contacts VALUES (1,'Juan Santos','Kuya','09171111111')`);
-  await employees().editSection(1, 'emergencyContact', { name: 'Juan S. Santos' });
-  expect((await employees().read(1)).emergencyContact).toMatchObject({ name: 'Juan S. Santos', relationship: 'Kuya' });
+  await db.exec(`INSERT INTO hrms_employee_emergency_contacts (employee_id,name,first_name,relationship,mobile) VALUES (1,'Juan Santos','Juan Santos','Kuya','09171111111')`);
+  await employees().editSection(1, 'emergencyContact', { firstName: 'Juan S. Santos' });
+  expect((await employees().read(1)).emergencyContact).toMatchObject({ firstName: 'Juan S. Santos', relationship: 'Kuya' });
   await expect(employees().editSection(1, 'emergencyContact', { relationship: 'Brother' })).rejects.toMatchObject({ reason: 'validation' });
   await employees().editSection(1, 'emergencyContact', { relationship: 'Sibling' });
   expect((await employees().read(1)).emergencyContact).toMatchObject({ relationship: 'Sibling' });
