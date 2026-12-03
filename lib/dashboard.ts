@@ -2,6 +2,7 @@ import { MANUAL_SOURCES, type ApplicationSource } from "@/lib/application-source
 import { applicantsHref } from "@/lib/application-view";
 import { offersHref } from "@/lib/offer-view";
 import type { Module } from "@/lib/modules";
+import { branchDistribution, type BranchDistributionData } from "@/lib/dashboard-branches";
 import { TOTAL_EMPLOYEE_CARD, type EmployeeCounts } from "@/lib/dashboard-employee-card";
 
 /** Data each owning Module supplies for its Key Summary Cards. Absent until the Module has data. */
@@ -31,8 +32,6 @@ export interface DashboardSummary {
   attendanceRate?: { present: number; expected: number };
   /** Month-end Total Employee figures, `month` as "YYYY-MM". The current month is taken from `employeeCounts`. */
   headcountHistory?: { month: string; total: number }[];
-  /** Employee count per department; a null department means the employee has none. */
-  departmentCounts?: { department: string | null; count: number }[];
   recentActivity?: ActivityEvent[];
   /** Company holidays and approved leave not yet started. */
   upcomingEvents?: UpcomingEvent[];
@@ -483,11 +482,6 @@ export interface HeadcountPoint {
   total: number | null;
 }
 
-export interface DepartmentSlice {
-  department: string;
-  count: number;
-}
-
 export interface ActivityItem extends ActivityEvent {
   ago: string;
 }
@@ -611,7 +605,7 @@ export type DetailWidget = {
   | { id: "applicant-sources"; data: ApplicantSourcesData | null }
   | { id: "applicants-by-job"; data: ApplicantsByJobData | null }
   | { id: "headcount-trend"; data: HeadcountPoint[] | null }
-  | { id: "department-distribution"; data: DepartmentSlice[] | null }
+  | { id: "branch-distribution"; data: BranchDistributionData | null }
   | { id: "recent-activity"; data: ActivityItem[] | null }
   | { id: "upcoming-events"; data: UpcomingEvent[] | null }
   | { id: "upcoming-interviews"; data: UpcomingInterviewsData | null }
@@ -623,7 +617,6 @@ const ACTIVITY_LIMIT = 5;
 const EVENT_LIMIT = 10;
 const INTERVIEW_LIMIT = 5;
 const EVENT_WINDOW_DAYS = 30;
-const UNASSIGNED = "Unassigned";
 
 /** "YYYY-MM" of the month `offset` months from `now`'s; the Date constructor rolls the year over. */
 const monthKey = (now: Date, offset: number) => {
@@ -643,25 +636,6 @@ function headcountTrend(summary: DashboardSummary, now: Date): HeadcountPoint[] 
     return { month, total: isCurrent ? current : (history.get(month) ?? null) };
   });
   return points.some((p) => p.total !== null) ? points : null;
-}
-
-function departmentDistribution(summary: DashboardSummary): DepartmentSlice[] | null {
-  const byName = new Map<string, number>();
-  for (const { department, count } of summary.departmentCounts ?? []) {
-    if (count <= 0) continue;
-    const name = department ?? UNASSIGNED;
-    byName.set(name, (byName.get(name) ?? 0) + count);
-  }
-  // Slices must sum to Total Employee: anyone the counts miss has no department on record.
-  const t = summary.employeeCounts;
-  if (t && byName.size > 0) {
-    const counted = [...byName.values()].reduce((sum, c) => sum + c, 0);
-    const missing = t.total - counted;
-    if (missing > 0) byName.set(UNASSIGNED, (byName.get(UNASSIGNED) ?? 0) + missing);
-  }
-  return byName.size > 0
-    ? [...byName].map(([department, count]) => ({ department, count }))
-    : null;
 }
 
 function relativeTime(at: Date, now: Date): string {
@@ -928,10 +902,10 @@ const DETAIL_WIDGETS: readonly DetailWidgetSpec[] = [
   {
     audience: ["/employee-information"],
     build: (s) => ({
-      id: "department-distribution",
-      label: "Department Distribution",
+      id: "branch-distribution",
+      label: "Branch Distribution",
       module: "Employee Information",
-      data: departmentDistribution(s),
+      data: branchDistribution(s),
     }),
   },
   {
@@ -980,7 +954,7 @@ export interface DashboardLayout {
   people: { left: PeopleLeft | null; trend: DetailWidget | null } | null;
   /** Rows of hiring Detail Widgets under the People block; each Widget only for the Staff member's Modules, a row with none left out. */
   hiringRows: DetailWidget[][];
-  /** Rows of Detail Widgets below: Department Distribution | Upcoming Events, half and half, a lone one full width. */
+  /** Rows of Detail Widgets below: Branch Distribution | Upcoming Events, half and half, a lone one full width. */
   rows: DetailWidget[][];
 }
 
@@ -1009,7 +983,7 @@ export function dashboardLayoutFor(
   const trend = widgetFor("headcount-trend", permittedPages, summary, now);
   const left = peopleCards.length > 0 || activity ? { cards: peopleCards, activity } : null;
   const bottom = [
-    widgetFor("department-distribution", permittedPages, summary, now),
+    widgetFor("branch-distribution", permittedPages, summary, now),
     widgetFor("upcoming-events", permittedPages, summary, now),
   ].filter((w): w is DetailWidget => w !== null);
 

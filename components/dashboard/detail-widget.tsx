@@ -1,6 +1,6 @@
 import { ApplicantsByJobList } from "@/components/dashboard/applicants-by-job-list";
 import { ApplicantSourcesList } from "@/components/dashboard/applicant-sources-list";
-import { DepartmentDonut } from "@/components/dashboard/department-donut";
+import { BranchDistributionDonut } from "@/components/dashboard/branch-distribution-donut";
 import { HiringPipelineBars } from "@/components/dashboard/hiring-pipeline-bars";
 import { HeadcountTrendChart } from "@/components/dashboard/headcount-trend-chart";
 import { NeedsAttentionList } from "@/components/dashboard/needs-attention-list";
@@ -16,8 +16,8 @@ export function DetailWidget({ stretch, ...widget }: DetailWidgetData & { stretc
       {widget.id === "headcount-trend" && widget.data && (
         <HeadcountTrendChart points={widget.data} />
       )}
-      {widget.id === "department-distribution" && widget.data && (
-        <DepartmentDonut slices={widget.data} />
+      {widget.id === "branch-distribution" && widget.data && (
+        <BranchDistributionDonut data={widget.data} />
       )}
       {widget.id === "recent-activity" && widget.data && (
         <RecentActivityList items={widget.data} />

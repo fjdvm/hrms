@@ -28,7 +28,7 @@ it("draws the hiring cards, then the People block, then the hiring rows, then th
     "Total Employee", "Attendance Rate", "recent-activity", "headcount-trend",
     "hiring-pipeline", "needs-attention",
     "applicants-by-job", "applicant-sources", "upcoming-interviews",
-    "department-distribution", "upcoming-events",
+    "branch-distribution", "upcoming-events",
   ]);
 });
 

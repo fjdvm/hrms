@@ -65,7 +65,7 @@ describe("Key Summary Cards", () => {
   });
 
   it("derive the Total Employee figure from the Employee count", () => {
-    const total = cards(ALL, { employeeCounts: { total: 15, onboarding: 3 } }).find((c) => c.label === "Total Employee");
+    const total = cards(ALL, { employeeCounts: { total: 15, onboarding: 3, branches: [] } }).find((c) => c.label === "Total Employee");
     expect(total?.figure).toBe("15");
   });
 
@@ -129,7 +129,7 @@ describe("Dashboard layout", () => {
       leftCards: ["Total Employee", "Attendance Rate"],
       activity: "Recent Activity",
       trend: "Headcount Trend",
-      rows: [["Department Distribution", "Upcoming Events"]],
+      rows: [["Branch Distribution", "Upcoming Events"]],
     });
   });
 
@@ -139,7 +139,7 @@ describe("Dashboard layout", () => {
       leftCards: ["Total Employee"],
       activity: "Recent Activity",
       trend: "Headcount Trend",
-      rows: [["Department Distribution"]],
+      rows: [["Branch Distribution"]],
     });
   });
 
@@ -182,7 +182,7 @@ describe("Headcount Trend", () => {
       | null;
 
   it("covers the last 12 months ending this month", () => {
-    const t = trend({ employeeCounts: { total: 1, onboarding: 0 } })!;
+    const t = trend({ employeeCounts: { total: 1, onboarding: 0, branches: [] } })!;
     expect(t).toHaveLength(12);
     expect(t[0].month).toBe("2025-11");
     expect(t[11].month).toBe("2026-10");
@@ -190,7 +190,7 @@ describe("Headcount Trend", () => {
 
   it("ends on today's Total Employee figure", () => {
     const t = trend({
-      employeeCounts: { total: 15, onboarding: 0 },
+      employeeCounts: { total: 15, onboarding: 0, branches: [] },
       headcountHistory: [{ month: "2026-10", total: 99 }],
     })!;
     expect(t[11].total).toBe(15);
@@ -198,7 +198,7 @@ describe("Headcount Trend", () => {
 
   it("leaves months without data as gaps, not zero", () => {
     const t = trend({
-      employeeCounts: { total: 5, onboarding: 0 },
+      employeeCounts: { total: 5, onboarding: 0, branches: [] },
       headcountHistory: [{ month: "2026-08", total: 4 }],
     })!;
     expect(t.map((p) => p.total)).toEqual([
@@ -217,52 +217,9 @@ describe("Headcount Trend", () => {
   });
 
   it("ends on the figure the Total Employee card shows", () => {
-    const summary = { employeeCounts: { total: 13, onboarding: 0 } };
+    const summary = { employeeCounts: { total: 13, onboarding: 0, branches: [] } };
     const [card] = cards(["/employee-information"], summary);
     expect(String(trend(summary)!.at(-1)!.total)).toBe(card.figure);
-  });
-});
-
-describe("Department Distribution", () => {
-  const slices = (summary: DashboardSummary) =>
-    widgetData(["/employee-information"], "department-distribution", summary) as
-      | { department: string; count: number }[]
-      | null;
-
-  it("merges employees with no department into one Unassigned slice and drops empty ones", () => {
-    expect(
-      slices({
-        departmentCounts: [
-          { department: "Sales", count: 4 },
-          { department: null, count: 2 },
-          { department: "Ops", count: 0 },
-          { department: null, count: 1 },
-        ],
-      }),
-    ).toEqual([
-      { department: "Sales", count: 4 },
-      { department: "Unassigned", count: 3 },
-    ]);
-  });
-
-  it("sums to Total Employee, putting employees missing from the counts into Unassigned", () => {
-    const got = slices({
-      employeeCounts: { total: 10, onboarding: 0 },
-      departmentCounts: [
-        { department: "Sales", count: 4 },
-        { department: null, count: 2 },
-      ],
-    })!;
-    expect(got).toEqual([
-      { department: "Sales", count: 4 },
-      { department: "Unassigned", count: 6 },
-    ]);
-    expect(got.reduce((sum, s) => sum + s.count, 0)).toBe(10);
-  });
-
-  it("is absent when no employee is counted", () => {
-    expect(slices({ departmentCounts: [] })).toBeNull();
-    expect(slices({})).toBeNull();
   });
 });
 
