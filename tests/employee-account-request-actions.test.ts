@@ -40,7 +40,7 @@ beforeEach(async () => {
 });
 afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-it("lets only Super Admin and HRMS Manager remind or cancel, and refuses everyone else before touching the Portal", async () => {
+it("lets only Admin, Super Admin and HRMS Manager remind or cancel, and refuses everyone else before touching the Portal", async () => {
   for (const [who, session] of [["HR Officer", sign("HR Officer")], ["no Module", sign("Super Admin", ["Employee Information"])], ["unknown", "unknown"]] as const) {
     const reason = who === "unknown" ? "invalid" : "denied";
     await expect(employees(session).remindAccountRequest("RQ-0001")).rejects.toMatchObject({ reason });
@@ -50,7 +50,7 @@ it("lets only Super Admin and HRMS Manager remind or cancel, and refuses everyon
   expect(portal.cancellations).toEqual([]);
   expect(await events("reminded")).toEqual([]);
   expect(await events("cancelled")).toEqual([]);
-  await expect(employees(sign("Super Admin")).remindAccountRequest("RQ-0001")).resolves.toMatchObject({ reference: "RQ-0001" });
+  await expect(employees(sign("Admin")).remindAccountRequest("RQ-0001")).resolves.toMatchObject({ reference: "RQ-0001" });
 });
 
 it("reminds the Portal while Requested or Seen, records who and when, and allows one reminder per 24 hours", async () => {

@@ -91,7 +91,7 @@ async function changeNoAccountNeeded(employeeId: number, change: "set" | "undo")
   }
 }
 
-/** Marks an Onboarding person "No account needed" (Super Admin and HRMS Manager only, enforced by the employees module). */
+/** Marks an Onboarding person "No account needed" (Admin, Super Admin and HRMS Manager only, enforced by the employees module). */
 export async function markNoAccountNeeded(employeeId: number): Promise<NoAccountResult> {
   return changeNoAccountNeeded(employeeId, "set");
 }

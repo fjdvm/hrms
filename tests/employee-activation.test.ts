@@ -105,12 +105,12 @@ it("a requested, cancelled or declined request never makes anyone Active", async
   expect(await status()).toBe("Onboarding");
 });
 
-it("No account needed: only Super Admin and HRMS Manager may set it, and it is logged with who and when", async () => {
+it("No account needed: only Admin, Super Admin and HRMS Manager may set it, and it is logged with who and when", async () => {
   await db.exec(`DELETE FROM hrms_account_request_events; DELETE FROM hrms_account_requests`);
   for (const role of ["HR Officer", "Employee"]) await expect(employees(role).setNoAccountNeeded(1)).rejects.toMatchObject({ reason: "denied" });
   await expect(employeesFor("unknown", db).setNoAccountNeeded(1)).rejects.toMatchObject({ reason: "invalid" });
   expect((await one<{ no_account_needed_at: unknown }>(`SELECT no_account_needed_at FROM hrms_employees WHERE id = 1`)).no_account_needed_at).toBeNull();
-  await employees("Super Admin", at("2026-11-25T02:00:00Z")).setNoAccountNeeded(1);
+  await employees("Admin", at("2026-11-25T02:00:00Z")).setNoAccountNeeded(1);
   const row = await one<{ no_account_needed_at: Date; no_account_needed_by: string }>(`SELECT no_account_needed_at, no_account_needed_by FROM hrms_employees WHERE id = 1`);
   expect(row.no_account_needed_at.toISOString()).toBe("2026-11-25T02:00:00.000Z");
   expect(row.no_account_needed_by).toBe("u-1");

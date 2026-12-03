@@ -61,8 +61,11 @@ it("sends a request to the Portal with the personal email, creates RQ-0001 and i
   expect(portal.receivedRequests[1]).toMatchObject({ neededFrom: "2026-11-20", note: null, employee: { workEmail: "jose.reyes@brenraphaels.ph", mobile: null } });
 });
 
-it("lets only Super Admin and HRMS Manager send, and refuses everyone else without touching the Portal or database", async () => {
-  for (const role of ["Super Admin", "HRMS Manager"]) await expect(employees(sign(role)).requestAccount(role === "Super Admin" ? 1 : 2, input({ workEmail: `${role[0]}@brenraphaels.ph` }))).resolves.toMatchObject({ status: "requested" });
+it("lets only Admin, Super Admin and HRMS Manager send, and refuses everyone else without touching the Portal or database", async () => {
+  for (const role of ["Admin", "Super Admin", "HRMS Manager"]) {
+    await expect(employees(sign(role)).requestAccount(1, input({ workEmail: `${role.replace(/ /g, "").toLowerCase()}@brenraphaels.ph` }))).resolves.toMatchObject({ status: "requested" });
+    await db.exec(`DELETE FROM hrms_account_requests`);
+  }
   await db.exec(`DELETE FROM hrms_account_requests`);
   portal.receivedRequests.length = 0;
   await expect(employees(sign("HR Officer")).requestAccount(1, input())).rejects.toMatchObject({ reason: "denied" });

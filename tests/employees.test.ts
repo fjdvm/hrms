@@ -56,7 +56,7 @@ it("stores ciphertext, masks IDs and omits pay for other roles, and logs privile
   const ciphertext = (await db.query<{ sss: string }>(`SELECT sss FROM hrms_employee_government_ids`)).rows[0].sss;
   expect(ciphertext).not.toContain("1234567");
   expect(ciphertext).toMatch(/^v1:/);
-  for (const role of ["Super Admin", "HRMS Manager"]) {
+  for (const role of ["Admin", "Super Admin", "HRMS Manager"]) {
     const allowed = portal.signIn({ ...staff, role }, ["Employee Information"]);
     const full = await employees(allowed).read(1);
     expect(full.governmentIds).toMatchObject({ sss: "34-•••••••-8" });
@@ -67,9 +67,9 @@ it("stores ciphertext, masks IDs and omits pay for other roles, and logs privile
   expect(restricted.canEdit).toMatchObject({ personal: true, governmentIds: false, contract: false });
   await expect(employees().revealGovernmentIds(1)).rejects.toMatchObject({ reason: "denied" });
   const audit = (await db.query<{ actor_id: string; field: string; occurred_at: Date }>(`SELECT actor_id,field,occurred_at FROM hrms_employee_audit WHERE kind = 'reveal'`)).rows;
-  expect(audit.filter(a => a.field === "sss")).toHaveLength(2);
-  expect(audit.filter(a => a.field === "monthlyPay")).toHaveLength(2);
-  expect(audit).toHaveLength(6);
+  expect(audit.filter(a => a.field === "sss")).toHaveLength(3);
+  expect(audit.filter(a => a.field === "monthlyPay")).toHaveLength(3);
+  expect(audit).toHaveLength(9);
   await expect(employees().replaceGovernmentIds(1, { sss: "1" })).rejects.toMatchObject({ reason: "denied" });
 });
 
@@ -291,10 +291,10 @@ it("ignores cancelled and declined requests, and flags a passed start date witho
   expect((await clock("2026-11-12T16:00:00Z").onboarding()).rows.find(r => r.id === first.employeeId)!.overdue).toBe(true);
 });
 
-it("gives actions only to Super Admin and HRMS Manager; other holders get the page read-only", async () => {
+it("gives actions only to Admin, Super Admin and HRMS Manager; other holders get the page read-only", async () => {
   await db.exec(`DELETE FROM hrms_employee_history; DELETE FROM hrms_employees; DELETE FROM hrms_offers`);
   await seedEmployees(db);
-  for (const role of ["Super Admin", "HRMS Manager"]) {
+  for (const role of ["Admin", "Super Admin", "HRMS Manager"]) {
     const page = await employees(onboardingViewer(role)).onboarding();
     expect(page.canAct).toBe(true);
     expect(Object.fromEntries(page.rows.map(r => [r.accountState, r.actions]))).toEqual({

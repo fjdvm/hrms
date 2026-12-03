@@ -13,7 +13,7 @@ import { gatewayDocumentFiles, type DocumentFiles } from "./document-files";
 
 export const EMPTY_EMPLOYEE_SECTION = "Not provided yet";
 // The one place that names the Portal roles allowed to see unmasked IDs and pay, and to act in Onboarding.
-const MANAGER_ROLES = ["Super Admin", "HRMS Manager"] as const;
+const MANAGER_ROLES = ["Admin", "Super Admin", "HRMS Manager"] as const;
 export const SENSITIVE_EMPLOYEE_ROLES = MANAGER_ROLES;
 export const ONBOARDING_ACTING_ROLES = MANAGER_ROLES;
 export const canActInOnboarding = (role: string) => ONBOARDING_ACTING_ROLES.some(r => r === role);
@@ -252,7 +252,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       overdue: !declined && request.startDate < today && !steps[2].done, daysSinceSeen, lastReminderAt: toIso(request.lastReminderAt),
       decline: declined ? { reason: declinedEvent?.reason ?? null, message: declinedEvent?.message ?? null, by: declinedEvent?.actor ?? "Portal administrator", at: toIso(declinedEvent?.at ?? request.requestedAt)! } : null };
   }
-  /** Only Super Admin and HRMS Manager act in Onboarding; everyone else holding the Module reads. */
+  /** Only Admin, Super Admin and HRMS Manager act in Onboarding; everyone else holding the Module reads. */
   async function authoriseActor() {
     let staff;
     try { staff = await authorise("Employee Onboarding"); }
