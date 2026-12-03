@@ -1,34 +1,43 @@
-import { CalendarPlus, ClipboardCheck, FileSearch, FileWarning, Hourglass, type LucideIcon } from "lucide-react";
+import { CalendarPlus, ChevronRight, ClipboardCheck, FileWarning, MailQuestion, UserSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { NeedsAttentionData, NeedsAttentionRow } from "@/lib/dashboard";
 
 const ICON: Record<NeedsAttentionRow["id"], LucideIcon> = {
-  review: FileSearch,
+  review: UserSearch,
   schedule: CalendarPlus,
   results: ClipboardCheck,
-  offers: Hourglass,
+  offers: MailQuestion,
   documents: FileWarning,
+};
+
+/** The Figma's count colours, one per row. */
+const COUNT_COLOR: Record<NeedsAttentionRow["id"], string> = {
+  review: "text-[#8a5a00]",
+  schedule: "text-primary",
+  results: "text-[#1d4f91]",
+  offers: "text-[#9a3412]",
+  documents: "text-[#8a5a00]",
 };
 
 export function NeedsAttentionList({ data }: { data: NeedsAttentionData }) {
   return (
     <>
-      <p className="mb-md text-body-sm text-muted-foreground">{data.headline}</p>
-      <ul className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto">
+      <p className="mb-sm text-base font-semibold text-foreground">{data.headline}</p>
+      <ul className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         {data.rows.map((row) => {
           const Icon = ICON[row.id];
           return (
             <li key={row.id}>
-              <Link
-                href={row.href}
-                className={`flex items-center gap-md rounded-lg ${row.muted ? "text-muted-foreground" : ""}`}
-              >
-                <Icon className="size-4 shrink-0" aria-hidden />
+              <Link href={row.href} className="flex items-center gap-3 rounded-lg px-2 py-2.5 hover:bg-muted">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f5f2f9]">
+                  <Icon className="size-[18px] text-primary" aria-hidden />
+                </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-label-md truncate">{row.title}</p>
-                  {row.detail && <p className="text-body-sm truncate text-muted-foreground">{row.detail}</p>}
+                  <p className="text-label-md truncate text-foreground">{row.title}</p>
+                  {row.detail && <p className="text-label-sm truncate font-normal text-muted-foreground">{row.detail}</p>}
                 </div>
-                <p className="text-label-md shrink-0">{row.count}</p>
+                <p className={`shrink-0 text-base font-bold ${row.muted ? "text-muted-foreground" : COUNT_COLOR[row.id]}`}>{row.count}</p>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
               </Link>
             </li>
           );
