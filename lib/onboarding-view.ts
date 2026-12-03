@@ -36,7 +36,7 @@ export function accountNote(row: OnboardingRow) {
     case "Not requested": return row.declined?.at ? `Declined ${formatShortDate(new Date(row.declined.at))} · no account yet` : row.declined ? "Declined · no account yet" : "No account yet";
     case "Requested": return row.requestedAt ? `Sent ${formatShortDate(new Date(row.requestedAt))} · waiting for admin` : "Waiting for admin";
     case "Account created":
-      if (row.becomesActiveOn) return `Becomes Active on ${formatOfferDate(row.becomesActiveOn)}`;
+      if (row.becomesActiveOn) return `Starts on ${formatOfferDate(row.becomesActiveOn)}`;
       return row.accountCreatedAt ? `Created ${formatShortDate(new Date(row.accountCreatedAt))}${row.accountCreatedBy ? ` by ${row.accountCreatedBy}` : ""}` : "Account is ready";
     case "No account needed": return "No login required";
   }

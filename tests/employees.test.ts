@@ -83,7 +83,7 @@ it("refuses detail access without the Module, invalid sessions and invalid or mi
   await expect(employees().read(1)).rejects.toMatchObject({ reason: "unavailable" });
 });
 
-it("returns age on the Manila date, emergency contact and private document URLs with upload and validity dates", async () => {
+it("returns age on the Manila date, emergency contact and HRMS document view links with upload and validity dates", async () => {
   await db.exec(`UPDATE hrms_employees SET birthday = '2000-11-14', sex = 'Female', civil_status = 'Single', mobile = '09170000000', home_address = 'Cainta';
     INSERT INTO hrms_employee_emergency_contacts VALUES (1,'Juan Santos','Brother','09171111111');
     INSERT INTO hrms_employee_documents (employee_id,document_type,source,file_id,file_name,uploaded_at,valid_until)
@@ -101,8 +101,8 @@ it("returns age on the Manila date, emergency contact and private document URLs 
   const detail = await employeesFor(handle, db, { viewUrl: async id => `https://files.example.test/${id}?signed=yes` }, () => new Date('2026-11-13T16:01:00Z')).read(1);
   expect(detail.personal).toMatchObject({ age: 26, mobile: '09170000000', homeAddress: 'Cainta' });
   expect(detail.emergencyContact).toEqual({ name: 'Juan Santos', relationship: 'Brother', mobile: '09171111111' });
-  expect(detail.documents.find(d => d.type === 'nbi')).toMatchObject({ uploadedAt: expect.stringContaining('2026-11-01'), validUntil: '2027-05-01', viewUrl: 'https://files.example.test/nbi-file?signed=yes' });
-  expect(detail.documents.find(d => d.type === 'resume')).toMatchObject({ uploadedAt: expect.stringContaining('2026-10-01'), viewUrl: 'https://files.example.test/actual-resume-file?signed=yes' });
+  expect(detail.documents.find(d => d.type === 'nbi')).toMatchObject({ uploadedAt: expect.stringContaining('2026-11-01'), validUntil: '2027-05-01', viewUrl: '/api/employees/1/documents/nbi' });
+  expect(detail.documents.find(d => d.type === 'resume')).toMatchObject({ uploadedAt: expect.stringContaining('2026-10-01'), viewUrl: '/api/employees/1/documents/resume' });
 });
 
 it("rejects a missing encryption key and authenticated ciphertext tampering", async () => {
@@ -118,11 +118,11 @@ it("rejects a missing encryption key and authenticated ciphertext tampering", as
 });
 
 
-it("seeds four Onboarding scenarios and three Active records with one missing document, idempotently", async () => {
+it("seeds four Onboarding scenarios and three started records with one missing document, idempotently", async () => {
   await db.exec(`DELETE FROM hrms_employee_history; DELETE FROM hrms_employees; DELETE FROM hrms_offers`);
   const seeded = await seedEmployees(db);
   expect(seeded.filter(e => e.status === 'Onboarding').map(e => e.account)).toEqual([null,null,'requested','account_created']);
-  expect(seeded.filter(e => e.status === 'Active')).toHaveLength(3);
+  expect(seeded.filter(e => e.status !== 'Onboarding')).toHaveLength(3);
   expect((await seedEmployees(db)).map(e => e.employeeId)).toEqual(seeded.map(e => e.employeeId));
   const requests = (await db.query<{ status: string }>(`SELECT status FROM hrms_account_requests ORDER BY id`)).rows;
   expect(requests.map(r => r.status)).toEqual(['requested','account_created','login_sent','login_sent','login_sent']);
@@ -141,14 +141,14 @@ it("lists every Employee record with counts, summary, Branch filter and search, 
   await db.exec(`DELETE FROM hrms_employee_history; DELETE FROM hrms_employees; DELETE FROM hrms_offers`);
   const seeded = await seedEmployees(db);
   const all = await employees().list();
-  expect(all.counts).toEqual({ all: 7, active: 3, onboarding: 4 });
+  expect(all.counts).toEqual({ all: 7, Onboarding: 4, Probationary: 2, Regular: 1, Resigned: 0, Terminated: 0, AWOL: 0 });
   expect(all.summary).toEqual({ employees: 7, onboarding: 4, missingDocuments: all.rows.filter(r => r.documentsMissing > 0).length });
   expect(all.rows).toHaveLength(7);
-  expect(all.rows[0]).toMatchObject({ employeeNumber: expect.stringMatching(/^BR-EMP-\d{4}$/), initials: expect.stringMatching(/^[A-Z]{1,2}$/), status: expect.stringMatching(/Onboarding|Active/) });
+  expect(all.rows[0]).toMatchObject({ employeeNumber: expect.stringMatching(/^BR-EMP-\d{4}$/), initials: expect.stringMatching(/^[A-Z]{1,2}$/), status: expect.stringMatching(/Onboarding|Probationary|Regular/), manager: "HRMS Manager" });
   const missing = all.rows.find(r => r.id === seeded.find(e => e.missing)!.employeeId)!;
   expect(missing.documentsLabel).toBe(`${missing.documentsSubmitted}/7 · ${7 - missing.documentsSubmitted} missing`);
   expect(all.rows.some(r => r.documentsLabel === "7/7 complete")).toBe(true);
-  expect((await employees().list({ status: "Active" })).rows).toHaveLength(3);
+  expect((await employees().list({ status: "Probationary" })).rows).toHaveLength(2);
   const branch = all.branches[0];
   const byBranch = await employees().list({ branch });
   expect(byBranch.rows.every(r => r.branch === branch)).toBe(true);
@@ -168,10 +168,10 @@ it("exports the current list as CSV without government IDs or pay, even for a ma
   await employees(manager).replaceGovernmentIds(1, { sss: "34-1234567-8" });
   await db.exec(`UPDATE hrms_employees SET full_name = '=HYPERLINK("x")', position = 'Cashier, Senior'`);
   const csv = await employees(manager).exportCsv();
-  expect(csv.split("\r\n")[0]).toBe("Employee ID,Name,Email,Position,Department,Branch,Start date,Documents,Status");
-  expect(csv).toContain(`BR-EMP-0001,"'=HYPERLINK(""x"")",maria@example.test,"Cashier, Senior",,Cainta,2026-01-01,0/7 · 7 missing,Onboarding`);
+  expect(csv.split("\r\n")[0]).toBe("Employee ID,Name,Email,Position,Department,Branch,Manager,Start date,Documents,Status");
+  expect(csv).toContain(`BR-EMP-0001,"'=HYPERLINK(""x"")",maria@example.test,"Cashier, Senior",,Cainta,Liza,2026-01-01,0/7 · 7 missing,Onboarding`);
   expect(csv).not.toMatch(/1234567|19000|sss|salary|pay/i);
-  expect((await employees(manager).exportCsv({ status: "Active" })).trim().split("\r\n")).toHaveLength(1);
+  expect((await employees(manager).exportCsv({ status: "Regular" })).trim().split("\r\n")).toHaveLength(1);
 });
 
 it("lets a Module holder correct personal information with accountable old and new values", async () => {
@@ -208,8 +208,8 @@ it('records the hire and every employment change with effective dates, hiding pa
 });
 
 it('edits emergency contacts and government IDs with redacted, newest-first activity', async () => {
-  await employees().editSection(1,'emergencyContact',{ name: 'Juan',relationship: 'Brother',mobile: '+639171111111' });
-  expect((await employees().read(1)).emergencyContact).toEqual({ name: 'Juan',relationship: 'Brother',mobile: '+639171111111' });
+  await employees().editSection(1,'emergencyContact',{ name: 'Juan',relationship: 'Sibling',mobile: '+639171111111' });
+  expect((await employees().read(1)).emergencyContact).toEqual({ name: 'Juan',relationship: 'Sibling',mobile: '+639171111111' });
   const manager = portal.signIn({ ...staff,role: 'HRMS Manager' },['Employee Information']);
   await employees(manager).replaceGovernmentIds(1,{ sss: '34-1234567-8' });
   const activity = await employees().activity(1);
@@ -231,10 +231,10 @@ it('feeds hires and automatic status changes to Recent Activity without leaking 
   const { dashboardSummaryFor } = await import('@/lib/dashboard-data');
   const { dashboardRange } = await import('@/lib/dashboard');
   const range = dashboardRange('this-month',new Date('2026-11-13T00:00:00Z'));
-  await db.exec(`UPDATE hrms_employees SET status='Active' WHERE id=1`);
+  await db.exec(`UPDATE hrms_employees SET status='Probationary' WHERE id=1`);
   const summary = await dashboardSummaryFor(['/employee-information'],range,new Date(),db);
   expect(summary.recentActivity).toContainEqual(expect.objectContaining({ kind: 'hire',employeeName: 'Maria Santos' }));
-  expect(summary.recentActivity?.[0]).toMatchObject({ kind: 'status-change',description: 'Onboarding → Active' });
+  expect(summary.recentActivity?.[0]).toMatchObject({ kind: 'status-change',description: 'Onboarding → Probationary' });
   expect(await employees().activity(1)).toContainEqual(expect.objectContaining({ kind: 'status',actorName: 'System',field: 'status' }));
   expect(JSON.stringify(summary)).not.toContain('19000');
   expect(await dashboardSummaryFor([],range,new Date(),db)).not.toHaveProperty('recentActivity');
@@ -316,9 +316,9 @@ it("refuses Onboarding without the Module, with an invalid session or filter, or
   await expect(employees(onboardingViewer()).onboarding()).rejects.toMatchObject({ reason: "unavailable" });
 });
 
-it("moves a hired Employee record out of Onboarding view once Active", async () => {
+it("moves a hired Employee record out of Onboarding view once started", async () => {
   expect((await employees(onboardingViewer()).onboarding()).rows.map(r => r.employeeNumber)).toEqual(["BR-EMP-0001"]);
-  await db.exec(`UPDATE hrms_employees SET status = 'Active'`);
+  await db.exec(`UPDATE hrms_employees SET status = 'Regular'`);
   expect((await employees(onboardingViewer()).onboarding()).rows).toEqual([]);
 });
 
@@ -384,4 +384,69 @@ it("reports when the active request was sent and who created the account and whe
   expect(page.rows.find(r => r.name === "Ana Cruz")).toMatchObject({ requestedAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/), accountCreatedAt: null });
   expect(page.rows.find(r => r.name === "Paolo Garcia")).toMatchObject({ accountCreatedAt: "2026-11-05T03:00:00.000Z", accountCreatedBy: "Admin" });
   expect(page.rows.find(r => r.name === "Maria Santos")).toMatchObject({ requestedAt: null, accountCreatedAt: null, accountCreatedBy: null });
+});
+
+it("lets Staff set a started person's status with an effective date, recorded in history, but never moves anyone into or out of Onboarding", async () => {
+  await expect(employees().editSection(1, 'employment', { status: 'Regular' })).rejects.toMatchObject({ reason: 'validation' });
+  expect((await employees().read(1)).employment.status).toBe('Onboarding');
+  await db.exec(`UPDATE hrms_employees SET status = 'Probationary'`);
+  await employees().editSection(1, 'employment', { status: 'Resigned' }, '2026-12-15');
+  expect((await employees().read(1)).employment.status).toBe('Resigned');
+  expect(await employees().history(1)).toContainEqual(expect.objectContaining({ kind: 'Changed', field: 'status', oldValue: 'Probationary', newValue: 'Resigned', effectiveDate: '2026-12-15', actorName: 'Ada' }));
+  expect(await employees().activity(1)).toContainEqual(expect.objectContaining({ kind: 'status', field: 'status', newValue: 'Resigned' }));
+  for (const status of ['Onboarding', 'Active', 'Fired', null]) {
+    await expect(employees().editSection(1, 'employment', { status })).rejects.toMatchObject({ reason: 'validation' });
+  }
+  await expect(employees().editSection(999, 'employment', { status: 'AWOL' })).rejects.toMatchObject({ reason: 'not-found' });
+  await expect(db.exec(`UPDATE hrms_employees SET status = 'Active'`)).rejects.toThrow();
+});
+
+it("accepts only a listed emergency-contact Relationship, and keeps an older free-text one untouched", async () => {
+  await db.exec(`INSERT INTO hrms_employee_emergency_contacts VALUES (1,'Juan Santos','Kuya','09171111111')`);
+  await employees().editSection(1, 'emergencyContact', { name: 'Juan S. Santos' });
+  expect((await employees().read(1)).emergencyContact).toMatchObject({ name: 'Juan S. Santos', relationship: 'Kuya' });
+  await expect(employees().editSection(1, 'emergencyContact', { relationship: 'Brother' })).rejects.toMatchObject({ reason: 'validation' });
+  await employees().editSection(1, 'emergencyContact', { relationship: 'Sibling' });
+  expect((await employees().read(1)).emergencyContact).toMatchObject({ relationship: 'Sibling' });
+  await employees().editSection(1, 'emergencyContact', { relationship: null });
+});
+
+it("stores a structured home address, checks the city against the province and the ZIP, and shows it composed", async () => {
+  await db.exec(`UPDATE hrms_employees SET home_address = 'Cainta'`);
+  expect((await employees().read(1)).personal).toMatchObject({ homeAddress: 'Cainta', address: { street: null, city: null } });
+  await employees().editSection(1, 'personal', { addressStreet: '12 Rizal St.', addressBarangay: 'San Isidro', addressProvince: 'Rizal', addressCity: 'Cainta', addressZip: '1900' });
+  const { personal } = await employees().read(1);
+  expect(personal.address).toEqual({ street: '12 Rizal St.', barangay: 'San Isidro', city: 'Cainta', province: 'Rizal', zip: '1900' });
+  expect(personal.homeAddress).toBe('12 Rizal St., Brgy. San Isidro, Cainta, Rizal 1900');
+  expect(await employees().activity(1)).toContainEqual(expect.objectContaining({ field: 'addressCity', oldValue: null, newValue: 'Cainta' }));
+  for (const input of [{ addressProvince: 'Rizal', addressCity: 'Makati' }, { addressCity: 'Cainta' }, { addressProvince: 'Rizal' },
+    { addressProvince: 'Rizal', addressCity: null }, { addressProvince: 'Atlantis', addressCity: 'Cainta' }, { addressZip: '190' }, { addressZip: 'abcd' }]) {
+    await expect(employees().editSection(1, 'personal', input)).rejects.toMatchObject({ reason: 'validation' });
+  }
+  await expect(employees().editSection(1, 'personal', { homeAddress: 'free text' })).rejects.toMatchObject({ reason: 'validation' });
+  await employees().editSection(1, 'personal', { addressProvince: null, addressCity: null, addressZip: null, addressBarangay: null, addressStreet: null });
+  expect((await employees().read(1)).personal.homeAddress).toBe('Cainta');
+});
+
+it("views one document through HRMS: a fresh storage link on each view, recorded in the activity log", async () => {
+  await db.exec(`INSERT INTO hrms_employee_documents (employee_id,document_type,source,file_id,file_name) VALUES (1,'nbi','upload','nbi-file','nbi.pdf'),
+    (1,'health','upload',NULL,'health.pdf')`);
+  let minted = 0;
+  const files = { viewUrl: vi.fn(async (id: string) => `https://files.example.test/${id}?n=${++minted}`) };
+  const view = () => employeesFor(handle, db, files).viewDocument(1, 'nbi');
+  const first = await view();
+  expect(first.status).toBe(307);
+  expect(first.headers.get('Location')).toBe('https://files.example.test/nbi-file?n=1');
+  expect(first.headers.get('Cache-Control')).toBe('private, no-store');
+  expect((await view()).headers.get('Location')).toBe('https://files.example.test/nbi-file?n=2');
+  expect(await employees().activity(1)).toContainEqual(expect.objectContaining({ kind: 'reveal', field: 'document:nbi', actorName: 'Ada' }));
+  expect((await employeesFor(handle, db, files).read(1)).documents.find(d => d.type === 'health')).toMatchObject({ status: 'Not provided yet', viewUrl: null });
+  await expect(employeesFor(handle, db, files).viewDocument(1, 'health')).rejects.toMatchObject({ reason: 'not-found' });
+  await expect(employeesFor(handle, db, files).viewDocument(1, 'payslip')).rejects.toMatchObject({ reason: 'validation' });
+  await expect(employeesFor(handle, db, files).viewDocument(99, 'nbi')).rejects.toMatchObject({ reason: 'not-found' });
+  await expect(employeesFor(handle, db, { viewUrl: async () => { throw new Error('offline'); } }).viewDocument(1, 'nbi')).rejects.toMatchObject({ reason: 'unavailable' });
+  const denied = portal.signIn(staff, ['Offers']);
+  files.viewUrl.mockClear();
+  await expect(employeesFor(denied, db, files).viewDocument(1, 'nbi')).rejects.toMatchObject({ reason: 'denied' });
+  expect(files.viewUrl).not.toHaveBeenCalled();
 });

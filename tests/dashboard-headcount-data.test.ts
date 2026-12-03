@@ -24,7 +24,7 @@ beforeEach(async () => {
 afterEach(() => db.close());
 
 let next = 0;
-async function employee(startDate: string, status = "Active") {
+async function employee(startDate: string, status = "Regular") {
   next += 1;
   await db.query(
     `INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name)

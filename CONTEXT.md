@@ -68,7 +68,7 @@ The Module in which Staff evaluate Employees. Anyone who holds the Performance M
 _Avoid_: HRMS Manager (as the evaluator), Manager flag
 
 **Evaluation period**:
-A date range in Performance, chosen as a Month, a Quarter or a Custom start and end, for which each Employee gets one score. The Employees in it are every Active Employee whose start date is on or before its end date; the list is live until an Employee's evaluation is saved, and from then on that Employee stays in the period. An Employee's scheduled days are the dates in the period, counted from the later of the period's start and the Employee's start date, that fall on their Working days, minus the period's Non-working dates (holidays and closures, entered once per period by HR). Excused days are entered by HR per Employee, because leave is not in HRMS. Not the Dashboard Range.
+A date range in Performance, chosen as a Month, a Quarter or a Custom start and end, for which each Employee gets one score. The Employees in it are every Probationary or Regular Employee whose start date is on or before its end date; the list is live until an Employee's evaluation is saved, and from then on that Employee stays in the period. An Employee's scheduled days are the dates in the period, counted from the later of the period's start and the Employee's start date, that fall on their Working days, minus the period's Non-working dates (holidays and closures, entered once per period by HR). Excused days are entered by HR per Employee, because leave is not in HRMS. Not the Dashboard Range.
 _Avoid_: Review cycle, appraisal period, scheduled working days (as a number typed in once per period)
 
 **Evaluation**:
@@ -146,6 +146,10 @@ _Avoid_: Requirement, onboarding document
 The record of a person who works for Bren Raphael's, created when Staff mark an Offer's Application as Hired. It carries over the Applicant's details, the Offer's terms and the Pre-employment Documents (their Digital 201 folder), and starts as Onboarding. It is created together with the move to Hired, never separately. Unrelated to Staff, even for the same person. The person behind an Employee record is the **Employee** that Staff assign to Trainings; Employees never sign in to HRMS, and Staff are never assigned to a Training.
 _Avoid_: Employee (for the record), Staff
 
+**Employee status**:
+One of Onboarding, Probationary, Regular, Resigned, Terminated or AWOL. It is Onboarding from the hire, and leaves Onboarding by itself, never by a button, once the person has a Portal account (or Staff marked them "No account needed") and their start date, a Manila date, has arrived. It then becomes Probationary, or Regular when the Offer had no probation; a Probationary person becomes Regular by itself on their probation end date. Staff set Resigned, Terminated or AWOL (or correct Probationary/Regular) in the Employment section, with an effective date; nobody sets Onboarding by hand. Probationary and Regular together are the started Employees (Performance rosters, POS links); with Onboarding they are the current Employees (Dashboard counts). Before migration 0059 the started status was called Active.
+_Avoid_: Active (retired), Probation (that is the Offer's probation period; the status is Probationary)
+
 **Source**:
 Where an Application came from: Careers page, Facebook, JobStreet, Walk-in or Referral. Every Application the Applicant submits on the Careers site is "Careers page", even if they first saw the job elsewhere, because the Careers site does not ask. Staff choose the Source when they add an Applicant by hand, and for a Referral they also record who referred the Applicant as free text, not linked to a Staff member. An Application added by hand before Sources were recorded has no Source and is shown as "Unspecified".
 _Avoid_: Channel, origin
@@ -211,7 +215,7 @@ A Detail Widget, owned by Employee Information, that shows how the number of Emp
 _Avoid_: Total Employee trend
 
 **Branch Distribution**:
-A kind of Widget, owned by Employee Information, that shows how the company's Employees (Active and Onboarding) split across Branches, from the Branch on each Employee record; its slices add up to Total Employee. Formerly called Department Distribution.
+A kind of Widget, owned by Employee Information, that shows how the company's current Employees (Onboarding, Probationary and Regular) split across Branches, from the Branch on each Employee record; its slices add up to Total Employee. Formerly called Department Distribution.
 
 **Recent Activity**:
 A kind of Widget, owned by Employee Information, that lists the latest employee-record events such as hires, transfers and status changes. It does not draw on other Modules.

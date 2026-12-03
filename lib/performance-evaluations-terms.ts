@@ -1,3 +1,5 @@
+import { isWorking } from "./employee-fields";
+
 /**
  * The terms of the Performance roster and the Evaluation page, as pure functions: no database and no clock. They turn what is
  * stored (is there a saved evaluation, is it submitted) and what was worked out (attendance, shift, rating) into the derived
@@ -59,8 +61,8 @@ export function submitReadiness(facts: ReadinessFacts): SubmitReadiness {
 }
 
 /**
- * Whether an Employee is on a period's roster: Active with a start date on or before the period's end, or already holding a
+ * Whether an Employee is on a period's roster: Probationary or Regular with a start date on or before the period's end, or already holding a
  * saved evaluation in it, whatever later happened to their record. An Onboarding Employee is not on it.
  */
 export const isOnRoster = (employee: { status: string; start: string }, period: { end: string }, hasEvaluation: boolean) =>
-  hasEvaluation || (employee.status === "Active" && employee.start <= period.end);
+  hasEvaluation || (isWorking(employee.status) && employee.start <= period.end);

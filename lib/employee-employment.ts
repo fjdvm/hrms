@@ -1,5 +1,6 @@
 import { formatClockTime, isClockTime } from "./validators/time";
 import { WEEKDAYS, isWorkingDays } from "./validators/weekdays";
+import type { EmployeeStatus } from "./employee-fields";
 
 /**
  * The Employment section of an Employee's detail, built from the stored row. Pure functions, no database: `employees.read` loads the row and
@@ -7,7 +8,7 @@ import { WEEKDAYS, isWorkingDays } from "./validators/weekdays";
  */
 
 export type EmploymentRow = {
-  position: string; department: string | null; branch: string; startDate: string; status: string;
+  position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
   probationEndDate: string | null; reportsTo: string; schedule: string;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
   offerId: number; applicationId: number;

@@ -4,12 +4,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { employeesHref, type EmployeeTab } from "@/lib/employee-list-view";
+import { employeesHref, type EmployeeSort, type StatusFilter } from "@/lib/employee-list-view";
 
 const DEBOUNCE_MS = 300;
 
-/** Search lives in the URL beside the tab and Branch; typing waits for a pause. The timer only delays a navigation. */
-export function EmployeeSearch({ tab, branch, search }: { tab: EmployeeTab; branch?: string; search: string }) {
+/** Search lives in the URL beside status, sort and Branch; typing waits for a pause. The timer only delays a navigation. */
+export function EmployeeSearch({ status, sort, branch, search }: { status?: StatusFilter; sort?: EmployeeSort; branch?: string; search: string }) {
   const router = useRouter();
   const [value, setValue] = useState(search);
   const applied = useRef(search);
@@ -19,10 +19,10 @@ export function EmployeeSearch({ tab, branch, search }: { tab: EmployeeTab; bran
     if (next === applied.current) return;
     const timer = setTimeout(() => {
       applied.current = next;
-      router.replace(employeesHref({ tab, branch, search: next }), { scroll: false });
+      router.replace(employeesHref({ status, sort, branch, search: next }), { scroll: false });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [value, tab, branch, router]);
+  }, [value, status, sort, branch, router]);
 
   return (
     <form role="search" className="relative w-full sm:w-[240px]" onSubmit={(event) => event.preventDefault()}>

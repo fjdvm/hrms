@@ -2,7 +2,7 @@ import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { employeeActivationJob, activateDue } from "@/lib/employee-activation";
+import { employeeActivationJob, activateDue, regularizeDue } from "@/lib/employee-activation";
 import { accountRequestStatusFor } from "@/lib/account-request-status";
 import { employeesFor } from "@/lib/employees";
 import { proxy } from "@/proxy";
@@ -48,30 +48,30 @@ beforeEach(async () => {
 });
 afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-it("account first, then the start date: Active on the start date itself, not the day before, and the requester is told by System", async () => {
+it("account first, then the start date: Regular on the start date itself (no probation end date), not the day before, and the requester is told by System", async () => {
   await webhook("account_created", at("2026-11-20T00:00:00Z"));
   expect(await status()).toBe("Onboarding");
   expect(await activateDue(db, at(BEFORE_START))).toBe(0);
   expect(await status()).toBe("Onboarding");
   expect(await activateDue(db, at(START_DAY))).toBe(1);
-  expect(await status()).toBe("Active");
-  expect(await audit()).toEqual([{ actor_name: "System", kind: "status", field: "status", old_value: "Onboarding", new_value: "Active" }]);
+  expect(await status()).toBe("Regular");
+  expect(await audit()).toEqual([{ actor_name: "System", kind: "status", field: "status", old_value: "Onboarding", new_value: "Regular" }]);
   const [notice] = await notices();
   expect(notice.id).toBe("employee.active:1");
-  expect(notice.payload).toMatchObject({ type: "employee.active", title: "Maria Santos is now Active", recipientIds: ["user-9"] });
+  expect(notice.payload).toMatchObject({ type: "employee.active", title: "Maria Santos is now Regular", recipientIds: ["user-9"] });
 });
 
 it("login sent counts as an account too", async () => {
   await setRequest("login_sent");
   expect(await activateDue(db, at(START_DAY))).toBe(1);
-  expect(await status()).toBe("Active");
+  expect(await status()).toBe("Regular");
 });
 
-it("start date first, then the account: the webhook that reports the account makes the person Active at once", async () => {
+it("start date first, then the account: the webhook that reports the account starts the person at once", async () => {
   await webhook("seen", at("2026-12-05T00:00:00Z"));
   expect(await status()).toBe("Onboarding");
   await webhook("account_created", at("2026-12-05T00:00:00Z"));
-  expect(await status()).toBe("Active");
+  expect(await status()).toBe("Regular");
   expect((await notices()).map((n) => n.payload.recipientIds)).toEqual([["user-9"]]);
   // a repeat delivery changes nothing and tells nobody twice
   await webhook("account_created", at("2026-12-06T00:00:00Z"));
@@ -83,8 +83,8 @@ it("the webhook before the start date leaves the person Onboarding until the job
   await webhook("account_created", at("2026-11-20T00:00:00Z"));
   expect(await status()).toBe("Onboarding");
   const job = employeeActivationJob(db, at(START_DAY), async () => {});
-  expect(await (await job(new Request("https://hrms.test/api/cron/employee-activation", { headers: { authorization: "Bearer cron-secret" } }))).json()).toEqual({ ok: true, activated: 1 });
-  expect(await status()).toBe("Active");
+  expect(await (await job(new Request("https://hrms.test/api/cron/employee-activation", { headers: { authorization: "Bearer cron-secret" } }))).json()).toEqual({ ok: true, activated: 1, regularized: 0 });
+  expect(await status()).toBe("Regular");
 });
 
 it("no account: a start date that passes leaves the person Onboarding and flagged", async () => {
@@ -97,7 +97,7 @@ it("no account: a start date that passes leaves the person Onboarding and flagge
   expect(await notices()).toEqual([]);
 });
 
-it("a requested, cancelled or declined request never makes anyone Active", async () => {
+it("a requested, cancelled or declined request never starts anyone", async () => {
   for (const state of ["requested", "seen", "cancelled", "declined"]) {
     await setRequest(state);
     expect(await activateDue(db, at("2026-12-10T00:00:00Z"))).toBe(0);
@@ -125,17 +125,17 @@ it("No account needed: not offered to someone with an active request", async () 
   await expect(employees().setNoAccountNeeded(1)).rejects.toMatchObject({ reason: "conflict" });
 });
 
-it("No account needed makes the person Active on the start date, telling the person who set it", async () => {
+it("No account needed starts the person on the start date, telling the person who set it", async () => {
   await db.exec(`DELETE FROM hrms_account_request_events; DELETE FROM hrms_account_requests`);
   await employees().setNoAccountNeeded(1);
   expect(await activateDue(db, at(BEFORE_START))).toBe(0);
   expect(await activateDue(db, at(START_DAY))).toBe(1);
   expect(await activateDue(db, at("2026-12-02T00:00:00Z"))).toBe(0);
-  expect(await status()).toBe("Active");
+  expect(await status()).toBe("Regular");
   expect((await notices())[0].payload.recipientIds).toEqual(["u-1"]);
 });
 
-it("undo: clears who and when until the person is Active, logs it, and then is refused", async () => {
+it("undo: clears who and when until the person has started, logs it, and then is refused", async () => {
   await db.exec(`DELETE FROM hrms_account_request_events; DELETE FROM hrms_account_requests`);
   await employees().setNoAccountNeeded(1);
   await employees("Super Admin").undoNoAccountNeeded(1);
@@ -144,12 +144,12 @@ it("undo: clears who and when until the person is Active, logs it, and then is r
   expect((await employees().onboarding()).rows[0].accountState).toBe("Not requested");
   await expect(employees("HR Officer").undoNoAccountNeeded(1)).rejects.toMatchObject({ reason: "denied" });
   await expect(employees().undoNoAccountNeeded(1)).rejects.toMatchObject({ reason: "conflict" });
-  // an undone decision no longer makes anyone Active
+  // an undone decision no longer starts anyone
   expect(await activateDue(db, at("2026-12-10T00:00:00Z"))).toBe(0);
   await employees().setNoAccountNeeded(1);
   await activateDue(db, at(START_DAY));
   await expect(employees().undoNoAccountNeeded(1)).rejects.toMatchObject({ reason: "conflict" });
-  expect(await status()).toBe("Active");
+  expect(await status()).toBe("Regular");
 });
 
 it("the job's route handler refuses a missing or wrong secret and changes nothing", async () => {
@@ -170,9 +170,29 @@ it("the job is idempotent and delivers the notification it queued", async () => 
   const delivered = vi.fn(async () => {});
   const job = employeeActivationJob(db, at(START_DAY), delivered);
   const run = async () => (await job(new Request("https://hrms.test/x", { headers: { authorization: "Bearer cron-secret" } }))).json();
-  expect(await run()).toEqual({ ok: true, activated: 1 });
-  expect(await run()).toEqual({ ok: true, activated: 0 });
+  expect(await run()).toEqual({ ok: true, activated: 1, regularized: 0 });
+  expect(await run()).toEqual({ ok: true, activated: 0, regularized: 0 });
   expect(delivered).toHaveBeenCalledTimes(2);
   expect(await notices()).toHaveLength(1);
   expect((await audit()).filter((r) => r.field === "status")).toHaveLength(1);
+});
+
+it("with a probation still running, a start makes the person Probationary; on the probation end date the job makes them Regular", async () => {
+  await db.exec(`UPDATE hrms_employees SET probation_end_date = '2027-06-01'`);
+  await setRequest("account_created");
+  expect(await activateDue(db, at(START_DAY))).toBe(1);
+  expect(await status()).toBe("Probationary");
+  expect((await notices())[0].payload).toMatchObject({ title: "Maria Santos is now Probationary" });
+  // Manila 1 June 2027 starts at 2027-05-31T16:00Z.
+  expect(await regularizeDue(db, at("2027-05-31T15:59:59Z"))).toBe(0);
+  expect(await regularizeDue(db, at("2027-05-31T16:00:00Z"))).toBe(1);
+  expect(await status()).toBe("Regular");
+  expect(await regularizeDue(db, at("2027-07-01T00:00:00Z"))).toBe(0);
+  expect((await audit()).map((r) => [r.actor_name, r.new_value])).toEqual([["System", "Probationary"], ["System", "Regular"]]);
+});
+
+it("the probation job leaves people who left, or who were made Regular by hand, alone", async () => {
+  await db.exec(`UPDATE hrms_employees SET probation_end_date = '2026-12-05', status = 'Resigned'`);
+  expect(await regularizeDue(db, at("2027-01-01T00:00:00Z"))).toBe(0);
+  expect(await status()).toBe("Resigned");
 });

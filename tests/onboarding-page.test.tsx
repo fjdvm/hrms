@@ -47,14 +47,14 @@ it("shows the title, summary line, three cards, tabs with counts, search, table 
   expect(state.onboarding).toHaveBeenCalledWith({ state: undefined, search: undefined });
 });
 
-it("describes each account state: not requested, requested with sent date, created with date and who, and becomes Active", async () => {
+it("describes each account state: not requested, requested with sent date, created with date and who, and starts on a date", async () => {
   state.onboarding.mockResolvedValue(listing(rows));
   const page = await html();
   expect(page).toContain("No account yet");
   expect(page).toContain("Sent 12 Nov · waiting for admin");
   expect(page).toContain("View request");
   expect(page).toContain("Created 5 Nov by Admin");
-  expect(page).toContain("Becomes Active on 1 Dec 2026");
+  expect(page).toContain("Starts on 1 Dec 2026");
   expect(page).toContain(`id="employee-3"`); // the notification link /employee-onboarding#employee-3 lands on the person's row
 
   // an account that exists, waiting only for the start date, has no button at all

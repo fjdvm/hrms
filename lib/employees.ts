@@ -10,6 +10,7 @@ import { AccountRequestError, validateAccountRequest } from "./account-requests"
 import { accountRequestStatusFor, PORTAL_STATUSES, type PortalStatus } from "./account-request-status";
 import { cancelAccountRequest, fetchAccountRequestOptions, remindAccountRequest, sendAccountRequest } from "./portal/account-requests";
 import { gatewayDocumentFiles, type DocumentFiles } from "./document-files";
+import { EDITABLE_EMPLOYEE_STATUSES, EMPLOYEE_STATUSES, RELATIONSHIPS, composeAddress, isPlace, type EmployeeStatus } from "./employee-fields";
 
 export const EMPTY_EMPLOYEE_SECTION = "Not provided yet";
 // The one place that names the Portal roles allowed to see unmasked IDs and pay, and to act in Onboarding.
@@ -24,7 +25,7 @@ export type OnboardingRow = {
   id: number; employeeNumber: string; name: string; initials: string; position: string; branch: string; startDate: string;
   workEmail: string; accountState: AccountState; requestReference: string | null; requestStatus: string | null;
   /** The start date has passed (Manila) and there is still no account or "No account needed". */
-  overdue: boolean; /** Set when the account exists but the start date has not arrived: the date it becomes Active. */
+  overdue: boolean; /** Set when the account exists but the start date has not arrived: the date they start (leave Onboarding). */
   becomesActiveOn: string | null; actions: OnboardingAction[];
   /** When the active request was sent (ISO), and when and by whom the Portal account was created; null until known. */
   requestedAt: string | null; accountCreatedAt: string | null; accountCreatedBy: string | null;
@@ -56,11 +57,11 @@ export function defaultWorkEmail(fullName: string) {
   return `${local}@${DOMAIN}`;
 }
 export const canSeeEmployeeSensitiveFields = (role: string) => SENSITIVE_EMPLOYEE_ROLES.some(r => r === role);
-export type EmployeeStatus = "Onboarding" | "Active";
+export { EMPLOYEE_STATUSES, type EmployeeStatus };
 export type EmployeeListFilters = { status?: EmployeeStatus; branch?: string; search?: string };
 export type EmployeeListRow = {
   id: number; employeeNumber: string; name: string; initials: string; email: string; position: string; department: string | null;
-  branch: string; startDate: string; documentsSubmitted: number; documentsTotal: number; documentsMissing: number;
+  branch: string; manager: string; startDate: string; documentsSubmitted: number; documentsTotal: number; documentsMissing: number;
   documentsLabel: string; status: EmployeeStatus;
 };
 const initialsOf = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
@@ -80,7 +81,8 @@ export class EmployeeError extends Error {
 type EmployeeRow = {
   id: number; employeeNumber: string; name: string; email: string; birthday: string | null; sex: string | null;
   civilStatus: string | null; mobile: string | null; homeAddress: string | null;
-  position: string; department: string | null; branch: string; startDate: string; status: string;
+  addressStreet: string | null; addressBarangay: string | null; addressCity: string | null; addressProvince: string | null; addressZip: string | null;
+  position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
   probationEndDate: string | null; offerId: number; applicationId: number; employmentType: string;
   schedule: string; reportsTo: string; monthlyPay: number; signed: boolean;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
@@ -92,8 +94,9 @@ const maskId = (value: string) => value.length > 3 ? value.slice(0, 2) + value.s
 type StoredDocument = { type: string; source: string; fileId: string | null; fileName: string | null; uploadedAt: string | null; validUntil: string | null };
 
 const SECTION_FIELDS: Record<string, Record<string,string>> = {
-  personal: { name: 'full_name',email: 'email',birthday: 'birthday',sex: 'sex',civilStatus: 'civil_status',mobile: 'mobile',homeAddress: 'home_address' },
-  employment: { position: 'position',department: 'department',branch: 'branch',employmentType: 'employment_type',startDate: 'start_date',probationEndDate: 'probation_end_date',reportsTo: 'reports_to',schedule: 'schedule',shiftStart: 'shift_start',shiftEnd: 'shift_end',workingDays: 'working_days' },
+  personal: { name: 'full_name',email: 'email',birthday: 'birthday',sex: 'sex',civilStatus: 'civil_status',mobile: 'mobile',
+    addressStreet: 'address_street',addressBarangay: 'address_barangay',addressCity: 'address_city',addressProvince: 'address_province',addressZip: 'address_zip' },
+  employment: { position: 'position',department: 'department',branch: 'branch',employmentType: 'employment_type',startDate: 'start_date',probationEndDate: 'probation_end_date',reportsTo: 'reports_to',schedule: 'schedule',shiftStart: 'shift_start',shiftEnd: 'shift_end',workingDays: 'working_days',status: 'status' },
   emergencyContact: { name: 'name',relationship: 'relationship',mobile: 'mobile' },
   contract: { monthlyPay: 'monthly_salary' },
 };
@@ -144,14 +147,14 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
   }
   async function readList({ status, branch, search }: EmployeeListFilters) {
     await authorise();
-    if ((status !== undefined && status !== "Onboarding" && status !== "Active") ||
+    if ((status !== undefined && !EMPLOYEE_STATUSES.includes(status)) ||
       (branch !== undefined && (typeof branch !== "string" || branch.length > 100)) ||
       (search !== undefined && (typeof search !== "string" || search.length > 100))) throw new EmployeeError("validation");
     const term = search?.trim().replace(/[\\%_]/g, "\\$&");
     // Counts and summary describe the Branch and search narrowing, so the tabs always add up to All.
     const { rows } = await db.query<Omit<EmployeeListRow, "initials" | "documentsTotal" | "documentsMissing" | "documentsLabel">>(`
       SELECT e.id, e.employee_number AS "employeeNumber", e.full_name AS name, e.email, e.position, e.department, e.branch,
-        e.start_date::text AS "startDate", e.status,
+        e.reports_to AS manager, e.start_date::text AS "startDate", e.status,
         (SELECT count(*)::int FROM public.hrms_employee_documents d WHERE d.employee_id = e.id
           AND (d.file_id IS NOT NULL OR (d.file_name IS NOT NULL AND d.uploaded_at IS NOT NULL))) AS "documentsSubmitted"
       FROM public.hrms_employees e
@@ -163,7 +166,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
     const { rows: branches } = await db.query<{ branch: string }>(`SELECT DISTINCT branch FROM public.hrms_employees ORDER BY branch`);
     return {
       rows: status ? all.filter(r => r.status === status) : all,
-      counts: { all: all.length, active: all.filter(r => r.status === "Active").length, onboarding: all.filter(r => r.status === "Onboarding").length },
+      counts: { all: all.length, ...Object.fromEntries(EMPLOYEE_STATUSES.map(s => [s, all.filter(r => r.status === s).length])) } as Record<"all" | EmployeeStatus, number>,
       summary: { employees: all.length, onboarding: all.filter(r => r.status === "Onboarding").length, missingDocuments: all.filter(r => r.documentsMissing > 0).length },
       branches: branches.map(b => b.branch),
     };
@@ -400,7 +403,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
 
     /**
      * Marks an Onboarding person "No account needed", logged with who and when by the Employee audit trigger. Only for someone with
-     * no active request. It does not make them Active: that happens by itself on the start date (the daily job), never on a button.
+     * no active request. It does not start them: that happens by itself on the start date (the daily job), never on a button.
      */
     async setNoAccountNeeded(employeeId: number) {
       const staff = await authoriseActor();
@@ -412,7 +415,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         RETURNING e.id`, [employeeId, staff.id ?? staff.username, staff.name, now().toISOString()]);
       if (!rows[0]) await explainRefusal(employeeId);
     },
-    /** Undoes "No account needed", logged the same way. Only until the person is Active. */
+    /** Undoes "No account needed", logged the same way. Only until the person has started. */
     async undoNoAccountNeeded(employeeId: number) {
       const staff = await authoriseActor();
       if (!validId(employeeId)) throw new AccountRequestError("validation");
@@ -421,7 +424,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         WHERE e.id = $1 AND e.status = 'Onboarding' AND e.no_account_needed_at IS NOT NULL RETURNING e.id`, [employeeId, staff.id ?? staff.username, staff.name]);
       if (!rows[0]) await explainRefusal(employeeId);
     },
-    /** Onboarding: every Onboarding Employee record with its account state. Active records never appear. Read-only unless the role may act. */
+    /** Onboarding: every Onboarding Employee record with its account state. Started records never appear. Read-only unless the role may act. */
     onboarding: (filters: OnboardingFilters = {}) => readOnboarding(filters),
     /** The Employee list: rows, tab counts, summary and Branch options. Never includes government IDs or pay. */
     list: (filters: EmployeeListFilters = {}) => readList(filters),
@@ -440,12 +443,30 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         'Cache-Control': 'private, no-store',
       } });
     },
+    /** Opens one Pre-employment Document: a redirect to a storage address made just now, after recording the view. */
+    async viewDocument(id: number, type: string) {
+      const staff = await authorise();
+      if (!PRE_EMPLOYMENT_DOCUMENTS.some(d => d.type === type)) throw new EmployeeError("validation");
+      await requireEmployee(id, db);
+      const { rows } = await db.query<{ offerId: number; applicationId: number }>(
+        'SELECT offer_id AS "offerId", application_id AS "applicationId" FROM public.hrms_employees WHERE id=$1', [id]);
+      const document = (await employeeDocuments(id, rows[0].offerId, rows[0].applicationId)).find(d => d.type === type);
+      if (!document?.fileId) throw new EmployeeError("not-found");
+      let location: string;
+      try { location = await files.viewUrl(document.fileId); } catch {
+        console.error("Employee Document File unavailable", { id, type });
+        throw new EmployeeError("unavailable");
+      }
+      await db.query(`INSERT INTO public.hrms_employee_audit(employee_id,actor_id,actor_name,kind,field)
+        VALUES($1,$2,$3,'reveal',$4)`, [id,staff.id ?? staff.username,staff.name,`document:${type}`]);
+      return new Response(null, { status: 307, headers: { Location: location, "Cache-Control": "private, no-store" } });
+    },
     /** CSV of the current list. Columns are fixed and exclude government IDs and pay for every role. */
     async exportCsv(filters: EmployeeListFilters = {}): Promise<string> {
       const { rows } = await readList(filters);
       const records = [
-        ["Employee ID", "Name", "Email", "Position", "Department", "Branch", "Start date", "Documents", "Status"],
-        ...rows.map(r => [r.employeeNumber, r.name, r.email, r.position, r.department ?? "", r.branch, r.startDate, r.documentsLabel, r.status]),
+        ["Employee ID", "Name", "Email", "Position", "Department", "Branch", "Manager", "Start date", "Documents", "Status"],
+        ...rows.map(r => [r.employeeNumber, r.name, r.email, r.position, r.department ?? "", r.branch, r.manager, r.startDate, r.documentsLabel, r.status]),
       ];
       return records.map(record => record.map(csvCell).join(",")).join("\r\n") + "\r\n";
     },
@@ -494,6 +515,15 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         if (['birthday','startDate','probationEndDate'].includes(key) && value !== null && (!validDate(value) || (key === 'birthday' && (value as string) > today))) throw new EmployeeError('validation');
         if (key === 'mobile' && value !== null && !/^(09|\+639)\d{9}$/.test(String(value))) throw new EmployeeError('validation');
         if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value))) throw new EmployeeError('validation');
+        if (key === 'status' && !EDITABLE_EMPLOYEE_STATUSES.includes(value as EmployeeStatus)) throw new EmployeeError('validation');
+        if (key === 'relationship' && value !== null && !RELATIONSHIPS.includes(String(value).trim() as typeof RELATIONSHIPS[number])) throw new EmployeeError('validation');
+        if (key === 'addressZip' && value !== null && !/^\d{4}$/.test(String(value).trim())) throw new EmployeeError('validation');
+      }
+      // Province and city travel together, and the city must belong to the province.
+      if (section === 'personal' && ('addressProvince' in input || 'addressCity' in input)) {
+        const province = input.addressProvince, city = input.addressCity;
+        if (!('addressProvince' in input && 'addressCity' in input)) throw new EmployeeError('validation');
+        if ((province === null) !== (city === null) || (typeof province === 'string' && !isPlace(province.trim(), String(city).trim()))) throw new EmployeeError('validation');
       }
       const values: unknown[] = [id,staff.id ?? staff.username,staff.name,effectiveDate ?? today];
       const columns = entries.map(([key,value]) => {
@@ -505,9 +535,14 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         ? `${actor} INSERT INTO public.hrms_employee_emergency_contacts(employee_id,${columns.map(c => c.column).join(',')})
            SELECT e.id,${columns.map(c => c.parameter).join(',')} FROM public.hrms_employees e CROSS JOIN actor WHERE e.id=$1
            ON CONFLICT(employee_id) DO UPDATE SET ${columns.map(c => `${c.column}=EXCLUDED.${c.column}`).join(',')} RETURNING employee_id`
-        : `${actor} UPDATE public.hrms_employees SET ${columns.map(c => `${c.column}=${c.parameter}`).join(',')} FROM actor WHERE id=$1 RETURNING id`;
+        // Onboarding is left only by activation, so a hand-set status applies only to someone who has started.
+        : `${actor} UPDATE public.hrms_employees SET ${columns.map(c => `${c.column}=${c.parameter}`).join(',')} FROM actor WHERE id=$1
+           ${'status' in input ? "AND status <> 'Onboarding'" : ''} RETURNING id`;
       try {
-        if (!(await db.query(sql,values)).rows.length) throw new EmployeeError('not-found');
+        if (!(await db.query(sql,values)).rows.length) {
+          if ('status' in input) await requireEmployee(id, db);
+          throw new EmployeeError('status' in input ? 'validation' : 'not-found');
+        }
       } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === '23514') {
           throw new EmployeeError('validation', 'constraint' in error && typeof error.constraint === 'string' ? SHIFT_PROBLEMS[error.constraint] : undefined);
@@ -557,6 +592,8 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       if (!validId(id)) throw new EmployeeError("validation");
       const { rows } = await db.query<EmployeeRow>(`SELECT e.id, e.employee_number AS "employeeNumber", e.full_name AS name,
         e.email, e.birthday::text, e.sex, e.civil_status AS "civilStatus", e.mobile, e.home_address AS "homeAddress",
+        e.address_street AS "addressStreet", e.address_barangay AS "addressBarangay", e.address_city AS "addressCity",
+        e.address_province AS "addressProvince", e.address_zip AS "addressZip",
         e.position, e.department, e.branch, e.start_date::text AS "startDate", e.status,
         e.probation_end_date::text AS "probationEndDate", e.offer_id AS "offerId", e.application_id AS "applicationId",
         e.employment_type AS "employmentType", e.schedule, e.reports_to AS "reportsTo",
@@ -581,21 +618,25 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       if (sensitive) await db.query(`INSERT INTO public.hrms_employee_audit (employee_id,actor_id,actor_name,kind,field)
         VALUES ($1,$2,$3,'reveal','monthlyPay')`, [id,staff.id ?? staff.username,staff.name]);
       const today = now().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+      const address = { street: e.addressStreet, barangay: e.addressBarangay, city: e.addressCity, province: e.addressProvince, zip: e.addressZip };
       let age: number | null = null;
       if (e.birthday) age = Number(today.slice(0, 4)) - Number(e.birthday.slice(0, 4)) - (today.slice(5) < e.birthday.slice(5) ? 1 : 0);
       return {
         id: e.id, employeeNumber: e.employeeNumber,
-        personal: { name: e.name, email: e.email, birthday: e.birthday, age, sex: e.sex, civilStatus: e.civilStatus, mobile: e.mobile, homeAddress: e.homeAddress },
+        personal: { name: e.name, email: e.email, birthday: e.birthday, age, sex: e.sex, civilStatus: e.civilStatus, mobile: e.mobile,
+          // The structured parts win once any is set; until then the free-text address from before stands.
+          homeAddress: composeAddress(address) ?? e.homeAddress, address },
         employment: employmentOf(e),
         governmentIds,
         canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: sensitive, contract: sensitive },
         emergencyContact: contacts[0] && Object.values(contacts[0]).some(Boolean) ? contacts[0] : EMPTY_EMPLOYEE_SECTION,
-        documents: await Promise.all(PRE_EMPLOYMENT_DOCUMENTS.map(async document => {
+        documents: PRE_EMPLOYMENT_DOCUMENTS.map(document => {
           const stored = documents.find(d => d.type === document.type);
           return { ...document, fileName: stored?.fileName ?? null, uploadedAt: stored?.uploadedAt ?? null,
-            validUntil: stored?.validUntil ?? null, viewUrl: stored?.fileId ? await files.viewUrl(stored.fileId) : null,
+            // A link to HRMS, not to storage: the storage address is made fresh on each view (it expires within minutes).
+            validUntil: stored?.validUntil ?? null, viewUrl: stored?.fileId ? `/api/employees/${id}/documents/${document.type}` : null,
             status: stored && (stored.fileId || (stored.fileName && stored.uploadedAt)) ? "Submitted" : EMPTY_EMPLOYEE_SECTION };
-        })),
+        }),
         contract: { offerLetterSigned: e.signed, contractType: e.employmentType,
           ...(canSeeEmployeeSensitiveFields(staff.role) ? { monthlyPay: e.monthlyPay } : {}) },
       };

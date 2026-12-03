@@ -14,9 +14,9 @@ export async function seedEmployees(db) {
     { name: "Jose Reyes", status: "Onboarding", account: null },
     { name: "Ana Cruz", status: "Onboarding", account: "requested" },
     { name: "Paolo Garcia", status: "Onboarding", account: "account_created" },
-    { name: "Liza Bautista", status: "Active", account: "login_sent" },
-    { name: "Carlo Ramos", status: "Active", account: "login_sent" },
-    { name: "Mia Rivera", status: "Active", account: "login_sent", missing: "nbi" },
+    { name: "Liza Bautista", status: "Probationary", account: "login_sent" },
+    { name: "Carlo Ramos", status: "Regular", account: "login_sent" },
+    { name: "Mia Rivera", status: "Probationary", account: "login_sent", missing: "nbi" },
   ];
   const results = [];
   for (const [index, scenario] of scenarios.entries()) {
