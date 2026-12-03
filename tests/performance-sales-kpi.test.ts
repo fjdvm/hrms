@@ -48,7 +48,7 @@ async function employee(name = "Ana Cruz") {
   const offer = (await db.query<{ id: number }>(`INSERT INTO hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`, [count])).rows[0].id;
   return (await db.query<{ id: number }>(`INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name, shift_start, shift_end, working_days)
-    VALUES ($1, $2, $3, $4, $5, 'Branch Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Active', 'Ada', '08:00', '17:00', '{1,2,3,4,5}') RETURNING id`,
+    VALUES ($1, $2, $3, $4, $5, 'Branch Cashier', 'Retail', 'Cainta branch', '2026-01-05', 19000, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Regular', 'Ada', '08:00', '17:00', '{1,2,3,4,5}') RETURNING id`,
   [`2026-${String(count).padStart(3, "0")}`, offer, count, name, `emp${count}@example.test`])).rows[0].id;
 }
 /** A submitted-ready Evaluation in November: present on `days` weekdays (all 21 by default). */

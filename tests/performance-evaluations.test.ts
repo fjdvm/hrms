@@ -15,7 +15,7 @@ let count = 0;
 
 type Options = { start?: string; days?: number[] | null; status?: string; position?: string; branch?: string };
 /** An Employee numbered 2026-001, 2026-002 ... with a Mon–Fri shift of 8 AM to 5 PM unless `days` says otherwise. */
-async function employee(name: string, { start = "2026-01-05", days = [1, 2, 3, 4, 5], status = "Active", position = "Branch Cashier", branch = "Cainta branch" }: Options = {}) {
+async function employee(name: string, { start = "2026-01-05", days = [1, 2, 3, 4, 5], status = "Regular", position = "Branch Cashier", branch = "Cainta branch" }: Options = {}) {
   count += 1;
   const offer = (await db.query<{ id: number }>(`INSERT INTO public.hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, $2, 'Full-time', 'Mon-Fri', 'None', 'Paolo', $3, 'Ada') RETURNING id`, [count, start, branch])).rows[0].id;
@@ -71,7 +71,7 @@ beforeEach(async () => {
 afterEach(async () => { if (!db.closed) await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("who is on the roster", () => {
-  it("is every Active Employee whose start date is on or before the period's end, and not an Onboarding one", async () => {
+  it("is every Probationary or Regular Employee whose start date is on or before the period's end, and not an Onboarding one", async () => {
     const period = await performance().openPeriod(NOV);
     const ana = await employee("Ana Cruz");
     const bea = await employee("Bea Reyes", { start: "2026-11-30" });
@@ -83,13 +83,13 @@ describe("who is on the roster", () => {
     expect(counts.All).toBe(2);
   });
 
-  it("picks up an Employee who becomes Active, or gets a shift, mid-period with no enrolment", async () => {
+  it("picks up an Employee who starts, or gets a shift, mid-period with no enrolment", async () => {
     const period = await performance().openPeriod(NOV);
     await employee("Ana Cruz");
     const cy = await employee("Cy Dela Cruz", { status: "Onboarding", days: null });
     expect((await performance().roster(period.id)).rows.map((r) => r.employeeId)).not.toContain(cy);
 
-    await db.query(`UPDATE hrms_employees SET status = 'Active' WHERE id = $1`, [cy]);
+    await db.query(`UPDATE hrms_employees SET status = 'Probationary' WHERE id = $1`, [cy]);
     expect(row((await performance().roster(period.id)).rows, cy).score).toEqual({ outcome: "not-scored", reason: "shift-missing" });
     await db.query(`UPDATE hrms_employees SET shift_start = '08:00', shift_end = '17:00', working_days = ARRAY[1,2,3,4,5]::smallint[] WHERE id = $1`, [cy]);
     expect(row((await performance().roster(period.id)).rows, cy).shift).toEqual({ start: "08:00", end: "17:00", workingDays: [1, 2, 3, 4, 5] });

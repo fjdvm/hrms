@@ -14,7 +14,7 @@ afterEach(cleanup);
 const documents = PRE_EMPLOYMENT_DOCUMENTS.map((d) => ({ ...d, fileName: null, uploadedAt: null, validUntil: null, viewUrl: null, status: "Not provided yet" }));
 const employee = {
   id: 9, employeeNumber: "BR-EMP-0009",
-  personal: { name: "E2E Recovery Verify", email: "e2e@example.test", birthday: null, age: null, sex: null, civilStatus: null, mobile: null, homeAddress: null },
+  personal: { name: "E2E Recovery Verify", email: "e2e@example.test", birthday: null, age: null, sex: null, civilStatus: null, mobile: null, homeAddress: null, address: { street: null, barangay: null, city: null, province: null, zip: null } },
   employment: { position: "Cashier", department: null, branch: "Cainta branch", startDate: "2026-12-13", status: "Onboarding", probationEndDate: null, reportsTo: "HRMS Manager", schedule: "Mon-Fri",
     hiredFrom: { offerId: 11, applicationId: 18, offerUrl: "/offers/11", applicationUrl: "/applicants/18" } },
   governmentIds: "Not provided yet", emergencyContact: "Not provided yet", documents,

@@ -3,14 +3,15 @@ import type { EmployeeCounts } from "./dashboard-employee-card";
 import { headcountMonthEnds, type HeadcountCounts } from "./dashboard-headcount";
 
 /**
- * The Dashboard's shared Employee counts, read from the Employee records: every Employee (Active and Onboarding), how
+ * The Dashboard's shared Employee counts, read from the Employee records: every current Employee (Onboarding, Probationary or
+ * Regular; not those who resigned, were terminated or went AWOL), how
  * many are Onboarding, and how many per Branch. Not range-based. Total Employee, Branch Distribution and Headcount
  * Trend all read this one module.
  */
 export async function employeeCountsSummary(db: Database = database): Promise<EmployeeCounts> {
   const { rows } = await db.query<{ branch: string; count: number; onboarding: number }>(
     `SELECT branch, count(*)::int AS count, count(*) FILTER (WHERE status = 'Onboarding')::int AS onboarding
-     FROM public.hrms_employees WHERE status IN ('Active', 'Onboarding') GROUP BY branch ORDER BY branch`,
+     FROM public.hrms_employees WHERE status IN ('Onboarding', 'Probationary', 'Regular') GROUP BY branch ORDER BY branch`,
   );
   return {
     total: rows.reduce((sum, r) => sum + r.count, 0),

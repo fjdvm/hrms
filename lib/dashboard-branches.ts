@@ -1,6 +1,6 @@
 import type { DashboardSummary } from "./dashboard";
 
-/** One slice of Branch Distribution: the Employees (Active and Onboarding) whose record names this Branch. */
+/** One slice of Branch Distribution: the Employees (Onboarding, Probationary and Regular) whose record names this Branch. */
 export interface BranchSlice {
   branch: string;
   count: number;

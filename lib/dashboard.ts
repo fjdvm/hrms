@@ -8,7 +8,7 @@ import { buildHeadcountTrend, type HeadcountCounts, type HeadcountTrendData } fr
 
 /** Data each owning Module supplies for its Key Summary Cards. Absent until the Module has data. */
 export interface DashboardSummary {
-  /** Employee records today (Active and Onboarding), and how many are Onboarding. */
+  /** Employee records today (Onboarding, Probationary and Regular), and how many are Onboarding. */
   employeeCounts?: EmployeeCounts;
   /** Open Job Postings: how many, the openings they list in total (postings that give no number add none) and their distinct locations. */
   openJobs?: { count: number; openings: number; locations: number };

@@ -19,7 +19,7 @@ import { RESULTS_NOT_MARKED, type trainingCompletionModule } from "./performance
  * current attendance, Training results and rating, but with the weights, the weight set, the deactivated KPIs, the grace period
  * and the floor saved at its first submission, so a weight or formula change made since has no effect.
  *
- * The roster of a period is every Active Employee whose start date is on or before the period's end date, so an Employee who
+ * The roster of a period is every Probationary or Regular Employee whose start date is on or before the period's end date, so an Employee who
  * becomes Active or gets a shift mid-period appears with no enrolment and an Onboarding Employee does not. An Employee with a
  * saved evaluation in the period stays in it, whatever later happens to their record.
  */
@@ -147,7 +147,7 @@ export function evaluationsModule(db: Database, deps: EvaluationDeps) {
   async function rosterEmployees(period: Period, evaluations: Map<number, EvaluationRow>): Promise<EmployeeRow[]> {
     const { rows } = await db.query<EmployeeRow>(`
       SELECT ${EMPLOYEE_COLUMNS} FROM public.hrms_employees
-      WHERE (status = 'Active' AND start_date <= $1::date) OR id = ANY($2::int[]) ORDER BY full_name, id`, [period.end, [...evaluations.keys()]]);
+      WHERE (status IN ('Probationary', 'Regular') AND start_date <= $1::date) OR id = ANY($2::int[]) ORDER BY full_name, id`, [period.end, [...evaluations.keys()]]);
     return rows;
   }
 

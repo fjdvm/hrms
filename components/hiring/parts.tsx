@@ -29,11 +29,11 @@ export function PersonCell({
     <span className="font-medium text-primary">{name}</span>
   );
   return (
-    <div className="flex items-center gap-[10px]">
+    <div className="flex min-w-0 items-center gap-[10px]">
       <Initials name={name} />
-      <div className="flex flex-col gap-[2px] text-left">
-        <span className="text-sm leading-[normal]">{label}</span>
-        <span className="text-xs leading-[normal] text-muted-foreground">{subtitle}</span>
+      <div className="flex min-w-0 flex-col gap-[2px] text-left">
+        <span className="truncate text-sm leading-[normal]" title={name}>{label}</span>
+        <span className="truncate text-xs leading-[normal] text-muted-foreground" title={subtitle}>{subtitle}</span>
       </div>
     </div>
   );

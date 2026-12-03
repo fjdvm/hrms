@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { employeeExportFileName, employeeExportHref, type EmployeeTab } from "@/lib/employee-list-view";
+import { employeeExportFileName, employeeExportHref, type StatusFilter } from "@/lib/employee-list-view";
 
-/** Downloads the list the current tab, Branch and search show. The export never contains government IDs or pay. */
-export function EmployeeExport({ tab, branch, search }: { tab: EmployeeTab; branch?: string; search?: string }) {
+/** Downloads the list the current status, Branch and search show. The export never contains government IDs or pay. */
+export function EmployeeExport({ status, branch, search }: { status?: StatusFilter; branch?: string; search?: string }) {
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
   async function download() {
     setState("busy");
     try {
-      const response = await fetch(employeeExportHref({ tab, branch, search }));
+      const response = await fetch(employeeExportHref({ status, branch, search }));
       if (!response.ok) throw new Error(`Export failed: ${response.status}`);
       const url = URL.createObjectURL(await response.blob());
       const link = document.createElement("a");

@@ -42,7 +42,7 @@ export function NoAccountNeededButton({ employee }: { employee: Person }) {
         <AlertDialogHeader>
           <AlertDialogTitle>Mark {employee.name} as needing no account?</AlertDialogTitle>
           <AlertDialogDescription>
-            No Portal account will be requested. They become Active on their start date, {formatOfferDate(employee.startDate)}, or the next morning if it has passed. You can undo this until they are Active.
+            No Portal account will be requested. They start on their start date, {formatOfferDate(employee.startDate)}, or the next morning if it has passed. You can undo this until they have started.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
@@ -55,7 +55,7 @@ export function NoAccountNeededButton({ employee }: { employee: Person }) {
   );
 }
 
-/** Undo, offered until the person is Active (an Active person is no longer on this list). */
+/** Undo, offered until the person has started (a started person is no longer on this list). */
 export function UndoNoAccountNeededButton({ employee }: { employee: Person }) {
   const router = useRouter();
   const [pending, start] = useTrackedTransition();

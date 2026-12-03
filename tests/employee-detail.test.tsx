@@ -16,12 +16,13 @@ afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 const documents = PRE_EMPLOYMENT_DOCUMENTS.map((d, i) => i === 2
   ? { ...d, fileName: null, uploadedAt: null, validUntil: null, viewUrl: null, status: "Not provided yet" }
-  : { ...d, fileName: `${d.type}.pdf`, uploadedAt: "2026-10-12 08:00:00+00", validUntil: d.type === "health" ? "2027-10-29" : null, viewUrl: `https://files.test/${d.type}`, status: "Submitted" });
+  : { ...d, fileName: `${d.type}.pdf`, uploadedAt: "2026-10-12 08:00:00+00", validUntil: d.type === "health" ? "2027-10-29" : null, viewUrl: `/api/employees/58/documents/${d.type}`, status: "Submitted" });
 
 function employee(over: Partial<EmployeeDetail> = {}): EmployeeDetail {
   return {
     id: 58, employeeNumber: "BR-EMP-0058",
-    personal: { name: "Ellaine Mae D. Torres", email: "ellaine@example.com", birthday: "1999-03-14", age: 27, sex: "Female", civilStatus: "Single", mobile: "0917 220 6612", homeAddress: "Cainta, Rizal" },
+    personal: { name: "Ellaine Mae D. Torres", email: "ellaine@example.com", birthday: "1999-03-14", age: 27, sex: "Female", civilStatus: "Single", mobile: "0917 220 6612", homeAddress: "Cainta, Rizal",
+      address: { street: null, barangay: null, city: null, province: null, zip: null } },
     employment: { position: "Branch Cashier", department: "Branches", branch: "Cainta branch", startDate: "2026-11-10", status: "Onboarding", probationEndDate: null, reportsTo: "Paolo Garcia", schedule: "Mon–Sat", workSchedule: "Mon–Sat",
       hiredFrom: { offerId: 9, applicationId: 398, offerUrl: "/offers/9", applicationUrl: "/applicants/398" } },
     governmentIds: { sss: "34-•••••••-8", philhealth: null, pagibigMid: null, tin: null },
@@ -36,7 +37,7 @@ function employee(over: Partial<EmployeeDetail> = {}): EmployeeDetail {
 it("shows the header, back link and onboarding link", () => {
   render(<EmployeeProfile employee={employee()} history={[]} activity={[]} />);
   expect(screen.getByRole("heading", { name: "Ellaine Mae D. Torres" })).toBeTruthy();
-  expect(screen.getByText("Onboarding")).toBeTruthy();
+  expect(screen.getByText("Onboarding", { selector: "div" })).toBeTruthy();
   expect(screen.getByText("BR-EMP-0058 · Branch Cashier · Cainta branch · starts 10 Nov 2026")).toBeTruthy();
   expect(screen.getByRole("link", { name: /Employee information/ }).getAttribute("href")).toBe("/employee-information");
   expect(screen.getByRole("link", { name: /View onboarding/ }).getAttribute("href")).toBe(ONBOARDING_ROW_URL(58));
@@ -71,10 +72,50 @@ it("Documents tab lists all 7 with a view action only where a file exists", asyn
   await userEvent.click(screen.getByRole("tab", { name: /Documents/ }));
   const panel = screen.getByRole("tabpanel");
   expect(within(panel).getAllByRole("listitem")).toHaveLength(7);
-  expect(within(panel).getAllByRole("link", { name: /^View/ })).toHaveLength(6);
-  expect(within(panel).getByRole("link", { name: "View Resume" }).getAttribute("href")).toBe("https://files.test/resume");
+  expect(within(panel).getAllByRole("button", { name: /^View/ })).toHaveLength(6);
   expect(within(panel).getByText("Missing")).toBeTruthy();
   expect(within(panel).getByText("Valid until 29 Oct 2027")).toBeTruthy();
+});
+
+it("views a document inside HRMS: a PDF in a frame, an image as an image, both through the HRMS link", async () => {
+  const withImage = documents.map(d => d.type === "valid-id" ? { ...d, fileName: "id-front.JPG" } : d);
+  render(<EmployeeProfile employee={employee({ documents: withImage })} history={[]} activity={[]} />);
+  await userEvent.click(screen.getByRole("tab", { name: /Documents/ }));
+  await userEvent.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "View Resume" }));
+  let dialog = screen.getByRole("dialog", { name: "Resume" });
+  expect(within(dialog).getByTitle("Resume").getAttribute("src")).toBe("/api/employees/58/documents/resume");
+  expect(within(dialog).getByRole("link", { name: /Open in new tab/ }).getAttribute("href")).toBe("/api/employees/58/documents/resume");
+  await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  const label = PRE_EMPLOYMENT_DOCUMENTS.find(d => d.type === "valid-id")!.label;
+  await userEvent.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: `View ${label}` }));
+  dialog = screen.getByRole("dialog", { name: label });
+  expect(within(dialog).getByRole("img", { name: label }).getAttribute("src")).toBe("/api/employees/58/documents/valid-id");
+});
+
+it("says No file for a document recorded as submitted without a stored file", async () => {
+  render(<EmployeeProfile employee={employee({ documents: documents.map(d => d.type === "resume" ? { ...d, viewUrl: null } : d) })} history={[]} activity={[]} />);
+  await userEvent.click(screen.getByRole("tab", { name: /Documents/ }));
+  const panel = screen.getByRole("tabpanel");
+  expect(within(panel).getAllByRole("button", { name: /^View/ })).toHaveLength(5);
+  expect(within(panel).getByText("No file")).toBeTruthy();
+});
+
+it("Documents tab filters and sorts in the browser", async () => {
+  const user = userEvent.setup();
+  const dated = documents.map(d => d.type === "health" ? { ...d, uploadedAt: "2026-11-01 08:00:00+00" } : d);
+  render(<EmployeeProfile employee={employee({ documents: dated })} history={[]} activity={[]} />);
+  await user.click(screen.getByRole("tab", { name: /Documents/ }));
+  const panel = () => screen.getByRole("tabpanel");
+  const shown = () => within(panel()).queryAllByRole("listitem").map(li => li.querySelector("span")?.textContent);
+  await user.click(within(panel()).getByRole("button", { name: "Filter documents" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Missing/ }));
+  expect(shown()).toEqual([PRE_EMPLOYMENT_DOCUMENTS[2].label]);
+  await user.click(within(panel()).getByRole("button", { name: "Filter documents" }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Submitted/ }));
+  await user.click(within(panel()).getByRole("button", { name: "Sort documents" }));
+  await user.click(await screen.findByRole("menuitem", { name: /Upload date/ }));
+  expect(shown()[0]).toBe(PRE_EMPLOYMENT_DOCUMENTS.find(d => d.type === "health")!.label);
+  expect(shown()).toHaveLength(6);
 });
 
 const manager = () => employee({ canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: true, contract: true },
@@ -149,14 +190,14 @@ it("Employment history tab starts with Hired, then each change with old and new 
 
 it("Activity tab lists who changed what, including System", async () => {
   const activity = [
-    { id: "2", actorId: "system", actorName: "System", kind: "status", field: "status", oldValue: "Onboarding", newValue: "Active", occurredAt: "2026-11-13 01:00:00+00" },
+    { id: "2", actorId: "system", actorName: "System", kind: "status", field: "status", oldValue: "Onboarding", newValue: "Probationary", occurredAt: "2026-11-13 01:00:00+00" },
     { id: "3", actorId: "ada", actorName: "Ada", kind: "reveal", field: "monthlyPay", oldValue: null, newValue: null, occurredAt: "2026-11-13 02:00:00+00" },
     { id: "1", actorId: "ada", actorName: "Ada", kind: "edit", field: "mobile", oldValue: null, newValue: "09171234567", occurredAt: "2026-11-12 01:00:00+00" },
   ];
   render(<EmployeeProfile employee={employee()} history={[]} activity={activity} />);
   await userEvent.click(screen.getByRole("tab", { name: "Activity" }));
   const items = within(screen.getByRole("tabpanel")).getAllByRole("listitem");
-  expect(items[0].textContent).toContain("Status changed from Onboarding to Active");
+  expect(items[0].textContent).toContain("Status changed from Onboarding to Probationary");
   expect(items[0].textContent).toContain("System");
   expect(items[1].textContent).toContain("Mobile changed from — to 09171234567");
   expect(items).toHaveLength(2);
@@ -219,4 +260,66 @@ describe("Download all documents", () => {
     expect(screen.getByText("No documents have been submitted yet.")).toBeTruthy();
     expect(button.getAttribute("aria-describedby")).toBe(screen.getByText("No documents have been submitted yet.").id);
   });
+});
+
+it("edits the address in parts: the city list follows the province, and the whole address is sent", async () => {
+  actions.saveSection.mockResolvedValue({ ok: true });
+  const user = userEvent.setup();
+  render(<EmployeeProfile employee={employee()} history={[]} activity={[]} />);
+  await user.click(screen.getByRole("button", { name: "Edit Personal information" }));
+  const dialog = screen.getByRole("dialog");
+  expect((within(dialog).getByLabelText("House no. and street") as HTMLInputElement).value).toBe("Cainta, Rizal");
+  const city = within(dialog).getByLabelText("City / municipality") as HTMLSelectElement;
+  expect(city.options).toHaveLength(1);
+  await user.selectOptions(within(dialog).getByLabelText("Province"), "Rizal");
+  expect([...city.options].map(o => o.value)).toContain("Cainta");
+  await user.selectOptions(city, "Cainta");
+  await user.type(within(dialog).getByLabelText("ZIP code"), "19");
+  await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  expect(within(dialog).getByText("Use the 4-digit ZIP code.")).toBeTruthy();
+  await user.type(within(dialog).getByLabelText("ZIP code"), "00");
+  await user.selectOptions(within(dialog).getByLabelText("Province"), "Abra");
+  expect(city.value).toBe("");
+  await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  expect(within(dialog).getByText("Choose a city or municipality.", { selector: "p" })).toBeTruthy();
+  await user.selectOptions(within(dialog).getByLabelText("Province"), "Rizal");
+  await user.selectOptions(city, "Cainta");
+  await user.type(within(dialog).getByLabelText("Barangay"), "San Isidro");
+  await user.clear(within(dialog).getByLabelText("Mobile"));
+  await user.type(within(dialog).getByLabelText("Mobile"), "09172206612");
+  await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+  expect(actions.saveSection).toHaveBeenCalledWith(58, "personal", { mobile: "09172206612", addressStreet: "Cainta, Rizal", addressBarangay: "San Isidro", addressProvince: "Rizal", addressCity: "Cainta", addressZip: "1900" }, undefined);
+});
+
+it("offers Relationship as a list, keeping an older free-text value as a choice", async () => {
+  actions.saveSection.mockResolvedValue({ ok: true });
+  const user = userEvent.setup();
+  render(<EmployeeProfile employee={employee({ emergencyContact: { name: "Juan", relationship: "Kuya", mobile: "09171111111" } })} history={[]} activity={[]} />);
+  await user.click(screen.getByRole("button", { name: "Edit Emergency contact" }));
+  const relationship = within(screen.getByRole("dialog")).getByLabelText("Relationship") as HTMLSelectElement;
+  expect(relationship.value).toBe("Kuya");
+  expect([...relationship.options].map(o => o.value)).toEqual(["", "Kuya", "Spouse", "Partner", "Parent", "Child", "Sibling", "Grandparent", "Relative", "Guardian", "Friend", "Other"]);
+  await user.selectOptions(relationship, "Sibling");
+  expect([...relationship.options].map(o => o.value)).not.toContain("Kuya");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(actions.saveSection).toHaveBeenCalledWith(58, "emergencyContact", { relationship: "Sibling" }, undefined);
+});
+
+it("offers Status in Employment only once the person has started, never Onboarding", async () => {
+  actions.saveSection.mockResolvedValue({ ok: true });
+  const user = userEvent.setup();
+  const { unmount } = render(<EmployeeProfile employee={employee()} history={[]} activity={[]} />);
+  await user.click(screen.getByRole("button", { name: "Edit Employment" }));
+  expect(within(screen.getByRole("dialog")).queryByLabelText(/^Status/)).toBeNull();
+  unmount();
+  const started = employee();
+  render(<EmployeeProfile employee={{ ...started, employment: { ...started.employment, status: "Probationary" } }} history={[]} activity={[]} />);
+  expect(screen.getByText("Probationary", { selector: "div" }).className).toContain("bg-badge-warning");
+  await user.click(screen.getByRole("button", { name: "Edit Employment" }));
+  const status = within(screen.getByRole("dialog")).getByLabelText(/^Status/) as HTMLSelectElement;
+  expect([...status.options].map(o => o.value)).toEqual(["", "Probationary", "Regular", "Resigned", "Terminated", "AWOL"]);
+  await user.selectOptions(status, "Resigned");
+  await user.type(within(screen.getByRole("dialog")).getByLabelText("Effective date"), "2026-12-15");
+  await user.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", { status: "Resigned" }, "2026-12-15");
 });

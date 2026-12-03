@@ -9,7 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
-import { SCHEDULE_HELP, SECTION_FORMS, idsToValues, sectionPayload, validateSection, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
+import { SCHEDULE_HELP, SECTION_FORMS, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
@@ -21,11 +21,15 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   const [errors, setErrors] = useState<FormErrors>({});
   const [failure, setFailure] = useState<string>();
   const [pending, start] = useTrackedTransition();
-  const set = (name: string, value: string) => { setValues(v => ({ ...v, [name]: value })); setErrors(e => ({ ...e, [name]: "" })); setFailure(undefined); };
+  // A new province empties the city, whose choices belong to the old one.
+  const set = (name: string, value: string) => {
+    setValues(v => ({ ...v, [name]: value, ...(name === "addressProvince" && value !== v.addressProvince ? { addressCity: "" } : {}) }));
+    setErrors(e => ({ ...e, [name]: "" })); setFailure(undefined);
+  };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const found = validateSection(section, values, manilaToday());
+    const found = validateSection(section, values, manilaToday(), initial);
     setErrors(found);
     if (Object.keys(found).length) return;
     const payload = sectionPayload(section, values, initial);
@@ -44,12 +48,18 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
     const describedBy = [hasError ? `${id}-error` : "", f.help ? `${id}-help` : ""].filter(Boolean).join(" ") || undefined;
     const common = { id, value: values[f.name] ?? "", disabled: pending, "aria-invalid": hasError || undefined, "aria-describedby": describedBy };
     return (
-      <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || f.help ? "sm:col-span-2" : ""}`}>
+      <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || f.help || f.wide ? "sm:col-span-2" : ""}`}>
         <label htmlFor={id} className="text-[13px] font-medium text-zinc-800">{f.label}{f.required && <span className="text-red-600"> *</span>}</label>
         {f.kind === "textarea"
           ? <Textarea {...common} onChange={e => set(f.name, e.target.value)} />
-          : <Input {...common} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"} inputMode={f.kind === "number" ? "numeric" : undefined}
-              placeholder={f.placeholder} className={`${INPUT_BOX} ${hasError ? ERROR_BORDER : ""}`} onChange={e => set(f.name, e.target.value)} />}
+          : f.kind === "select"
+              ? <select {...common} onChange={e => set(f.name, e.target.value)} className={`${INPUT_BOX.replace("appearance-none ", "")} border ${hasError ? ERROR_BORDER : ""}`}>
+                  <option value="" disabled={f.required}>{f.placeholder ?? `Choose ${f.label.toLowerCase()}`}</option>
+                  {selectOptions(f, values, initial).map(option => <option key={option} value={option}>{option}</option>)}
+                </select>
+              : <Input {...common} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"}
+                  inputMode={f.kind === "number" || f.name === "addressZip" ? "numeric" : undefined} maxLength={f.name === "addressZip" ? 4 : undefined}
+                  placeholder={f.placeholder} className={`${INPUT_BOX} ${hasError ? ERROR_BORDER : ""}`} onChange={e => set(f.name, e.target.value)} />}
         {hasError && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{errors[f.name]}</p>}
         {f.help && <p id={`${id}-help`} className="text-xs text-zinc-500">{f.help}</p>}
       </div>
@@ -59,7 +69,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   return (
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="grid min-h-0 flex-1 gap-[14px] overflow-y-auto px-[24px] py-[20px] sm:grid-cols-2">
-        {spec.fields.map(fieldFor)}
+        {visibleFields(section, initial).map(fieldFor)}
         {section === "employment" && (
           <div role="group" aria-labelledby="edit-employment-schedule" className="flex flex-col gap-[6px] sm:col-span-2">
             <span id="edit-employment-schedule" className="text-[13px] font-medium text-zinc-800">Work schedule</span>
@@ -74,7 +84,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
             <label htmlFor={`edit-${section}-effective`} className="text-[13px] font-medium text-zinc-800">Effective date</label>
             <Input id={`edit-${section}-effective`} type="date" value={values.effectiveDate} disabled={pending} className={INPUT_BOX} onChange={e => set("effectiveDate", e.target.value)} />
             {errors.effectiveDate ? <p role="alert" className="text-xs text-destructive">{errors.effectiveDate}</p>
-              : <p className="text-xs text-zinc-500">{effectiveHint ?? "When a change to position, department, branch, employment type, reports to or pay takes effect. Defaults to today."}</p>}
+              : <p className="text-xs text-zinc-500">{effectiveHint ?? "When a change to position, department, branch, employment type, reports to, status or pay takes effect. Defaults to today."}</p>}
           </div>
         )}
         {spec.notice && (spec.noticeWhen?.(values) ?? true) && (

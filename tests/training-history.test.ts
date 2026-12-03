@@ -16,7 +16,7 @@ const files: MaterialFiles = { requestUpload: vi.fn(), confirm: vi.fn(), remove:
 const trainings = (sessionHandle: string | undefined = handle) => trainingsFor(sessionHandle, db, () => clock, files);
 
 let count = 0;
-async function employee(name: string, status = "Active") {
+async function employee(name: string, status = "Regular") {
   count += 1;
   const offer = (await db.query<{ id: number }>(`INSERT INTO public.hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Sat', 'None', 'Paolo', 'Main kitchen, Antipolo', 'Ada') RETURNING id`, [count])).rows[0].id;
@@ -66,7 +66,7 @@ async function noel() {
 describe("an Employee's Training history", () => {
   it("lists every Training they were assigned to, most recent first, with result and completion date", async () => {
     const history = await trainings().history(await noel());
-    expect(history.employee).toMatchObject({ name: "Noel Garcia", employeeNumber: "BR-EMP-0001", position: "Production Staff", status: "Active" });
+    expect(history.employee).toMatchObject({ name: "Noel Garcia", employeeNumber: "BR-EMP-0001", position: "Production Staff", status: "Regular" });
     expect(history.rows.map((row) => [row.title, row.result, row.completedOn])).toEqual([
       ["Halaya batch quality checks", "Assigned", null],
       ["Food safety and hygiene refresher", "Assigned", null],

@@ -7,6 +7,8 @@ import {
   type AssignmentStatus, type HistoryRow, type HistoryTab, type TrainingHistory,
 } from "@/lib/training-terms";
 import { cn } from "@/lib/utils";
+import { STATUS_BADGE } from "@/lib/employee-list-view";
+import type { EmployeeStatus } from "@/lib/employee-fields";
 
 const TH = "py-[6px] text-left text-xs font-medium text-muted-foreground";
 const BADGE: Record<AssignmentStatus, "secondary" | "success" | "destructive"> = {
@@ -67,7 +69,7 @@ export function HistorySummary({ history }: { history: TrainingHistory }) {
     <Card className="flex flex-wrap items-center gap-[20px] rounded-xl px-[20px] py-[18px] shadow-none">
       <Initials name={employee.name} />
       <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
-        <div className="flex items-center gap-[10px]"><h2 className="text-[18px] font-semibold text-foreground">{employee.name}</h2><Badge variant={employee.status === "Active" ? "success" : "warning"}>{employee.status}</Badge></div>
+        <div className="flex items-center gap-[10px]"><h2 className="text-[18px] font-semibold text-foreground">{employee.name}</h2><Badge variant={STATUS_BADGE[employee.status as EmployeeStatus] ?? "secondary"}>{employee.status}</Badge></div>
         <p className="text-sm text-muted-foreground">{employee.employeeNumber} · {employee.position} · {employee.branch}</p>
       </div>
       <dl className="flex divide-x divide-[#efebf4]">

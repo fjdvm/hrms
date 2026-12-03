@@ -19,7 +19,7 @@ it("asks before marking, explaining the start date and the undo, and changes not
   render(<NoAccountNeededButton employee={employee} />);
   await userEvent.click(screen.getByRole("button", { name: "No account needed" }));
   expect(screen.getByText("Mark Ellaine Torres as needing no account?")).toBeTruthy();
-  expect(screen.getByText(/They become Active on their start date, 10 Nov 2026.*undo this until they are Active/)).toBeTruthy();
+  expect(screen.getByText(/They start on their start date, 10 Nov 2026.*undo this until they have started/)).toBeTruthy();
   expect(mocks.mark).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(mocks.mark).not.toHaveBeenCalled();
@@ -37,11 +37,11 @@ it("marks the person on confirm, then closes, confirms with a toast and re-reads
 });
 
 it("keeps the dialog open with the reason when the server refuses, and refreshes the stale row", async () => {
-  mocks.mark.mockResolvedValue({ ok: false, error: "This person's account state has changed, or they are already Active. The list has been refreshed." });
+  mocks.mark.mockResolvedValue({ ok: false, error: "This person's account state has changed, or they have already started. The list has been refreshed." });
   render(<NoAccountNeededButton employee={employee} />);
   await userEvent.click(screen.getByRole("button", { name: "No account needed" }));
   await userEvent.click(screen.getByRole("button", { name: "Mark as no account needed" }));
-  expect((await screen.findByRole("alert")).textContent).toMatch(/already Active/);
+  expect((await screen.findByRole("alert")).textContent).toMatch(/already started/);
   expect(screen.getByText("Mark Ellaine Torres as needing no account?")).toBeTruthy();
   expect(mocks.success).not.toHaveBeenCalled();
   expect(mocks.refresh).toHaveBeenCalled();
@@ -53,9 +53,9 @@ it("undoes on one click and re-reads the list; a refusal is shown and the list s
   expect(mocks.undo).toHaveBeenCalledWith(7);
   await waitFor(() => expect(mocks.success).toHaveBeenCalledWith("Ellaine Torres is back to Not requested"));
   expect(mocks.refresh).toHaveBeenCalledTimes(1);
-  mocks.undo.mockResolvedValue({ ok: false, error: "Already Active." });
+  mocks.undo.mockResolvedValue({ ok: false, error: "Already started." });
   await userEvent.click(screen.getByRole("button", { name: "Undo" }));
-  await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Already Active."));
+  await waitFor(() => expect(mocks.error).toHaveBeenCalledWith("Already started."));
   expect(mocks.refresh).toHaveBeenCalledTimes(2);
 });
 

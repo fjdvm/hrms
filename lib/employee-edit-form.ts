@@ -2,8 +2,19 @@ import type { EmployeeDetail, EmployeeSection, GovernmentIds } from "./employees
 import { isAfter, isClockTime } from "./validators/time";
 import { parseWorkingDays } from "./validators/weekdays";
 import { scheduleSummary } from "./work-schedule";
+import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
 
-export type FieldSpec = { name: string; label: string; kind?: "text" | "date" | "number" | "textarea"; required?: boolean; help?: string; placeholder?: string };
+export type FieldSpec = {
+  name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "select"; required?: boolean; help?: string;
+  /** Placeholder text; for a select, the label of its empty choice. */
+  placeholder?: string;
+  /** For a select: its choices, which may depend on the form's other values. */
+  options?: (values: FormValues) => readonly string[];
+  /** Leave the field out of the form, given what the record held when the form opened. */
+  hidden?: (initial: FormValues) => boolean;
+  /** Takes the whole row of the form's grid. */
+  wide?: boolean;
+};
 export type EditSection = EmployeeSection | "governmentIds";
 export type FormValues = Record<string, string>;
 export type FormErrors = Record<string, string>;
@@ -11,8 +22,8 @@ export type FormErrors = Record<string, string>;
 /** The one fixed shift: the same hours on every Working day. All three are set together or all are empty. */
 export const SHIFT_FIELDS = ["shiftStart", "shiftEnd", "workingDays"] as const;
 /**
- * The Work schedule picker holds these in the form beside the fields: the three shift values, and the stored schedule text they summarise.
- * They are not listed in `fields`, so the dialog draws the picker for them instead of three inputs.
+ * The Work schedule picker holds the three shift values in the form beside the fields: they are not listed in `fields`, so the dialog draws
+ * the picker for them instead of three inputs. Its help lines are Figma's.
  */
 export const SCHEDULE_HELP = {
   chips: (preset: string | null) => preset && preset !== "Custom" ? `${preset} · counted from these days. Choose Custom to pick other days.` : "Tap the days this Employee works. The business has no night shifts.",
@@ -29,16 +40,24 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
   personal: { title: "Personal information", fields: [
     { name: "name", label: "Full name", required: true }, { name: "birthday", label: "Birthday", kind: "date" },
     { name: "sex", label: "Sex" }, { name: "civilStatus", label: "Civil status" }, { name: "mobile", label: "Mobile" },
-    { name: "email", label: "Email", required: true }, { name: "homeAddress", label: "Home address", kind: "textarea" },
+    { name: "email", label: "Email", required: true },
+    { name: "addressStreet", label: "House no. and street", wide: true },
+    { name: "addressBarangay", label: "Barangay" },
+    { name: "addressProvince", label: "Province", kind: "select", options: () => PROVINCES, placeholder: "Choose a province" },
+    { name: "addressCity", label: "City / municipality", kind: "select", options: v => PHILIPPINE_PLACES[v.addressProvince] ?? [], placeholder: "Choose a city or municipality" },
+    { name: "addressZip", label: "ZIP code" },
   ] },
   employment: { title: "Employment", effectiveDate: true, notice: NO_SHIFT_NOTICE, noticeWhen: hasNoShift, footnote: "Saved to the employee history.", fields: [
     { name: "position", label: "Position", required: true }, { name: "department", label: "Department", placeholder: "Not set" },
     { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true },
     { name: "startDate", label: "Start date", kind: "date", required: true }, { name: "probationEndDate", label: "Probation ends", kind: "date" },
     { name: "reportsTo", label: "Reports to", required: true },
+    // Onboarding is left only by activation, so the status can be set only once the person has started.
+    { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => !initial.status || initial.status === "Onboarding" },
   ] },
   emergencyContact: { title: "Emergency contact", fields: [
-    { name: "name", label: "Name" }, { name: "relationship", label: "Relationship" }, { name: "mobile", label: "Mobile" },
+    { name: "name", label: "Name" }, { name: "relationship", label: "Relationship", kind: "select", options: () => RELATIONSHIPS, placeholder: "Choose a relationship" },
+    { name: "mobile", label: "Mobile" },
   ] },
   governmentIds: { title: "Government IDs", fields: [
     { name: "sss", label: "SSS number" }, { name: "philhealth", label: "PhilHealth number" },
@@ -50,10 +69,21 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const validDate = (v: string) => DATE.test(v) && new Date(v).toISOString().slice(0, 10) === v;
 
+export const ADDRESS_FIELDS = ["addressStreet", "addressBarangay", "addressProvince", "addressCity", "addressZip"];
+/** The fields a form shows: hidden ones depend on the record as it was when the form opened. */
+export const visibleFields = (section: EditSection, initial: FormValues) => SECTION_FORMS[section].fields.filter(f => !f.hidden?.(initial));
+/** A select's choices, keeping a value saved before the list existed so that editing another field never forces a change. */
+export function selectOptions(field: FieldSpec, values: FormValues, initial: FormValues): string[] {
+  const options = [...(field.options?.(values) ?? [])];
+  const saved = initial[field.name];
+  if (saved && !options.includes(saved) && values[field.name] === saved) options.unshift(saved);
+  return options;
+}
+
 /** Mirrors the server's rules so errors appear inline before a request is sent; the server still has the final say. */
-export function validateSection(section: EditSection, values: FormValues, today: string): FormErrors {
+export function validateSection(section: EditSection, values: FormValues, today: string, initial: FormValues = {}): FormErrors {
   const errors: FormErrors = {};
-  for (const field of SECTION_FORMS[section].fields) {
+  for (const field of visibleFields(section, initial)) {
     const value = (values[field.name] ?? "").trim();
     if (!value) { if (field.required) errors[field.name] = `${field.label.replace(" (₱)", "")} is required.`; continue; }
     if (value.length > (section === "governmentIds" ? 100 : 1000)) errors[field.name] = "Too long.";
@@ -62,6 +92,14 @@ export function validateSection(section: EditSection, values: FormValues, today:
     if (field.name === "mobile" && !/^(09|\+639)\d{9}$/.test(value)) errors[field.name] = "Use 09XXXXXXXXX or +639XXXXXXXXX.";
     if (field.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[field.name] = "Enter a valid email address.";
     if (field.kind === "number" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 2147483647)) errors[field.name] = "Enter a whole peso amount of at least 1.";
+    if (field.name === "addressZip" && !/^\d{4}$/.test(value)) errors[field.name] = "Use the 4-digit ZIP code.";
+    if (field.kind === "select" && field.name !== "relationship" && !selectOptions(field, values, initial).includes(value)) errors[field.name] = `Choose a ${field.label.toLowerCase()}.`;
+    if (field.name === "relationship" && !(RELATIONSHIPS as readonly string[]).includes(value) && value !== initial.relationship) errors[field.name] = "Choose a relationship.";
+  }
+  if (section === "personal") {
+    const province = (values.addressProvince ?? "").trim(), city = (values.addressCity ?? "").trim();
+    if (province && !city) errors.addressCity = "Choose a city or municipality.";
+    if (city && !province) errors.addressProvince = "Choose a province.";
   }
   if (section === "employment") Object.assign(errors, shiftErrors(values));
   const effective = (values.effectiveDate ?? "").trim();
@@ -84,12 +122,17 @@ function shiftErrors(values: FormValues): FormErrors {
   return errors;
 }
 
-/** Only fields the user changed are sent, so history and audit record real changes. Empty optional fields become null. */
+/**
+ * Only fields the user changed are sent, so history and audit record real changes. Empty optional fields become null.
+ * The address goes as a whole when any part of it changed, so the server can check the city against the province.
+ */
 export function sectionPayload(section: EditSection, values: FormValues, initial: FormValues): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
-  for (const field of SECTION_FORMS[section].fields) {
+  const changed = (name: string) => (values[name] ?? "").trim() !== (initial[name] ?? "").trim();
+  const addressChanged = section === "personal" && ADDRESS_FIELDS.some(changed);
+  for (const field of visibleFields(section, initial)) {
     const value = (values[field.name] ?? "").trim();
-    if (section !== "governmentIds" && value === (initial[field.name] ?? "").trim()) continue;
+    if (section !== "governmentIds" && !changed(field.name) && !(addressChanged && ADDRESS_FIELDS.includes(field.name))) continue;
     payload[field.name] = field.kind === "number" ? Number(value) : value || null;
   }
   // The shift travels whole: if any part changed, all three are sent, and three empty values clear it.
@@ -108,11 +151,18 @@ export function sectionPayload(section: EditSection, values: FormValues, initial
 export function initialValues(section: EditSection, employee: EmployeeDetail): FormValues {
   const pick = (source: Record<string, unknown>) => Object.fromEntries(SECTION_FORMS[section].fields.map(f => [f.name, source[f.name] == null ? "" : String(source[f.name])]));
   switch (section) {
-    case "personal": return pick(employee.personal);
+    case "personal": {
+      const { address, homeAddress } = employee.personal;
+      const structured = Object.values(address).some(Boolean);
+      // An address saved before the structured fields lands in the street line, so it is kept until someone tidies it.
+      return pick({ ...employee.personal, addressStreet: structured ? address.street : homeAddress, addressBarangay: address.barangay,
+        addressCity: address.city, addressProvince: address.province, addressZip: address.zip });
+    }
     case "employment": {
       const { employment } = employee;
       const shift = { shiftStart: employment.shiftStart, shiftEnd: employment.shiftEnd, workingDays: employment.workingDays?.join(",") };
-      return { ...pick({ ...employment, employmentType: employee.contract.contractType }), ...Object.fromEntries(Object.entries(shift).map(([k, v]) => [k, v ?? ""])) };
+      // The stored schedule text is not a field of its own any more, but the form keeps it: it is what the card shows until a shift is set.
+      return { ...pick({ ...employment, employmentType: employee.contract.contractType }), schedule: employment.schedule ?? "", ...Object.fromEntries(Object.entries(shift).map(([k, v]) => [k, v ?? ""])) };
     }
     case "emergencyContact": return pick(typeof employee.emergencyContact === "string" ? {} : employee.emergencyContact);
     case "contract": return pick("monthlyPay" in employee.contract ? { monthlyPay: employee.contract.monthlyPay } : {});

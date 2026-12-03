@@ -1,5 +1,6 @@
 import type { EmployeeDetail } from "./employees";
 import { formatOfferDate } from "./offer-view";
+import { PRE_EMPLOYMENT_DOCUMENTS } from "./offer-documents";
 
 export const NOT_PROVIDED = "Not provided yet";
 
@@ -28,6 +29,43 @@ export const submittedCount = (documents: EmployeeDocument[]) => documents.filte
 
 export const validUntilLabel = (date: string) => `Valid until ${formatEmployeeDate(date)}`;
 
+/** Days ahead that count as expiring soon; an expired document counts too. */
+export const EXPIRING_WITHIN_DAYS = 30;
+export const DOCUMENT_FILTERS = ["All", "Submitted", "Missing", "Expiring soon"] as const;
+export type DocumentFilter = (typeof DOCUMENT_FILTERS)[number];
+export const DOCUMENT_SORTS = [
+  { value: "default", label: "Checklist order" },
+  { value: "name", label: "Name (A–Z)" },
+  { value: "uploaded", label: "Upload date (newest)" },
+  { value: "validUntil", label: "Valid until (soonest)" },
+] as const;
+export type DocumentSort = (typeof DOCUMENT_SORTS)[number]["value"];
+
+const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+export const isExpiringSoon = (document: EmployeeDocument, today: string) =>
+  isSubmitted(document) && !!document.validUntil && document.validUntil.slice(0, 10) <= addDays(today, EXPIRING_WITHIN_DAYS);
+
+/** The documents a filter and sort show (today is a Manila date). Missing values sort last; ties keep checklist order. */
+export function viewDocuments(documents: EmployeeDocument[], filter: DocumentFilter, sort: DocumentSort, today: string): EmployeeDocument[] {
+  const keep: Record<DocumentFilter, (d: EmployeeDocument) => boolean> = {
+    All: () => true, Submitted: isSubmitted, Missing: d => !isSubmitted(d), "Expiring soon": d => isExpiringSoon(d, today),
+  };
+  const compare: Record<DocumentSort, (a: EmployeeDocument, b: EmployeeDocument) => number> = {
+    default: () => 0,
+    name: (a, b) => a.label.localeCompare(b.label, "en", { sensitivity: "base" }),
+    uploaded: (a, b) => nullsLast(a.uploadedAt, b.uploadedAt, -1),
+    validUntil: (a, b) => nullsLast(a.validUntil, b.validUntil, 1),
+  };
+  return documents.map((d, i) => [d, i] as const).filter(([d]) => keep[filter](d))
+    .sort(([a, i], [b, j]) => compare[sort](a, b) || i - j).map(([d]) => d);
+}
+function nullsLast(a: string | null, b: string | null, direction: 1 | -1) {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b ? -direction : direction;
+}
+
 /** "Valid until 28 Apr 2027", else the upload date, else a gap. */
 export function documentSummary(document: EmployeeDocument) {
   if (!isSubmitted(document)) return NOT_PROVIDED;
@@ -47,9 +85,12 @@ const FIELD_LABELS: Record<string, string> = {
   position: "Position", department: "Department", branch: "Branch", employmentType: "Employment type", startDate: "Start date",
   probationEndDate: "Probation ends", reportsTo: "Reports to", schedule: "Work schedule", shiftStart: "Shift start", shiftEnd: "Shift end", workingDays: "Working days", relationship: "Relationship",
   sss: "SSS number", philhealth: "PhilHealth number", pagibigMid: "Pag-IBIG MID", tin: "TIN", monthlyPay: "Monthly pay", status: "Status",
-  terms: "Terms",
+  terms: "Terms", addressStreet: "House no. and street", addressBarangay: "Barangay", addressCity: "City / municipality",
+  addressProvince: "Province", addressZip: "ZIP code",
 };
-export const fieldLabel = (field: string) => FIELD_LABELS[field] ?? field;
+/** Document views are audited as "document:<type>"; they read as the document's name. */
+export const fieldLabel = (field: string) => FIELD_LABELS[field]
+  ?? (field.startsWith("document:") ? PRE_EMPLOYMENT_DOCUMENTS.find(d => d.type === field.slice(9))?.label ?? field : field);
 
 /** One audit or history value as text: a gap, a peso amount, a date, "[redacted]" as-is, or the value itself. */
 export function formatChangeValue(field: string, value: unknown): string {

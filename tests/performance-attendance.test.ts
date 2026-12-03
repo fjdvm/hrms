@@ -12,8 +12,8 @@ const staff = { id: "u-ada", name: "Ada Okafor", username: "ada", email: "ada@ex
 const performance = (session: string | undefined = handle) => performanceFor(session, db, () => new Date("2026-12-01T02:00:00Z"));
 let employeeCount = 0;
 
-/** An Active Employee, numbered 2026-001, 2026-002 and so on, with a Mon–Fri shift unless `days` says otherwise. */
-async function employee(name: string, { start = "2026-01-05", days = [1, 2, 3, 4, 5] as number[] | null, status = "Active" } = {}) {
+/** A Regular Employee, numbered 2026-001, 2026-002 and so on, with a Mon–Fri shift unless `days` says otherwise. */
+async function employee(name: string, { start = "2026-01-05", days = [1, 2, 3, 4, 5] as number[] | null, status = "Regular" } = {}) {
   employeeCount += 1;
   const offer = (await db.query<{ id: number }>(`INSERT INTO public.hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
     VALUES ($1, 'Accepted', 19000, $2, 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`, [employeeCount, start])).rows[0].id;

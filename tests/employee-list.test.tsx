@@ -5,11 +5,14 @@ import userEvent from "@testing-library/user-event";
 import { EmployeeBranchFilter } from "@/components/employees/employee-branch-filter";
 import { EmployeeExport } from "@/components/employees/employee-export";
 import { EmployeeSearch } from "@/components/employees/employee-search";
-import { branchFromParam, employeeExportHref, employeesHref, filtersOf, formatEmployeeSubtitle, searchFromParam, tabFromParam } from "@/lib/employee-list-view";
+import { EmployeeList } from "@/components/employees/employee-list";
+import { branchFromParam, employeeExportHref, employeesHref, filtersOf, formatEmployeeSubtitle, searchFromParam, sortFromParam, statusCounts, statusFromParam, viewRows, type EmployeeSort, type StatusFilter } from "@/lib/employee-list-view";
+import type { EmployeeStatus } from "@/lib/employee-fields";
 
 const push = vi.fn();
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace }) }));
+vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
@@ -24,18 +27,34 @@ afterEach(() => {
 
 it("keeps the view in the URL, leaving defaults out", () => {
   expect(employeesHref({})).toBe("/employee-information");
-  expect(employeesHref({ tab: "All" })).toBe("/employee-information");
-  expect(employeesHref({ tab: "Onboarding", branch: "Cainta branch", search: "maria" })).toBe("/employee-information?status=Onboarding&branch=Cainta+branch&q=maria");
-  expect(employeeExportHref({ tab: "Active" })).toBe("/api/employees/export?status=Active");
+  expect(employeesHref({ status: "All", sort: "id" })).toBe("/employee-information");
+  expect(employeesHref({ status: "Onboarding", branch: "Cainta branch", search: "maria", sort: "name" })).toBe("/employee-information?status=Onboarding&branch=Cainta+branch&q=maria&sort=name");
+  expect(employeeExportHref({ status: "Regular", sort: "name" })).toBe("/api/employees/export?status=Regular");
   expect(employeeExportHref({})).toBe("/api/employees/export");
-  expect(tabFromParam("Active")).toBe("Active");
-  expect(tabFromParam("bogus")).toBe("All");
-  expect(tabFromParam(undefined)).toBe("All");
+  expect(statusFromParam("AWOL")).toBe("AWOL");
+  expect(statusFromParam("Active")).toBe("All");
+  expect(statusFromParam(undefined)).toBe("All");
+  expect(sortFromParam("manager")).toBe("manager");
+  expect(sortFromParam("bogus")).toBe("id");
   expect(searchFromParam("  ")).toBeUndefined();
   expect(searchFromParam("x".repeat(500))).toHaveLength(100);
   expect(branchFromParam(" Cainta branch ")).toBe("Cainta branch");
-  expect(filtersOf({ tab: "All" })).toEqual({ status: undefined, branch: undefined, search: undefined });
-  expect(filtersOf({ tab: "Onboarding", branch: "B", search: "s" })).toEqual({ status: "Onboarding", branch: "B", search: "s" });
+  expect(filtersOf({ status: "Regular", sort: "name", branch: "B", search: "s" })).toEqual({ branch: "B", search: "s" });
+});
+
+it("filters by status and sorts in the browser, ties falling back to Employee ID", () => {
+  const r = (employeeNumber: string, name: string, status: EmployeeStatus, startDate: string, manager: string) => ({ employeeNumber, name, status, startDate, manager });
+  const rows = [r("BR-EMP-0003", "carla", "Regular", "2026-01-05", "Zed"), r("BR-EMP-0001", "Ben", "Probationary", "2026-03-01", "ann"),
+    r("BR-EMP-0002", "Ana", "Regular", "2026-03-01", "Ann")];
+  const ids = (status: StatusFilter, sort: EmployeeSort) => viewRows(rows, status, sort).map(x => x.employeeNumber);
+  expect(ids("All", "id")).toEqual(["BR-EMP-0001", "BR-EMP-0002", "BR-EMP-0003"]);
+  expect(ids("All", "name")).toEqual(["BR-EMP-0002", "BR-EMP-0001", "BR-EMP-0003"]);
+  expect(ids("All", "start")).toEqual(["BR-EMP-0001", "BR-EMP-0002", "BR-EMP-0003"]);
+  expect(ids("All", "manager")).toEqual(["BR-EMP-0001", "BR-EMP-0002", "BR-EMP-0003"]);
+  expect(ids("Regular", "name")).toEqual(["BR-EMP-0002", "BR-EMP-0003"]);
+  expect(ids("AWOL", "id")).toEqual([]);
+  expect(rows[0].employeeNumber).toBe("BR-EMP-0003");
+  expect(statusCounts(rows)).toEqual({ All: 3, Onboarding: 0, Probationary: 1, Regular: 2, Resigned: 0, Terminated: 0, AWOL: 0 });
 });
 
 it("words the summary line like the design", () => {
@@ -43,28 +62,28 @@ it("words the summary line like the design", () => {
   expect(formatEmployeeSubtitle({ employees: 1, onboarding: 0, missingDocuments: 0 })).toBe("1 employee · 0 still onboarding · 0 with missing documents");
 });
 
-it("searches after a pause, keeping the tab and Branch, and never on a timer when nothing changed", () => {
+it("searches after a pause, keeping status, sort and Branch, and never on a timer when nothing changed", () => {
   vi.useFakeTimers();
-  render(<EmployeeSearch tab="Active" branch="Cainta branch" search="" />);
+  render(<EmployeeSearch status="Regular" sort="name" branch="Cainta branch" search="" />);
   fireEvent.change(screen.getByRole("textbox", { name: /search employees/i }), { target: { value: "BR-EMP-0001 " } });
   act(() => { vi.advanceTimersByTime(299); });
   expect(replace).not.toHaveBeenCalled();
   act(() => { vi.advanceTimersByTime(2); });
-  expect(replace).toHaveBeenCalledWith("/employee-information?status=Active&branch=Cainta+branch&q=BR-EMP-0001", { scroll: false });
+  expect(replace).toHaveBeenCalledWith("/employee-information?status=Regular&branch=Cainta+branch&q=BR-EMP-0001&sort=name", { scroll: false });
   act(() => { vi.advanceTimersByTime(5000); });
   expect(replace).toHaveBeenCalledTimes(1);
 });
 
 it("does not navigate for the search the URL already shows", () => {
   vi.useFakeTimers();
-  render(<EmployeeSearch tab="All" search="maria" />);
+  render(<EmployeeSearch status="All" search="maria" />);
   act(() => { vi.advanceTimersByTime(1000); });
   expect(replace).not.toHaveBeenCalled();
 });
 
-it("chooses a Branch, keeping the tab and search, or goes back to All branches", async () => {
+it("chooses a Branch, keeping status and search, or goes back to All branches", async () => {
   const user = userEvent.setup();
-  render(<EmployeeBranchFilter tab="Onboarding" search="maria" branch="Cainta branch" options={["Cainta branch", "Main kitchen"]} />);
+  render(<EmployeeBranchFilter status="Onboarding" search="maria" branch="Cainta branch" options={["Cainta branch", "Main kitchen"]} />);
   await user.click(screen.getByRole("button", { name: /filter by branch/i }));
   await user.click(await screen.findByRole("menuitem", { name: "Main kitchen" }));
   expect(push).toHaveBeenCalledWith("/employee-information?status=Onboarding&branch=Main+kitchen&q=maria");
@@ -74,7 +93,7 @@ it("chooses a Branch, keeping the tab and search, or goes back to All branches",
 });
 
 it("shows All branches by default", () => {
-  render(<EmployeeBranchFilter tab="All" options={["Cainta branch"]} />);
+  render(<EmployeeBranchFilter status="All" options={["Cainta branch"]} />);
   expect(screen.getByRole("button", { name: /filter by branch/i }).textContent).toBe("Branch:All branches");
 });
 
@@ -82,9 +101,36 @@ it("exports the current view and says so when the download fails", async () => {
   const user = userEvent.setup();
   const fetchMock = vi.fn().mockResolvedValue(new Response("nope", { status: 503 }));
   vi.stubGlobal("fetch", fetchMock);
-  render(<EmployeeExport tab="Onboarding" branch="Cainta branch" search="maria" />);
+  render(<EmployeeExport status="Onboarding" branch="Cainta branch" search="maria" />);
   await user.click(screen.getByRole("button", { name: /export/i }));
   expect(fetchMock).toHaveBeenCalledWith("/api/employees/export?status=Onboarding&branch=Cainta+branch&q=maria");
   expect((await screen.findByRole("alert")).textContent).toContain("The export could not be downloaded");
   expect((screen.getByRole("button", { name: /export/i }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("filters by status and sorts without a request, mirroring the choice into the URL", async () => {
+  const user = userEvent.setup();
+  const replaceState = vi.spyOn(window.history, "replaceState");
+  const base = { initials: "", email: "x@example.test", position: "Cashier", department: null, branch: "Cainta branch", documentsSubmitted: 7, documentsTotal: 7, documentsMissing: 0, documentsLabel: "7/7 complete" };
+  const rows = [
+    { ...base, id: 1, employeeNumber: "BR-EMP-0001", name: "Maria Santos", manager: "Liza", startDate: "2026-01-01", status: "Onboarding" as const },
+    { ...base, id: 2, employeeNumber: "BR-EMP-0002", name: "Ana Reyes", manager: "Ben", startDate: "2026-02-01", status: "Resigned" as const },
+    { ...base, id: 3, employeeNumber: "BR-EMP-0003", name: "Carlo Cruz", manager: "Ben", startDate: "2026-03-01", status: "Resigned" as const },
+  ];
+  render(<EmployeeList title="Employee information" subtitle="" rows={rows} branches={[]} branch="Cainta branch" initialStatus="All" initialSort="id" />);
+  const names = () => screen.getAllByRole("row").slice(1).map(r => r.querySelector("a")?.textContent);
+  expect(names()).toEqual(["Maria Santos", "Ana Reyes", "Carlo Cruz"]);
+  await user.click(screen.getByRole("button", { name: /filter by status/i }));
+  await user.click(await screen.findByRole("menuitem", { name: /^Resigned/ }));
+  expect(names()).toEqual(["Ana Reyes", "Carlo Cruz"]);
+  expect(replaceState).toHaveBeenLastCalledWith(null, "", "/employee-information?status=Resigned&branch=Cainta+branch");
+  await user.click(screen.getByRole("button", { name: /sort employees/i }));
+  await user.click(await screen.findByRole("menuitem", { name: /start date/i }));
+  expect(names()).toEqual(["Carlo Cruz", "Ana Reyes"]);
+  expect(replaceState).toHaveBeenLastCalledWith(null, "", "/employee-information?status=Resigned&branch=Cainta+branch&sort=start");
+  expect(push).not.toHaveBeenCalled();
+  expect(replace).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: /filter by status/i }));
+  await user.click(await screen.findByRole("menuitem", { name: /^AWOL/ }));
+  expect(screen.getByText("No employees match these filters.")).toBeTruthy();
 });
