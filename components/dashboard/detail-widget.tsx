@@ -14,7 +14,7 @@ export function DetailWidget({ stretch, ...widget }: DetailWidgetData & { stretc
   return (
     <DetailWidgetCard title={widget.label} empty={widget.data === null} stretch={stretch}>
       {widget.id === "headcount-trend" && widget.data && (
-        <HeadcountTrendChart points={widget.data} />
+        <HeadcountTrendChart data={widget.data} />
       )}
       {widget.id === "department-distribution" && widget.data && (
         <DepartmentDonut slices={widget.data} />
