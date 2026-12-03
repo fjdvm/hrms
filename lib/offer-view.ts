@@ -1,3 +1,5 @@
+import { parseWorkingDays } from "./validators/weekdays";
+import { readSchedule } from "./work-schedule";
 import { EMPLOYMENT_TYPES, OFFER_TABS, PROBATION_PERIODS, termsProblems, type OfferDisplayStatus, type OfferTab, type OfferTerms } from "./offer-terms";
 
 export const OFFER_BADGE = {
@@ -23,17 +25,19 @@ export const formatWaiting = (waiting: number) => (waiting === 0 ? "Nothing wait
 export const offerTabFromParam = (value: string | undefined): OfferTab => OFFER_TABS.find((tab) => tab === value) ?? "All";
 export const offersHref = (tab: OfferTab) => (tab === "All" ? "/offers" : `/offers?tab=${tab}`);
 
-export const TERM_FIELDS = ["monthlySalary", "startDate", "employmentType", "schedule", "probation", "reportsTo"] as const;
+export const TERM_FIELDS = ["monthlySalary", "startDate", "employmentType", "workDays", "shiftStart", "shiftEnd", "probation", "reportsTo"] as const;
 export type OfferFormErrors = Partial<Record<(typeof TERM_FIELDS)[number], string>>;
 
 /** Reads the Draft form. The salary is typed as text so a bad entry shows an error instead of vanishing. */
 export function readOfferForm(values: Record<(typeof TERM_FIELDS)[number], string>): { terms?: OfferTerms; errors: OfferFormErrors } {
   const salary = values.monthlySalary.replaceAll(",", "").trim();
+  const { schedule } = readSchedule(values);
   const candidate = {
     monthlySalary: /^\d+$/.test(salary) ? Number(salary) : Number.NaN,
     startDate: values.startDate.trim(),
     employmentType: values.employmentType,
-    schedule: values.schedule,
+    // Unreadable inputs go on as they are, so the shared rules name each one that is wrong.
+    workSchedule: schedule ?? { days: parseWorkingDays(values.workDays), start: values.shiftStart.trim(), end: values.shiftEnd.trim() },
     probation: values.probation,
     reportsTo: values.reportsTo,
   };

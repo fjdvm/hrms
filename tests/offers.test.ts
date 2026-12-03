@@ -10,7 +10,7 @@ let db: PGlite;
 let portal: FakePortal;
 let handle: string;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", schedule: "Mon-Sat, 6 AM-2 PM", probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const names = async (): Promise<string[] | null> => ["Paolo Garcia", "Liza Bautista"];
 const offers = (sessionHandle: string | undefined = handle, staffNames = names) => offersFor(sessionHandle, db, staffNames);
 
@@ -73,10 +73,10 @@ it("offers only Applications at Offer with no Offer yet in the New offer picker"
 
 it("saves a Draft with every term and the branch from the Job Posting", async () => {
   const applicationId = await seed(1);
-  const id = await offers().create(applicationId, { ...terms, schedule: "  Mon-Sat  ", reportsTo: " Paolo Garcia " });
+  const id = await offers().create(applicationId, { ...terms, reportsTo: " Paolo Garcia " });
   expect(await offers().read(id)).toEqual({
     id, applicationId, applicantName: "Applicant 1", applicantEmail: "person1@example.test", role: "Cashier",
-    branch: "Cainta branch", status: "Draft", ...terms, schedule: "Mon-Sat",
+    branch: "Cainta branch", status: "Draft", ...terms, schedule: "Mon–Sat · 6:00 AM – 2:00 PM",
   });
   expect(await offers().candidates()).toEqual([]);
 });
@@ -90,11 +90,11 @@ it("refuses a Draft for an Application not at Offer, with an Offer already, or u
   await expect(offers().create(9999, terms)).rejects.toMatchObject({ reason: "not-found" });
 });
 
-it("rejects terms outside the fixed lists, a past start date and an empty schedule", async () => {
+it("rejects terms outside the fixed lists, a past start date and a missing Work schedule", async () => {
   const id = await seed(1);
   for (const bad of [
     { monthlySalary: 0 }, { monthlySalary: 1.5 }, { startDate: "2020-01-01" }, { startDate: "2099-02-30" },
-    { employmentType: "Intern" }, { probation: "1 month" }, { schedule: "  " }, { reportsTo: "" },
+    { employmentType: "Intern" }, { probation: "1 month" }, { workSchedule: { days: [], start: "06:00", end: "14:00" } }, { reportsTo: "" },
   ]) {
     await expect(offers().create(id, { ...terms, ...bad } as OfferTerms)).rejects.toMatchObject({ reason: "validation" });
   }
@@ -194,7 +194,7 @@ it("queues one offer email to the Applicant carrying every term", async () => {
   const { rows } = await db.query<{ payload: { to: string; body: string } }>(`SELECT payload FROM hrms_offer_emails WHERE offer_id = $1`, [id]);
   expect(rows).toHaveLength(1);
   expect(rows[0].payload.to).toBe("person1@example.test");
-  for (const text of ["19,000", "3 Nov 2099", "Full-time", "Mon-Sat, 6 AM-2 PM", "6 months", "Paolo Garcia", "29 Oct 2099", "Cainta branch"]) {
+  for (const text of ["19,000", "3 Nov 2099", "Full-time", "Mon–Sat · 6:00 AM – 2:00 PM", "6 months", "Paolo Garcia", "29 Oct 2099", "Cainta branch"]) {
     expect(rows[0].payload.body).toContain(text);
   }
 });
