@@ -1,3 +1,4 @@
+import type { EmployeeStatus } from "./employee-fields";
 import { readApplicantDetails, employeeIdsFromDetails } from "./offer-applicant-details";
 import { randomUUID } from "node:crypto";
 import { database, type Database } from "./database";
@@ -86,7 +87,7 @@ export type OfferChecklist = {
 };
 export type EmployeeRecord = {
   id: number; employeeNumber: string; name: string; email: string; position: string; department: string | null;
-  branch: string; startDate: string; status: "Onboarding" | "Active";
+  branch: string; startDate: string; status: EmployeeStatus;
 };
 export type EmployeeList = { rows: EmployeeRecord[]; onboarding: number };
 export type OfferCandidate ={ applicationId: number; applicantName: string; applicantEmail: string; role: string; branch: string };

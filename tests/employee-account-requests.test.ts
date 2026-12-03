@@ -160,7 +160,7 @@ it("treats a malformed Roles and Modules answer from the Portal as unavailable",
 });
 
 it("only requests for people who are still Onboarding, and settles two concurrent sends to exactly one request", async () => {
-  await db.exec(`UPDATE hrms_employees SET status = 'Active' WHERE id = 2`);
+  await db.exec(`UPDATE hrms_employees SET status = 'Regular' WHERE id = 2`);
   await expect(employees().requestAccount(2, input())).rejects.toMatchObject({ reason: "conflict" });
   const results = await Promise.allSettled([employees().requestAccount(1, input()), employees().requestAccount(1, input())]);
   expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);

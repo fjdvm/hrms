@@ -540,7 +540,7 @@ it("a hire appears once in the Employee list as Onboarding, and a repeat hire ad
   const viewer = portal.signIn(staff, ["Employee Information"]);
   const list = await employeesFor(viewer, db).list();
   expect(list.rows.map((r) => [r.name, r.employeeNumber, r.status])).toEqual([["Applicant 1", "BR-EMP-0001", "Onboarding"]]);
-  expect(list.counts).toEqual({ all: 1, active: 0, onboarding: 1 });
+  expect(list.counts).toMatchObject({ all: 1, Onboarding: 1, Probationary: 0, Regular: 0 });
 });
 
 it("stays locked until the offer is Accepted and all seven documents are Submitted", async () => {

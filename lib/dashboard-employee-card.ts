@@ -1,6 +1,6 @@
 import type { CardSpec } from "./dashboard";
 
-/** The Dashboard's Employee counts: every Employee record (Active and Onboarding), how many of those are Onboarding, and the count per Branch (they add up to `total`). */
+/** The Dashboard's Employee counts: every Employee record (Onboarding, Probationary and Regular), how many of those are Onboarding, and the count per Branch (they add up to `total`). */
 export interface EmployeeCounts {
   total: number;
   onboarding: number;

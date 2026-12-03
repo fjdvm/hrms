@@ -128,7 +128,7 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
       <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-sm p-xl text-center text-muted-foreground">
-            <p>{filtered ? "No new hires match these filters." : "No one is onboarding right now. People marked as hired in Offers appear here until they are Active."}</p>
+            <p>{filtered ? "No new hires match these filters." : "No one is onboarding right now. People marked as hired in Offers appear here until they start."}</p>
             {filtered && <Button asChild variant="outline"><Link href="/employee-onboarding">Clear filters</Link></Button>}
           </div>
         ) : (
@@ -136,7 +136,7 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
         )}
         <InfoNote>
           “Request user account” sends the new hire’s details to the admin portal. The admin creates the account and the login details are emailed to the employee. The status here updates automatically.
-          Once their account exists (or no account is needed) and their start date has arrived, they become Active on their own.
+          Once their account exists (or no account is needed) and their start date has arrived, they move to Probationary (or Regular) on their own.
         </InfoNote>
       </Card>
     </>

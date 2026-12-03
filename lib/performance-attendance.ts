@@ -8,6 +8,7 @@ import { PeriodError, type periodsModule } from "./performance-periods";
 import type { AttendanceRow } from "./performance-scoring";
 import { REASON_MAX_LENGTH } from "./performance-attendance-terms";
 import { cleanText, hasControlCharacters } from "./validators/text";
+import { isWorking } from "./employee-fields";
 
 /**
  * Attendance rows, the issues in them, and how HR resolves those issues. One of the small domain modules behind the
@@ -50,7 +51,7 @@ export type AttendancePreview = {
   replacesExisting: number;
   /** Whether the stored rows together with these cover the whole period. */
   coverage: Coverage;
-  /** Active Employees in the period with no stored row and none in this batch. */
+  /** Probationary or Regular Employees in the period with no stored row and none in this batch. */
   employeesWithNoRecords: EmployeeWithoutRecords[];
 };
 export type AttendanceImport = { id: number; fileName: string; sourceRef: string | null; totalRows: number; usableRows: number; rejectedRows: number; importedByName: string; importedAt: string };
@@ -118,7 +119,7 @@ export function attendanceModule(db: Database, periods: ReturnType<typeof period
     const period = await periods.requirePeriod(input.periodId);
     const { batch, employees, usable, rejected } = await check(input.rows);
     const calendar = await periods.listNonWorkingDates({ from: period.start, to: period.end });
-    const roster = employees.filter((employee) => employee.status === "Active" && employee.start <= period.end);
+    const roster = employees.filter((employee) => isWorking(employee.status) && employee.start <= period.end);
 
     const stored = (await db.query<{ employeeId: number; date: string }>(`SELECT employee_id AS "employeeId", date::text AS date FROM public.hrms_performance_attendance WHERE date BETWEEN $1::date AND $2::date`, [period.start, period.end])).rows;
     const inPeriod = usable.filter((row) => row.date >= period.start && row.date <= period.end);

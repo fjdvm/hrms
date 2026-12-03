@@ -10,9 +10,10 @@ vi.mock("next/link", () => ({ default: ({ href, children, ...rest }: { href: str
 import Page from "@/app/(hrms)/employee-information/page";
 
 const row = (over: Record<string, unknown>) => ({ id: 1, employeeNumber: "BR-EMP-0001", name: "Maria Santos", initials: "MS", email: "maria@example.test",
-  position: "Cashier", department: "Retail", branch: "Cainta branch", startDate: "2026-11-10", documentsSubmitted: 7, documentsTotal: 7,
+  position: "Cashier", department: "Retail", branch: "Cainta branch", manager: "Liza Bautista", startDate: "2026-11-10", documentsSubmitted: 7, documentsTotal: 7,
   documentsMissing: 0, documentsLabel: "7/7 complete", status: "Onboarding", ...over });
-const listing = (rows: unknown[]) => ({ rows, counts: { all: 3, active: 1, onboarding: 2 }, summary: { employees: 3, onboarding: 2, missingDocuments: 1 }, branches: ["Cainta branch", "Main kitchen"] });
+const listing = (rows: unknown[]) => ({ rows, counts: {}, summary: { employees: 3, onboarding: 2, missingDocuments: 1 }, branches: ["Cainta branch", "Main kitchen"] });
+const jose = row({ id: 2, employeeNumber: "BR-EMP-0002", name: "Jose Reyes", manager: "Ana Cruz", startDate: "2026-12-01", documentsMissing: 1, documentsSubmitted: 6, documentsLabel: "6/7 · 1 missing", status: "Regular" });
 
 async function html(params: Record<string, string> = {}) {
   const stream = await renderToReadableStream(await Page({ searchParams: Promise.resolve(params) } as never), { onError: () => {} });
@@ -21,15 +22,18 @@ async function html(params: Record<string, string> = {}) {
 }
 beforeEach(() => { state.list.mockReset(); state.fail = false; });
 
-it("shows the title, summary, tabs with counts, rows linking to the detail page, document colours, badges and the real-rule footnote", async () => {
-  state.list.mockResolvedValue(listing([row({}), row({ id: 2, employeeNumber: "BR-EMP-0002", name: "Jose Reyes", documentsMissing: 1, documentsSubmitted: 6, documentsLabel: "6/7 · 1 missing", status: "Active" })]));
+it("shows the title, summary, Status, Branch and Sort dropdowns, the Manager column, rows linking to the detail page, colours, badges and the footnote", async () => {
+  state.list.mockResolvedValue(listing([row({}), jose]));
   const page = await html();
   expect(page).toContain("Employee information");
   expect(page).toContain("3 employees · 2 still onboarding · 1 with missing documents");
-  expect(page).toContain(">All 3<");
-  expect(page).toContain(">Active 1<");
-  expect(page).toContain(">Onboarding 2<");
-  expect(page).toContain("/employee-information?status=Active");
+  expect(page).toContain('aria-label="Filter by status"');
+  expect(page).toContain("Status:<");
+  expect(page).toContain('aria-label="Sort employees"');
+  expect(page).toContain(">Employee ID<");
+  expect(page).toContain(">Manager<");
+  expect(page).toContain("Liza Bautista");
+  expect(page).toContain("Ana Cruz");
   expect(page).toContain('href="/employee-information/1"');
   expect(page).toContain("BR-EMP-0002");
   expect(page).toContain("7/7 complete");
@@ -43,13 +47,21 @@ it("shows the title, summary, tabs with counts, rows linking to the detail page,
   expect(page).not.toContain("checklist");
   expect(page).toContain("All branches");
   expect(page).toContain("Search name or ID");
-  expect(state.list).toHaveBeenCalledWith({ status: undefined, branch: undefined, search: undefined });
+  expect(state.list).toHaveBeenCalledWith({ branch: undefined, search: undefined });
 });
 
-it("passes the tab, Branch and search from the URL, and says when nothing matches", async () => {
-  state.list.mockResolvedValue(listing([]));
-  const page = await html({ status: "Onboarding", branch: "Main kitchen", q: "zzz" });
-  expect(state.list).toHaveBeenCalledWith({ status: "Onboarding", branch: "Main kitchen", search: "zzz" });
+it("asks the server only for Branch and search; status and sort from the URL apply in the page", async () => {
+  state.list.mockResolvedValue(listing([row({}), jose, row({ id: 3, employeeNumber: "BR-EMP-0003", name: "Ana Lim", status: "Regular", startDate: "2026-12-20" })]));
+  const page = await html({ status: "Regular", sort: "start", branch: "Cainta branch", q: "a" });
+  expect(state.list).toHaveBeenCalledWith({ branch: "Cainta branch", search: "a" });
+  expect(page).not.toContain("Maria Santos");
+  expect(page.indexOf("Ana Lim")).toBeLessThan(page.indexOf("Jose Reyes"));
+  expect(page).toContain("Start date (newest)");
+});
+
+it("says when nothing matches, with a way back", async () => {
+  state.list.mockResolvedValue(listing([row({})]));
+  const page = await html({ status: "AWOL", branch: "Main kitchen" });
   expect(page).toContain("No employees match these filters.");
   expect(page).toContain("Clear filters");
   expect(page).toContain("Branch:");

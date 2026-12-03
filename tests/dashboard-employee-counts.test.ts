@@ -37,17 +37,26 @@ async function employee(n: number, status: string, branch = "Antipolo") {
 const totalCard = async (permitted: string[]) =>
   cardRowsFor(permitted, await dashboardSummaryFor(permitted, RANGE, NOW, db), RANGE).flat().find((c) => c.label === "Total Employee");
 
-it("counts Active and Onboarding Employee records, with how many are Onboarding", async () => {
-  await employee(1, "Active");
-  await employee(2, "Active");
+it("counts started (Probationary, Regular) and Onboarding Employee records, with how many are Onboarding", async () => {
+  await employee(1, "Regular");
+  await employee(2, "Regular");
   await employee(3, "Onboarding");
   expect(await employeeCountsSummary(db)).toEqual({ total: 3, onboarding: 1, branches: [{ branch: "Antipolo", count: 3 }] });
   expect(await totalCard(["/dashboard", "/employee-information"])).toMatchObject({ figure: "3", caption: "1 onboarding" });
 });
 
-it("counts only Active Employees with none onboarding", async () => {
-  await employee(1, "Active");
+it("counts only started Employees with none onboarding", async () => {
+  await employee(1, "Regular");
   expect(await totalCard(["/dashboard", "/employee-information"])).toMatchObject({ figure: "1", caption: "0 onboarding" });
+});
+
+it("leaves out people who resigned, were terminated or went AWOL, and counts Probationary like Regular", async () => {
+  await employee(1, "Probationary");
+  await employee(2, "Resigned");
+  await employee(3, "Terminated");
+  await employee(4, "AWOL");
+  await employee(5, "Onboarding");
+  expect(await employeeCountsSummary(db)).toEqual({ total: 2, onboarding: 1, branches: [{ branch: "Antipolo", count: 2 }] });
 });
 
 it("counts no Employee as zero and keeps the card at Nothing to show yet", async () => {
@@ -56,7 +65,7 @@ it("counts no Employee as zero and keeps the card at Nothing to show yet", async
 });
 
 it("reads the Employee counts only for Staff who hold Employee Information", async () => {
-  await employee(1, "Active");
+  await employee(1, "Regular");
   expect((await dashboardSummaryFor(["/dashboard"], RANGE, NOW, db)).employeeCounts).toBeUndefined();
   expect(await totalCard(["/dashboard"])).toBeUndefined();
 });
@@ -69,10 +78,10 @@ const slices = async () => {
   return layoutWidget(summary);
 };
 
-it("counts Employees per Branch, Active and Onboarding alike, adding up to Total Employee, and leaves out a Branch with none", async () => {
-  await employee(1, "Active", "Main Branch");
+it("counts Employees per Branch, started and Onboarding alike, adding up to Total Employee, and leaves out a Branch with none", async () => {
+  await employee(1, "Regular", "Main Branch");
   await employee(2, "Onboarding", "Main Branch");
-  await employee(3, "Active", "Antipolo");
+  await employee(3, "Regular", "Antipolo");
   const summary = await dashboardSummaryFor(["/dashboard", "/employee-information"], RANGE, NOW, db);
   expect(summary.employeeCounts).toEqual({ total: 3, onboarding: 1, branches: [{ branch: "Antipolo", count: 1 }, { branch: "Main Branch", count: 2 }] });
   const data = (await slices())!;

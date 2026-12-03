@@ -42,7 +42,7 @@ export function posAccountsModule(db: Database, now: () => Date, deps: { links: 
     const { rows } = await db.query<Omit<LinkCandidate, "cashier">>(`
       SELECT e.id, e.employee_number AS "employeeNumber", e.full_name AS name, e.position, e.branch,
         (SELECT count(*) FROM public.hrms_pos_account_links k WHERE k.employee_id = e.id AND k.unlinked_at IS NULL)::int AS accounts
-      FROM public.hrms_employees e WHERE e.status = 'Active' ORDER BY e.full_name, e.id LIMIT 1000`);
+      FROM public.hrms_employees e WHERE e.status IN ('Probationary', 'Regular') ORDER BY e.full_name, e.id LIMIT 1000`);
     const cashierIds = await cashiers.cashiersOn(today(), rows.map((row) => row.id));
     return rows.map((row) => ({ ...row, cashier: cashierIds.has(row.id) }));
   }

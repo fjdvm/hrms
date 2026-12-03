@@ -10,7 +10,9 @@ import { EditSectionButton } from "./edit-section";
 import { EmployeeActivity, EmploymentHistory } from "./employee-timeline";
 import { ONBOARDING_ROW_URL, headerSubtitle, submittedCount } from "@/lib/employee-view";
 import { EmployeeTabs } from "./employee-tabs";
-import { Contract, DocumentsCard, DocumentsTable, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
+import { DocumentsTable } from "./employee-documents";
+import { STATUS_BADGE } from "@/lib/employee-list-view";
+import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
 export function EmployeeProfile({ employee, history, activity, training }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode }) {
   const { personal, employment, documents, canEdit } = employee;
@@ -25,7 +27,7 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
         <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:gap-[4px]">
           <div className="flex min-w-0 flex-col items-start gap-[6px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[10px]">
             <h1 className="min-w-0 break-words text-[22px] font-semibold text-[#1f1a2e] sm:text-2xl">{personal.name}</h1>
-            <Badge variant={employment.status === "Onboarding" ? "info" : "success"}>{employment.status}</Badge>
+            <Badge variant={STATUS_BADGE[employment.status]}>{employment.status}</Badge>
           </div>
           <p className="col-span-2 text-[13px] leading-[18px] text-[#6e6680] sm:col-auto sm:text-sm sm:leading-5">{headerSubtitle(employee)}</p>
         </div>

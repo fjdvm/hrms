@@ -59,8 +59,8 @@ export function submitReadiness(facts: ReadinessFacts): SubmitReadiness {
 }
 
 /**
- * Whether an Employee is on a period's roster: Active with a start date on or before the period's end, or already holding a
+ * Whether an Employee is on a period's roster: Probationary or Regular with a start date on or before the period's end, or already holding a
  * saved evaluation in it, whatever later happened to their record. An Onboarding Employee is not on it.
  */
 export const isOnRoster = (employee: { status: string; start: string }, period: { end: string }, hasEvaluation: boolean) =>
-  hasEvaluation || (employee.status === "Active" && employee.start <= period.end);
+  hasEvaluation || ((employee.status === "Probationary" || employee.status === "Regular") && employee.start <= period.end);

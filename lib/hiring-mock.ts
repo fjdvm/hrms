@@ -54,17 +54,17 @@ export type Employee = {
   department: string;
   branch: string;
   startDate: string;
-  status: "Onboarding" | "Active";
+  status: "Onboarding" | "Probationary" | "Regular";
 };
 
 export const EMPLOYEES: Employee[] = [
   { name: "Ellaine Torres", email: "ellaine.torres@gmail.com", employeeId: "BR-EMP-0058", position: "Branch Cashier", department: "Branches", branch: "Cainta branch", startDate: "10 Nov 2026", status: "Onboarding" },
   { name: "Rafael Santiago", email: "raf.santiago@gmail.com", employeeId: "BR-EMP-0057", position: "Delivery Coordinator", department: "Distribution", branch: "Main kitchen", startDate: "3 Nov 2026", status: "Onboarding" },
   { name: "Angelica Ramos", email: "angelica.ramos@gmail.com", employeeId: "BR-EMP-0056", position: "Quality Control Inspector", department: "Production", branch: "Main kitchen", startDate: "3 Nov 2026", status: "Onboarding" },
-  { name: "Noel Garcia", email: "noel.garcia@gmail.com", employeeId: "BR-EMP-0055", position: "Production Staff", department: "Production", branch: "Main kitchen", startDate: "6 Oct 2026", status: "Active" },
-  { name: "Liza Bautista", email: "liza.bautista@brenraphaels.ph", employeeId: "BR-EMP-0031", position: "Production Head", department: "Production", branch: "Main kitchen", startDate: "2 Feb 2024", status: "Active" },
-  { name: "Paolo Garcia", email: "paolo.garcia@brenraphaels.ph", employeeId: "BR-EMP-0024", position: "Branch Head", department: "Branches", branch: "Cainta branch", startDate: "15 Aug 2023", status: "Active" },
-  { name: "Carlo Mendoza", email: "carlo.mendoza@brenraphaels.ph", employeeId: "BR-EMP-0019", position: "Delivery Lead", department: "Distribution", branch: "Main kitchen", startDate: "4 Jan 2023", status: "Active" },
+  { name: "Noel Garcia", email: "noel.garcia@gmail.com", employeeId: "BR-EMP-0055", position: "Production Staff", department: "Production", branch: "Main kitchen", startDate: "6 Oct 2026", status: "Regular" },
+  { name: "Liza Bautista", email: "liza.bautista@brenraphaels.ph", employeeId: "BR-EMP-0031", position: "Production Head", department: "Production", branch: "Main kitchen", startDate: "2 Feb 2024", status: "Regular" },
+  { name: "Paolo Garcia", email: "paolo.garcia@brenraphaels.ph", employeeId: "BR-EMP-0024", position: "Branch Head", department: "Branches", branch: "Cainta branch", startDate: "15 Aug 2023", status: "Regular" },
+  { name: "Carlo Mendoza", email: "carlo.mendoza@brenraphaels.ph", employeeId: "BR-EMP-0019", position: "Delivery Lead", department: "Distribution", branch: "Main kitchen", startDate: "4 Jan 2023", status: "Regular" },
 ];
 
 export const initialsOf = (name: string) =>

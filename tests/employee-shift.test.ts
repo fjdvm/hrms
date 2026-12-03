@@ -51,6 +51,8 @@ it("backfills only the Employees whose schedule is 'Mon-Sat, 6 AM-2 PM' and leav
   const saturday = [await employee("Mon-Sat, 6 AM-2 PM"), await employee("Mon-Sat, 6 AM-2 PM"), await employee("  Mon-Sat, 6 AM-2 PM  ")];
   const others = [await employee("Mon-Fri"), await employee("Mon-Fri"), await employee("Mon-Sat, 8 AM-5 PM")];
   await migration(SHIFT_MIGRATION);
+  // The later migrations too, so today's reads find the columns they expect.
+  for (const name of (await names()).filter((n) => n > SHIFT_MIGRATION)) await migration(name);
 
   for (const id of saturday) {
     expect((await employees().read(id)).employment).toMatchObject({ shiftStart: "06:00", shiftEnd: "14:00", workingDays: [1, 2, 3, 4, 5, 6] });
