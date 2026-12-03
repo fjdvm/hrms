@@ -22,18 +22,18 @@ function drawnOrder(pages: string[]): string[] {
   return [...container.querySelectorAll("[data-drawn]")].map((el) => el.getAttribute("data-drawn")!);
 }
 
-it("draws the hiring cards, then the People block, then the hiring rows, then the rest, for Staff holding every Module", () => {
+it("draws the hiring cards, then the People block with the Upcoming widgets on its right, then the hiring rows, then the rest, for Staff holding every Module", () => {
   expect(drawnOrder(ALL)).toEqual([
-    "Open jobs", "Applicants", "Interviews this week", "Offer acceptance", "Average time to hire",
-    "Total Employee", "Attendance Rate", "recent-activity", "headcount-trend",
+    "Open jobs", "Applicants", "Interviews this week", "Offer acceptance",
+    "Total Employee", "recent-activity", "upcoming-interviews", "upcoming-events",
     "hiring-pipeline", "needs-attention",
-    "applicants-by-job", "applicant-sources", "upcoming-interviews",
-    "branch-distribution", "upcoming-events",
+    "applicants-by-job", "applicant-sources",
+    "branch-distribution",
   ]);
 });
 
 it("keeps the People block above the hiring rows when Staff hold only Employee Information and the hiring Modules", () => {
   const order = drawnOrder(["/dashboard", "/employee-information", "/job-postings", "/applicants", "/interviews", "/offers"]);
-  expect(order.indexOf("headcount-trend")).toBeLessThan(order.indexOf("hiring-pipeline"));
+  expect(order.indexOf("upcoming-interviews")).toBeLessThan(order.indexOf("hiring-pipeline"));
   expect(order.indexOf("Total Employee")).toBeLessThan(order.indexOf("hiring-pipeline"));
 });

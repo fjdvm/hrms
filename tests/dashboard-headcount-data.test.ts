@@ -1,7 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { dashboardLayoutFor, dashboardRange } from "@/lib/dashboard";
+import { dashboardRange, widgetFor } from "@/lib/dashboard";
 import { dashboardSummaryFor } from "@/lib/dashboard-data";
 import type { HeadcountTrendData } from "@/lib/dashboard-headcount";
 
@@ -35,8 +35,8 @@ async function employee(startDate: string, status = "Regular") {
 
 const widget = async (pages: string[], rangeId: string) => {
   const range = dashboardRange(rangeId, NOW);
-  const layout = dashboardLayoutFor(pages, await dashboardSummaryFor(pages, range, NOW, db), range, NOW);
-  return (layout.people?.trend?.data ?? null) as HeadcountTrendData | null;
+  // Headcount Trend is hidden from the layout, so build it directly as it would be for this Staff member.
+  return (widgetFor("headcount-trend", pages, await dashboardSummaryFor(pages, range, NOW, db), NOW)?.data ?? null) as HeadcountTrendData | null;
 };
 
 it("counts by start date whatever the status: before the range, joiners inside it, and those starting later", async () => {

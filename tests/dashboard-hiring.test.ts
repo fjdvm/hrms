@@ -9,6 +9,7 @@ import {
   manilaWeek,
   rangeSearch,
   hiringCardsFor,
+  hiddenCardsFor,
   showsRange,
   type DashboardSummary,
   type ApplicantsByJobData,
@@ -101,14 +102,20 @@ describe("Offer acceptance card", () => {
   });
 });
 
-describe("Average time to hire card", () => {
+describe("Average time to hire card (hidden)", () => {
+  it("is kept off the hiring row", () => {
+    expect(cardRowsFor(HIRING, {}, RANGE)[0].map((c) => c.label)).not.toContain("Average time to hire");
+  });
+
+
   const hires = (current: number | null, previous: number | null): DashboardSummary => ({
     timeToHire: {
       current: { hires: current === null ? 0 : 2, averageDays: current },
       previous: { hires: previous === null ? 0 : 2, averageDays: previous },
     },
   });
-  const card = (summary: DashboardSummary) => hiringCard("Average time to hire", summary);
+  const hidden = (summary: DashboardSummary, range = RANGE) => hiddenCardsFor(HIRING, summary, range).find((c) => c.label === "Average time to hire")!;
+  const card = (summary: DashboardSummary) => hidden(summary);
 
   it("shows the mean rounded to a whole number of days, pluralised", () => {
     expect(card(hires(18, null)).figure).toBe("18 days");
@@ -141,7 +148,7 @@ describe("Average time to hire card", () => {
 
   it("words the comparison for the range's Previous period", () => {
     const year = dashboardRange("year-to-date", NOW);
-    expect(hiringCard("Average time to hire", hires(18, 22), year).comparison?.text).toBe("4 days faster than last year");
+    expect(hidden(hires(18, 22), year).comparison?.text).toBe("4 days faster than last year");
   });
 });
 
@@ -210,7 +217,6 @@ describe("Export", () => {
       "Applicants,132,,+32% vs last month",
       "Interviews this week,6,2 today,",
       "Offer acceptance,91%,10 of 11 offers accepted,+16 pts vs last month",
-      "Average time to hire,,,",
       "",
     ]);
   });
@@ -228,7 +234,7 @@ describe("Export", () => {
 
 describe("Upcoming interviews widget", () => {
   const widget = (pages: string[], upcomingInterviews: DashboardSummary["upcomingInterviews"], now = NOW) =>
-    dashboardLayoutFor(pages, { upcomingInterviews }, RANGE, now).hiringRows.flat().find((w) => w.id === "upcoming-interviews");
+    dashboardLayoutFor(pages, { upcomingInterviews }, RANGE, now).people?.right.find((w) => w.id === "upcoming-interviews");
   const at = (id: number, startsAt: string, name = `Applicant ${id}`) => ({ id, applicantName: name, jobPostingTitle: "Cashier", type: "Online" as const, startsAt });
   const data = (list: DashboardSummary["upcomingInterviews"], now = NOW) => widget(HIRING, list, now)!.data as UpcomingInterviewsData | null;
 
@@ -281,8 +287,8 @@ describe("Upcoming interviews widget", () => {
   it("ignores the Dashboard Range", () => {
     const list = [at(1, "2026-10-28T13:00:00Z")];
     const other = dashboardRange("last-month", NOW);
-    expect(dashboardLayoutFor(HIRING, { upcomingInterviews: list }, other, NOW).hiringRows).toEqual(
-      dashboardLayoutFor(HIRING, { upcomingInterviews: list }, RANGE, NOW).hiringRows,
+    expect(dashboardLayoutFor(HIRING, { upcomingInterviews: list }, other, NOW).people).toEqual(
+      dashboardLayoutFor(HIRING, { upcomingInterviews: list }, RANGE, NOW).people,
     );
   });
 });
@@ -531,9 +537,9 @@ describe("Module access to Dashboard Widgets", () => {
   it("puts each Widget with its owning Module and shows no row to a holder of none", () => {
     expect(ids(["/job-postings"])).toEqual([]);
     expect(ids(["/applicants"])).toEqual([["hiring-pipeline", "needs-attention"], ["applicants-by-job", "applicant-sources"]]);
-    expect(ids(["/interviews"])).toEqual([["hiring-pipeline", "needs-attention"], ["upcoming-interviews"]]);
+    expect(ids(["/interviews"])).toEqual([["hiring-pipeline", "needs-attention"]]);
     expect(ids(["/offers"])).toEqual([["hiring-pipeline", "needs-attention"]]);
-    expect(ids(HIRING)).toEqual([["hiring-pipeline", "needs-attention"], ["applicants-by-job", "applicant-sources", "upcoming-interviews"]]);
+    expect(ids(HIRING)).toEqual([["hiring-pipeline", "needs-attention"], ["applicants-by-job", "applicant-sources"]]);
   });
 
   it("shows the Hiring pipeline lines each holder's Modules own, and nothing hidden can be worked out", () => {
@@ -563,7 +569,7 @@ describe("Module access to Dashboard Widgets", () => {
   });
 
   it("shows Upcoming Events to a holder of Attendance or Training, and to no one else", () => {
-    const events = (pages: string[]) => dashboardLayoutFor(pages, {}, RANGE, NOW).rows.flat().filter((w) => w.id === "upcoming-events").map((w) => [w.id, w.module]);
+    const events = (pages: string[]) => (dashboardLayoutFor(pages, {}, RANGE, NOW).people?.right ?? []).filter((w) => w.id === "upcoming-events").map((w) => [w.id, w.module]);
     expect(events(["/training"])).toEqual([["upcoming-events", null]]);
     expect(events(["/attendance"])).toEqual([["upcoming-events", null]]);
     expect(events(["/dashboard"])).toEqual([]);
@@ -582,7 +588,7 @@ describe("the Dashboard Range selector", () => {
 
   it("stays away when everything drawn ignores the range", () => {
     expect(range(["/job-postings"])).toBe(false); // Open jobs only
-    expect(range(["/dashboard"])).toBe(false); // Attendance Rate and Upcoming Events
+    expect(range(["/dashboard"])).toBe(false); // nothing drawn
     expect(range(["/dashboard", "/employee-information"])).toBe(false);
     expect(range([])).toBe(false);
   });
@@ -590,7 +596,7 @@ describe("the Dashboard Range selector", () => {
 
 describe("the Export", () => {
   it("writes only the hiring cards the Staff member may see", () => {
-    expect(hiringCardsFor(["/job-postings", "/offers"], {}, RANGE).map((c) => c.label)).toEqual(["Open jobs", "Offer acceptance", "Average time to hire"]);
+    expect(hiringCardsFor(["/job-postings", "/offers"], {}, RANGE).map((c) => c.label)).toEqual(["Open jobs", "Offer acceptance"]);
     expect(hiringCardsFor(["/dashboard", "/employee-information"], {}, RANGE)).toEqual([]);
   });
 });

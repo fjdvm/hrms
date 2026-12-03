@@ -64,7 +64,6 @@ it("fills the summary with every hiring figure for Staff who hold every hiring M
     interviews: { thisWeek: 0, today: 0 },
     upcomingInterviews: [],
     offers: { current: { accepted: 0, decided: 0 }, previous: { accepted: 0, decided: 0 } },
-    timeToHire: { current: { hires: 0, averageDays: null }, previous: { hires: 0, averageDays: null } },
   });
 });
 
@@ -79,9 +78,9 @@ it("reads only what each Module owns: a Job Postings holder gets Open jobs and n
 });
 
 it.each([
-  ["/applicants", ["applicantSources", "applicants", "applicantsByJob", "hiringPipeline", "needsAttention", "timeToHire"]],
+  ["/applicants", ["applicantSources", "applicants", "applicantsByJob", "hiringPipeline", "needsAttention"]],
   ["/interviews", ["hiringPipeline", "interviews", "needsAttention", "upcomingInterviews"]],
-  ["/offers", ["hiringPipeline", "needsAttention", "offers", "timeToHire"]],
+  ["/offers", ["hiringPipeline", "needsAttention", "offers"]],
 ])("reads for a %s holder only the figures its Module feeds", async (page, keys) => {
   expect(Object.keys(await dashboardSummaryFor(["/dashboard", page], RANGE, NOW, db)).sort()).toEqual(keys);
 });
