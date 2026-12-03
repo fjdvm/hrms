@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardRowsFor, compare, dashboardRange, dashboardLayoutFor, parseRangeId, type DashboardSummary, type UpcomingEvent } from "@/lib/dashboard";
+import { cardRowsFor, compare, dashboardRange, dashboardLayoutFor, hiddenCardsFor, parseRangeId, type DashboardSummary, type UpcomingEvent } from "@/lib/dashboard";
 
 const RANGE = dashboardRange(undefined, new Date("2026-10-28T12:05:00Z"));
 
@@ -13,8 +13,8 @@ const rowLabels = (pages: string[]) => cardRows(pages).map((row) => row.map((c) 
 describe("Key Summary Cards", () => {
   it("put the hiring cards in their own row above the existing cards, in fixed order", () => {
     expect(rowLabels([...ALL].reverse())).toEqual([
-      ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance", "Average time to hire"],
-      ["Total Employee", "Attendance Rate"],
+      ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance"],
+      ["Total Employee"],
     ]);
   });
 
@@ -24,11 +24,11 @@ describe("Key Summary Cards", () => {
 
   it("only include rows and cards whose Module is held", () => {
     expect(rowLabels(["/employee-information"])).toEqual([["Total Employee"]]);
-    expect(rowLabels(["/dashboard", "/employee-information"])).toEqual([["Total Employee", "Attendance Rate"]]);
+    expect(rowLabels(["/dashboard", "/employee-information"])).toEqual([["Total Employee"]]);
     expect(rowLabels(["/job-postings"])).toEqual([["Open jobs"]]);
-    expect(rowLabels(["/applicants"])).toEqual([["Applicants", "Average time to hire"]]);
+    expect(rowLabels(["/applicants"])).toEqual([["Applicants"]]);
     expect(rowLabels(["/interviews"])).toEqual([["Interviews this week"]]);
-    expect(rowLabels(["/offers"])).toEqual([["Offer acceptance", "Average time to hire"]]);
+    expect(rowLabels(["/offers"])).toEqual([["Offer acceptance"]]);
   });
 
   it("gate each hiring card by its own Module", () => {
@@ -38,21 +38,22 @@ describe("Key Summary Cards", () => {
       Applicants: "Applications",
       "Interviews this week": "Interviews",
       "Offer acceptance": "Offers",
-      "Average time to hire": null,
       "Total Employee": "Employee Information",
-      "Attendance Rate": null,
     });
   });
 
-  it("show Average time to hire to a holder of Applications or Offers, and to no one else", () => {
-    for (const page of ["/applicants", "/offers"]) expect(labels([page])).toContain("Average time to hire");
-    for (const page of ["/job-postings", "/interviews", "/employee-information"]) expect(labels([page])).not.toContain("Average time to hire");
+  it("keep Average time to hire and Attendance Rate off the Dashboard", () => {
+    expect(labels(ALL)).not.toContain("Average time to hire");
+    expect(labels(ALL)).not.toContain("Attendance Rate");
+    expect(cardRowsFor(["/dashboard"], {}, RANGE)).toEqual([]);
   });
 
-  it("show Attendance Rate, which has no owning Module, to every Dashboard holder and to no one else", () => {
-    expect(labels(["/dashboard"])).toEqual(["Attendance Rate"]);
-    expect(cards(["/dashboard"])[0]).toMatchObject({ figure: null, caption: null, comparison: null });
-    expect(labels(["/job-postings", "/applicants"])).not.toContain("Attendance Rate");
+  it("still define the hidden cards for their audiences: Average time to hire for Applications or Offers, Attendance Rate for every Dashboard holder", () => {
+    const hidden = (pages: string[]) => hiddenCardsFor(pages, {}, RANGE).map((c) => c.label);
+    expect(hidden(ALL)).toEqual(["Average time to hire", "Attendance Rate"]);
+    for (const page of ["/applicants", "/offers"]) expect(hidden([page])).toEqual(["Average time to hire"]);
+    expect(hidden(["/job-postings", "/interviews", "/employee-information"])).toEqual([]);
+    expect(hidden(["/dashboard"])).toEqual(["Attendance Rate"]);
   });
 
   it("are empty when none of the owning Modules is held, ignoring unknown addresses", () => {
@@ -60,8 +61,8 @@ describe("Key Summary Cards", () => {
   });
 
   it("have no figure or caption when their data is missing", () => {
-    expect(cards(ALL).map((c) => c.figure)).toEqual(Array(7).fill(null));
-    expect(cards(ALL).map((c) => c.caption)).toEqual(Array(7).fill(null));
+    expect(cards(ALL).map((c) => c.figure)).toEqual(Array(5).fill(null));
+    expect(cards(ALL).map((c) => c.caption)).toEqual(Array(5).fill(null));
   });
 
   it("derive the Total Employee figure from the Employee count", () => {
@@ -89,16 +90,18 @@ describe("Key Summary Cards", () => {
     expect(open).toMatchObject({ figure: null, caption: null });
   });
 
+  const attendance = (summary: DashboardSummary) => hiddenCardsFor(ALL, summary, RANGE).find((c) => c.label === "Attendance Rate")!;
+
   it("round Attendance Rate to a whole percent", () => {
-    const rate = (present: number, expected: number) =>
-      cards(ALL, { attendanceRate: { present, expected } }).find((c) => c.label === "Attendance Rate")?.figure;
+    const rate = (present: number, expected: number) => attendance({ attendanceRate: { present, expected } }).figure;
     expect(rate(2, 3)).toBe("67%");
     expect(rate(1, 3)).toBe("33%");
     expect(rate(5, 5)).toBe("100%");
   });
 
   it("show no Attendance Rate figure when nobody is expected", () => {
-    expect(cards(ALL, { attendanceRate: { present: 0, expected: 0 } }).find((c) => c.label === "Attendance Rate")?.figure).toBeNull();
+    expect(attendance({ attendanceRate: { present: 0, expected: 0 } }).figure).toBeNull();
+    expect(attendance({})).toMatchObject({ figure: null, caption: null, comparison: null });
   });
 });
 
@@ -107,7 +110,7 @@ const NOW = new Date(2026, 9, 27, 12); // 27 Oct 2026
 const layout = (pages: string[], summary: DashboardSummary = {}) => dashboardLayoutFor(pages, summary, RANGE, NOW);
 const widgetData = (pages: string[], id: string, summary: DashboardSummary = {}) => {
   const { people, rows, hiringRows } = layout(pages, summary);
-  return [people?.left?.activity, people?.trend, ...hiringRows.flat(), ...rows.flat()].find((w) => w?.id === id)?.data;
+  return [people?.left?.activity, ...(people?.right ?? []), ...hiringRows.flat(), ...rows.flat()].find((w) => w?.id === id)?.data;
 };
 
 describe("Dashboard layout", () => {
@@ -118,19 +121,25 @@ describe("Dashboard layout", () => {
       hiring: l.hiringCards.map((c) => c.label),
       leftCards: l.people?.left?.cards.map((c) => c.label) ?? null,
       activity: l.people?.left?.activity?.label ?? null,
-      trend: l.people?.trend?.label ?? null,
+      right: l.people?.right.map((w) => w.label) ?? null,
       rows: l.rows.map((row) => labelsOf(row)),
     };
   };
 
-  it("places everything for Staff holding every Module", () => {
+  it("places everything for Staff holding every Module, the Upcoming widgets stacked on the right of the People block", () => {
     expect(shape(ALL)).toEqual({
-      hiring: ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance", "Average time to hire"],
-      leftCards: ["Total Employee", "Attendance Rate"],
+      hiring: ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance"],
+      leftCards: ["Total Employee"],
       activity: "Recent Activity",
-      trend: "Headcount Trend",
-      rows: [["Branch Distribution", "Upcoming Events"]],
+      right: ["Upcoming interviews", "Upcoming Events"],
+      rows: [["Branch Distribution"]],
     });
+  });
+
+  it("never places Headcount Trend", () => {
+    const l = layout(ALL);
+    const ids = [l.people?.left?.activity, ...(l.people?.right ?? []), ...l.hiringRows.flat(), ...l.rows.flat()].map((w) => w?.id);
+    expect(ids).not.toContain("headcount-trend");
   });
 
   it("keeps the left block's Total Employee card and Recent Activity with only Employee Information", () => {
@@ -138,23 +147,17 @@ describe("Dashboard layout", () => {
       hiring: [],
       leftCards: ["Total Employee"],
       activity: "Recent Activity",
-      trend: "Headcount Trend",
+      right: [],
       rows: [["Branch Distribution"]],
     });
   });
 
-  it("leaves a lone Attendance Rate card as the left block, with no Headcount Trend and no rows, with only the Dashboard", () => {
-    expect(shape(["/dashboard"])).toEqual({
-      hiring: [],
-      leftCards: ["Attendance Rate"],
-      activity: null,
-      trend: null,
-      rows: [],
-    });
+  it("shows nothing with only the Dashboard, now that Attendance Rate is hidden", () => {
+    expect(layout(["/dashboard"])).toEqual({ hiringCards: [], hiringRows: [], people: null, rows: [] });
   });
 
-  it("shows Upcoming Events, with no other Widget, to a Training holder", () => {
-    expect(shape(["/dashboard", "/training"]).rows).toEqual([["Upcoming Events"]]);
+  it("shows Upcoming Events alone in the People block to a Training holder", () => {
+    expect(shape(["/dashboard", "/training"])).toMatchObject({ leftCards: null, right: ["Upcoming Events"], rows: [] });
   });
 
   it("has no People block and no rows with only Job Postings", () => {
@@ -171,7 +174,7 @@ describe("Dashboard layout", () => {
 
   it("has no data without a supply from their Module", () => {
     const l = layout(ALL);
-    expect([l.people?.left?.activity?.data, l.people?.trend?.data, ...l.rows.flat().map((w) => w.data)]).toEqual([null, null, null, null]);
+    expect([l.people?.left?.activity?.data, ...(l.people?.right ?? []).map((w) => w.data), ...l.rows.flat().map((w) => w.data)]).toEqual([null, null, null, null]);
   });
 });
 
@@ -269,7 +272,7 @@ describe("Upcoming Events across Modules", () => {
 
   it("shows Nothing to show yet (null data) to a holder with no items in the next 30 days", () => {
     expect(widgetData(["/dashboard", "/training"], "upcoming-events", { upcomingEvents: [training("far", "2027-03-01", "09:00")] })).toBeNull();
-    expect(layout(["/dashboard", "/training"]).rows.flat()[0]).toMatchObject({ id: "upcoming-events", data: null });
+    expect(layout(["/dashboard", "/training"]).people?.right[0]).toMatchObject({ id: "upcoming-events", data: null });
   });
 
   it("keeps the 30-day window and the limit of 10 for Trainings too", () => {

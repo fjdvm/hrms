@@ -322,6 +322,8 @@ export interface CardSpec {
   comparison?: (summary: DashboardSummary, range: DashboardRange) => Comparison | null;
   /** Set when the Dashboard Range changes the card. */
   rangeDependent?: true;
+  /** Set to keep the card defined but off the Dashboard (and out of the Export). */
+  hidden?: true;
 }
 
 /** "vs last month" as the tail of "4 days faster than last month". */
@@ -403,6 +405,7 @@ const CARDS: readonly CardSpec[] = [
     figure: ({ timeToHire: d }) => (d && d.current.averageDays !== null ? plural(Math.round(d.current.averageDays), "day") : null),
     comparison: ({ timeToHire: d }, range) => (d ? compareHireTimes(d, range.previous.wording) : null),
     rangeDependent: true,
+    hidden: true,
   },
   TOTAL_EMPLOYEE_CARD,
   {
@@ -412,6 +415,7 @@ const CARDS: readonly CardSpec[] = [
     row: "people",
     figure: ({ attendanceRate: d }) =>
       d && d.expected > 0 ? `${Math.round((d.present / d.expected) * 100)}%` : null,
+    hidden: true,
   },
 ];
 
@@ -436,15 +440,22 @@ function cardsInRow(
   summary: DashboardSummary,
   range: DashboardRange,
 ): KeySummaryCard[] {
-  return CARDS.filter((c) => c.row === row && sees(c.audience, permittedPages)).map((c) => ({
-    label: c.label,
-    module: c.module,
-    figure: c.figure(summary),
-    caption: c.caption?.(summary) ?? null,
-    comparison: c.comparison?.(summary, range) ?? null,
-    rangeDependent: c.rangeDependent ?? false,
-  }));
+  return CARDS.filter((c) => c.row === row && !c.hidden && sees(c.audience, permittedPages)).map((c) => toCard(c, summary, range));
 }
+
+/** The cards kept defined but off the Dashboard (Average time to hire, Attendance Rate), as they would show to this Staff member. */
+export function hiddenCardsFor(permittedPages: readonly string[], summary: DashboardSummary, range: DashboardRange): KeySummaryCard[] {
+  return CARDS.filter((c) => c.hidden && sees(c.audience, permittedPages)).map((c) => toCard(c, summary, range));
+}
+
+const toCard = (c: CardSpec, summary: DashboardSummary, range: DashboardRange): KeySummaryCard => ({
+  label: c.label,
+  module: c.module,
+  figure: c.figure(summary),
+  caption: c.caption?.(summary) ?? null,
+  comparison: c.comparison?.(summary, range) ?? null,
+  rangeDependent: c.rangeDependent ?? false,
+});
 
 /** The current Monday-to-Sunday week and today, as Manila days: query `starts_at >= from AND starts_at < to`. Pure: `now` is passed in. */
 export function manilaWeek(now: Date): { week: { from: Date; to: Date }; today: { from: Date; to: Date } } {
@@ -907,7 +918,8 @@ const DETAIL_WIDGETS: readonly DetailWidgetSpec[] = [
   },
 ];
 
-const widgetFor = (
+/** A Detail Widget built for this Staff member, or null outside its audience; also reaches Headcount Trend, which the layout does not place. */
+export const widgetFor = (
   id: DetailWidget["id"],
   permittedPages: readonly string[],
   summary: DashboardSummary,
@@ -919,7 +931,7 @@ const widgetFor = (
 
 /** The left half of the People block: its cards side by side, Recent Activity below. */
 export interface PeopleLeft {
-  /** Total Employee and Attendance Rate; a lone card spans both columns. */
+  /** Total Employee (Attendance Rate is hidden); a lone card spans both columns. */
   cards: KeySummaryCard[];
   activity: DetailWidget | null;
 }
@@ -928,17 +940,20 @@ export interface PeopleLeft {
 export interface DashboardLayout {
   /** Row 1: the hiring cards. */
   hiringCards: KeySummaryCard[];
-  /** The People block: `left` and `trend` side by side (2 and 3 of five columns) from `xl`; whichever is alone takes the full width. Null when both are absent. */
-  people: { left: PeopleLeft | null; trend: DetailWidget | null } | null;
+  /**
+   * The People block: `left` and `right` side by side (2 and 3 of five columns) from `xl`; whichever is alone takes the full width.
+   * `right` stacks Upcoming interviews over Upcoming Events. Null when both are absent.
+   */
+  people: { left: PeopleLeft | null; right: DetailWidget[] } | null;
   /** Rows of hiring Detail Widgets under the People block; each Widget only for the Staff member's Modules, a row with none left out. */
   hiringRows: DetailWidget[][];
-  /** Rows of Detail Widgets below: Branch Distribution | Upcoming Events, half and half, a lone one full width. */
+  /** Rows of Detail Widgets below: Branch Distribution, full width. */
   rows: DetailWidget[][];
 }
 
 /** Whether anything drawn changes with the Dashboard Range: the selector shows exactly then. */
 export function showsRange(layout: DashboardLayout): boolean {
-  const widgets = [layout.people?.left?.activity, layout.people?.trend, ...layout.hiringRows.flat(), ...layout.rows.flat()];
+  const widgets = [layout.people?.left?.activity, ...(layout.people?.right ?? []), ...layout.hiringRows.flat(), ...layout.rows.flat()];
   return [...layout.hiringCards, ...(layout.people?.left?.cards ?? [])].some((c) => c.rangeDependent) || widgets.some((w) => w?.rangeDependent);
 }
 
@@ -948,7 +963,7 @@ export const hiringCardsFor = (permittedPages: readonly string[], summary: Dashb
 
 /**
  * The Dashboard layout from the Modules a Staff member holds: hiring cards, the People block, then the
- * Detail Widget rows. Pure: every Module combination is decided here, so the page only draws it.
+ * Detail Widget rows. Headcount Trend is defined but not placed. Pure: every Module combination is decided here, so the page only draws it.
  */
 export function dashboardLayoutFor(
   permittedPages: readonly string[],
@@ -958,12 +973,12 @@ export function dashboardLayoutFor(
 ): DashboardLayout {
   const peopleCards = cardsInRow("people", permittedPages, summary, range);
   const activity = widgetFor("recent-activity", permittedPages, summary, now);
-  const trend = widgetFor("headcount-trend", permittedPages, summary, now);
   const left = peopleCards.length > 0 || activity ? { cards: peopleCards, activity } : null;
-  const bottom = [
-    widgetFor("branch-distribution", permittedPages, summary, now),
-    widgetFor("upcoming-events", permittedPages, summary, now),
-  ].filter((w): w is DetailWidget => w !== null);
+  const interviews: DetailWidget | null = permittedPages.includes("/interviews")
+    ? { id: "upcoming-interviews", label: "Upcoming interviews", module: "Interviews", data: upcomingInterviews(summary, now) }
+    : null;
+  const right = [interviews, widgetFor("upcoming-events", permittedPages, summary, now)].filter((w): w is DetailWidget => w !== null);
+  const branches = widgetFor("branch-distribution", permittedPages, summary, now);
 
   // Hiring pipeline and Needs attention are cross-cutting: any hiring Module shows them, line by line.
   const crossCutting = sees(HIRING_PAGES, permittedPages);
@@ -976,7 +991,6 @@ export function dashboardLayoutFor(
       [
         permittedPages.includes("/applicants") && { id: "applicants-by-job", label: "Applicants by job", module: "Applications", rangeDependent: true, data: applicantsByJob(summary, range) },
         permittedPages.includes("/applicants") && { id: "applicant-sources", label: "Where applicants come from", module: "Applications", rangeDependent: true, data: applicantSources(summary) },
-        permittedPages.includes("/interviews") && { id: "upcoming-interviews", label: "Upcoming interviews", module: "Interviews", data: upcomingInterviews(summary, now) },
       ],
     ] as (DetailWidget | false)[][]
   )
@@ -986,7 +1000,7 @@ export function dashboardLayoutFor(
   return {
     hiringCards: cardsInRow("hiring", permittedPages, summary, range),
     hiringRows,
-    people: left || trend ? { left, trend } : null,
-    rows: bottom.length > 0 ? [bottom] : [],
+    people: left || right.length > 0 ? { left, right } : null,
+    rows: branches ? [[branches]] : [],
   };
 }

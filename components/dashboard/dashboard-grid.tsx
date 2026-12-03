@@ -18,25 +18,27 @@ export function DashboardGrid({
 }) {
   const { hiringCards, hiringRows, people, rows } = layout;
   const left = people?.left ?? null;
-  const trend = people?.trend ?? null;
+  const right = people?.right ?? [];
 
   return (
     <>
       {hiringCards.length > 0 && (
-        <div className="grid gap-md sm:grid-cols-2 xl:grid-cols-5">{hiringCards.map(card)}</div>
+        <div className="grid gap-md sm:grid-cols-2 xl:grid-cols-4">{hiringCards.map(card)}</div>
       )}
       {people && (
         <div className="grid gap-md xl:grid-cols-5">
           {left && (
-            <div className={`grid content-start gap-md xl:grid-rows-[auto_1fr] ${trend ? "xl:col-span-2" : "xl:col-span-5"}`}>
+            <div className={`grid content-start gap-md xl:grid-rows-[auto_1fr] ${right.length > 0 ? "xl:col-span-2" : "xl:col-span-5"}`}>
               {left.cards.length > 0 && (
                 <div className={left.cards.length > 1 ? "grid gap-md sm:grid-cols-2" : "grid gap-md"}>{left.cards.map(card)}</div>
               )}
               {left.activity && widget(left.activity, true)}
             </div>
           )}
-          {trend && (
-            <div className={`grid ${left ? "xl:col-span-3" : "xl:col-span-5"}`}>{widget(trend, true)}</div>
+          {right.length > 0 && (
+            <div className={`grid gap-md ${right.length > 1 ? "xl:grid-rows-2" : ""} ${left ? "xl:col-span-3" : "xl:col-span-5"}`}>
+              {right.map((w) => widget(w, true))}
+            </div>
           )}
         </div>
       )}

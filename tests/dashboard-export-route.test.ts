@@ -62,7 +62,6 @@ it("returns a CSV with one row per hiring card, matching the page for the same r
     "Applicants,1,,No change vs last month",
     "Interviews this week,0,None today,",
     "Offer acceptance,,,",
-    "Average time to hire,,,",
     "",
   ]);
 });
