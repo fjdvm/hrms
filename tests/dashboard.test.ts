@@ -175,54 +175,6 @@ describe("Dashboard layout", () => {
   });
 });
 
-describe("Headcount Trend", () => {
-  const trend = (summary: DashboardSummary) =>
-    widgetData(["/employee-information"], "headcount-trend", summary) as
-      | { month: string; total: number | null }[]
-      | null;
-
-  it("covers the last 12 months ending this month", () => {
-    const t = trend({ employeeCounts: { total: 1, onboarding: 0 } })!;
-    expect(t).toHaveLength(12);
-    expect(t[0].month).toBe("2025-11");
-    expect(t[11].month).toBe("2026-10");
-  });
-
-  it("ends on today's Total Employee figure", () => {
-    const t = trend({
-      employeeCounts: { total: 15, onboarding: 0 },
-      headcountHistory: [{ month: "2026-10", total: 99 }],
-    })!;
-    expect(t[11].total).toBe(15);
-  });
-
-  it("leaves months without data as gaps, not zero", () => {
-    const t = trend({
-      employeeCounts: { total: 5, onboarding: 0 },
-      headcountHistory: [{ month: "2026-08", total: 4 }],
-    })!;
-    expect(t.map((p) => p.total)).toEqual([
-      null, null, null, null, null, null, null, null, null, 4, null, 5,
-    ]);
-  });
-
-  it("is absent when there is no data at all", () => {
-    expect(trend({})).toBeNull();
-  });
-
-  it("leaves the current month a gap when only history has it, so it never disagrees with the card", () => {
-    const t = trend({ headcountHistory: [{ month: "2026-10", total: 99 }, { month: "2026-09", total: 7 }] })!;
-    expect(t[11].total).toBeNull();
-    expect(t[10].total).toBe(7);
-  });
-
-  it("ends on the figure the Total Employee card shows", () => {
-    const summary = { employeeCounts: { total: 13, onboarding: 0 } };
-    const [card] = cards(["/employee-information"], summary);
-    expect(String(trend(summary)!.at(-1)!.total)).toBe(card.figure);
-  });
-});
-
 describe("Department Distribution", () => {
   const slices = (summary: DashboardSummary) =>
     widgetData(["/employee-information"], "department-distribution", summary) as

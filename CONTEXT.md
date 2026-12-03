@@ -207,7 +207,8 @@ A kind of Widget that shows more than one headline figure, such as a chart or a 
 _Avoid_: Panel, tile
 
 **Headcount Trend**:
-A kind of Widget, owned by Employee Information, that charts how the Total Employee figure changed over time.
+A Detail Widget, owned by Employee Information, that shows how the number of Employees changed over the Dashboard Range. People are counted by start date, whatever their status: **Starting headcount** is Employees whose start date is before the range, **Joiners** start inside it, **Ending headcount** is Starting plus Joiners, and **Net change** is Ending minus Starting. An Employee hired but starting after the range is not counted, and the widget says how many are "starting later". **Leavers** reads "Not tracked yet", never 0, until leaving is recorded. Six monthly bars show the Ending headcount for each of the last six Manila months, the current month (counted to today) the strong one. Staff who cannot see the Dashboard Range selector get This month. Its headline says whether headcount grew, shrank or held. Unlike Total Employee, which counts Active and Onboarding Employee records today, it counts by start date.
+_Avoid_: Total Employee trend
 
 **Department Distribution**:
 A kind of Widget, owned by Employee Information, that shows how the company's employees split across departments.

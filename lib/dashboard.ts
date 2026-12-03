@@ -3,6 +3,7 @@ import { applicantsHref } from "@/lib/application-view";
 import { offersHref } from "@/lib/offer-view";
 import type { Module } from "@/lib/modules";
 import { TOTAL_EMPLOYEE_CARD, type EmployeeCounts } from "@/lib/dashboard-employee-card";
+import { buildHeadcountTrend, type HeadcountCounts, type HeadcountTrendData } from "@/lib/dashboard-headcount";
 
 /** Data each owning Module supplies for its Key Summary Cards. Absent until the Module has data. */
 export interface DashboardSummary {
@@ -29,8 +30,8 @@ export interface DashboardSummary {
   /** Applications Hired in the range and in its Previous period, with the mean whole days from applying to being Hired (null with no hires). */
   timeToHire?: { current: HireTimes; previous: HireTimes };
   attendanceRate?: { present: number; expected: number };
-  /** Month-end Total Employee figures, `month` as "YYYY-MM". The current month is taken from `employeeCounts`. */
-  headcountHistory?: { month: string; total: number }[];
+  /** Employee counts by start date for Headcount Trend (see dashboard-headcount.ts). */
+  headcount?: HeadcountCounts;
   /** Employee count per department; a null department means the employee has none. */
   departmentCounts?: { department: string | null; count: number }[];
   recentActivity?: ActivityEvent[];
@@ -308,7 +309,7 @@ const sees = (audience: Audience, permittedPages: readonly string[]) =>
   audience === "everyone" ? permittedPages.includes("/dashboard") : audience.some((href) => permittedPages.includes(href));
 
 /** The cross-cutting hiring Widgets show to a holder of any of these Modules, each line gated by its own. */
-const HIRING_PAGES = ["/applicants", "/interviews", "/offers"] as const;
+export const HIRING_PAGES = ["/applicants", "/interviews", "/offers"] as const;
 
 export interface CardSpec {
   label: string;
@@ -478,11 +479,6 @@ export function exportFileName(range: DashboardRange): string {
   return `dashboard-hiring-${range.start}_to_${range.end}.csv`;
 }
 
-export interface HeadcountPoint {
-  month: string;
-  total: number | null;
-}
-
 export interface DepartmentSlice {
   department: string;
   count: number;
@@ -610,14 +606,13 @@ export type DetailWidget = {
   | { id: "needs-attention"; data: NeedsAttentionData | null }
   | { id: "applicant-sources"; data: ApplicantSourcesData | null }
   | { id: "applicants-by-job"; data: ApplicantsByJobData | null }
-  | { id: "headcount-trend"; data: HeadcountPoint[] | null }
+  | { id: "headcount-trend"; data: HeadcountTrendData | null }
   | { id: "department-distribution"; data: DepartmentSlice[] | null }
   | { id: "recent-activity"; data: ActivityItem[] | null }
   | { id: "upcoming-events"; data: UpcomingEvent[] | null }
   | { id: "upcoming-interviews"; data: UpcomingInterviewsData | null }
 );
 
-const TREND_MONTHS = 12;
 /** About five items, so the left People block ends level with Headcount Trend. */
 const ACTIVITY_LIMIT = 5;
 const EVENT_LIMIT = 10;
@@ -625,25 +620,8 @@ const INTERVIEW_LIMIT = 5;
 const EVENT_WINDOW_DAYS = 30;
 const UNASSIGNED = "Unassigned";
 
-/** "YYYY-MM" of the month `offset` months from `now`'s; the Date constructor rolls the year over. */
-const monthKey = (now: Date, offset: number) => {
-  const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
-
 // Whole local days, so DST shifts cannot move an event across a day boundary.
 const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / MS_PER_DAY);
-
-function headcountTrend(summary: DashboardSummary, now: Date): HeadcountPoint[] | null {
-  const current = summary.employeeCounts?.total ?? null;
-  const history = new Map((summary.headcountHistory ?? []).map((h) => [h.month, h.total]));
-  const points = Array.from({ length: TREND_MONTHS }, (_, i) => {
-    const month = monthKey(now, i - (TREND_MONTHS - 1));
-    const isCurrent = i === TREND_MONTHS - 1;
-    return { month, total: isCurrent ? current : (history.get(month) ?? null) };
-  });
-  return points.some((p) => p.total !== null) ? points : null;
-}
 
 function departmentDistribution(summary: DashboardSummary): DepartmentSlice[] | null {
   const byName = new Map<string, number>();
@@ -918,11 +896,11 @@ interface DetailWidgetSpec {
 const DETAIL_WIDGETS: readonly DetailWidgetSpec[] = [
   {
     audience: ["/employee-information"],
-    build: (s, now) => ({
+    build: (s) => ({
       id: "headcount-trend",
       label: "Headcount Trend",
       module: "Employee Information",
-      data: headcountTrend(s, now),
+      data: buildHeadcountTrend(s.headcount),
     }),
   },
   {

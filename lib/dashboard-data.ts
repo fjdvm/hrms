@@ -1,8 +1,8 @@
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
 import { formatTrainingTimes } from "./training-terms";
-import { employeeCountsSummary } from "./dashboard-employee-counts";
-import { manilaToday, manilaWeek, type DashboardRange, type DashboardSummary } from "./dashboard";
+import { employeeCountsSummary, headcountSummary } from "./dashboard-employee-counts";
+import { dashboardRange, HIRING_PAGES, manilaToday, manilaWeek, type DashboardRange, type DashboardSummary } from "./dashboard";
 
 /** Open Job Postings, read from the shared database: how many, their openings in total and their distinct locations. */
 export async function openJobsSummary(db: Database = database): Promise<NonNullable<DashboardSummary["openJobs"]>> {
@@ -242,6 +242,15 @@ export async function employeeRecentActivity(db: Database = database): Promise<N
   return rows;
 }
 
+/** Whether the Dashboard Range selector shows: any hiring Module draws a range-dependent card or Widget. */
+export const hasRangeSelector = (permittedPages: readonly string[]) => HIRING_PAGES.some((page) => permittedPages.includes(page));
+
+/** Headcount Trend follows the selected range for Staff who can see the selector, and is This month for everyone else. */
+function headcountPeriod(permittedPages: readonly string[], range: DashboardRange, now: Date) {
+  const { start, end, phrase } = hasRangeSelector(permittedPages) ? range : dashboardRange("this-month", now);
+  return { start, end, phrase };
+}
+
 /**
  * The summary data for the Modules a Staff member holds; a Module they do not hold is never read. Hiring pipeline and
  * Needs attention are read for a holder of any hiring Module (the layout shows each line only to its own Module), and
@@ -255,7 +264,7 @@ export async function dashboardSummaryFor(
 ): Promise<DashboardSummary> {
   const holds = (...pages: string[]) => pages.some((page) => permittedPages.includes(page));
   const when = <T>(allowed: boolean, read: () => Promise<T>): Promise<T | undefined> => (allowed ? read() : Promise.resolve(undefined));
-  const [openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, upcomingEvents] = await Promise.all([
+  const [openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, headcount, upcomingEvents] = await Promise.all([
     when(holds("/job-postings"), () => openJobsSummary(db)),
     when(holds("/applicants"), () => applicantsSummary(range, db)),
     when(holds("/applicants", "/interviews", "/offers"), () => hiringPipelineSummary(range, db)),
@@ -268,9 +277,10 @@ export async function dashboardSummaryFor(
     when(holds("/applicants", "/offers"), () => timeToHireSummary(range, db)),
     when(holds("/employee-information"), () => employeeRecentActivity(db)),
     when(holds("/employee-information"), () => employeeCountsSummary(db)),
+    when(holds("/employee-information"), () => headcountSummary(headcountPeriod(permittedPages, range, now), now, db)),
     // Upcoming Events: Trainings only for a holder of Training; holidays and leave will come from Attendance, which has no data here yet.
     when(holds("/training"), () => upcomingTrainingsSummary(now, db)),
   ]);
-  const read = { openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, upcomingEvents };
+  const read = { openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, headcount, upcomingEvents };
   return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as DashboardSummary;
 }
