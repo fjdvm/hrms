@@ -1,10 +1,11 @@
 import type { EmployeeDetail, EmployeeSection, GovernmentIds } from "./employees";
 import { isAfter, isClockTime } from "./validators/time";
 import { parseWorkingDays } from "./validators/weekdays";
+import { scheduleSummary } from "./work-schedule";
 import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
 
 export type FieldSpec = {
-  name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "time" | "days" | "select"; required?: boolean; help?: string;
+  name: string; label: string; kind?: "text" | "date" | "number" | "textarea" | "select"; required?: boolean; help?: string;
   /** Placeholder text; for a select, the label of its empty choice. */
   placeholder?: string;
   /** For a select: its choices, which may depend on the form's other values. */
@@ -20,6 +21,15 @@ export type FormErrors = Record<string, string>;
 
 /** The one fixed shift: the same hours on every Working day. All three are set together or all are empty. */
 export const SHIFT_FIELDS = ["shiftStart", "shiftEnd", "workingDays"] as const;
+/**
+ * The Work schedule picker holds the three shift values in the form beside the fields: they are not listed in `fields`, so the dialog draws
+ * the picker for them instead of three inputs. Its help lines are Figma's.
+ */
+export const SCHEDULE_HELP = {
+  chips: (preset: string | null) => preset && preset !== "Custom" ? `${preset} · counted from these days. Choose Custom to pick other days.` : "Tap the days this Employee works. The business has no night shifts.",
+  start: "Used by Performance to score Punctuality.",
+  end: "Used by Performance to score Full shift.",
+};
 export const SHIFT_ORDER_MESSAGE = "Shift end must be after shift start. Overnight shifts are not supported yet.";
 export const NO_SHIFT_NOTICE = "An employee with no shift is not scored in Performance until HR sets one.";
 
@@ -42,10 +52,6 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
     { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true },
     { name: "startDate", label: "Start date", kind: "date", required: true }, { name: "probationEndDate", label: "Probation ends", kind: "date" },
     { name: "reportsTo", label: "Reports to", required: true },
-    { name: "schedule", label: "Work schedule", required: true, help: "Shown on the profile and carried from the offer." },
-    { name: "shiftStart", label: "Shift start", kind: "time", help: "Used by Performance to score Punctuality." },
-    { name: "shiftEnd", label: "Shift end", kind: "time", help: "Used by Performance to score Full shift." },
-    { name: "workingDays", label: "Working days", kind: "days", help: "Scheduled days in a period are counted from these." },
     // Onboarding is left only by activation, so the status can be set only once the person has started.
     { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => !initial.status || initial.status === "Onboarding" },
   ] },
@@ -86,8 +92,6 @@ export function validateSection(section: EditSection, values: FormValues, today:
     if (field.name === "mobile" && !/^(09|\+639)\d{9}$/.test(value)) errors[field.name] = "Use 09XXXXXXXXX or +639XXXXXXXXX.";
     if (field.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[field.name] = "Enter a valid email address.";
     if (field.kind === "number" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 2147483647)) errors[field.name] = "Enter a whole peso amount of at least 1.";
-    if (field.kind === "time" && !isClockTime(value)) errors[field.name] = "Enter a valid time.";
-    if (field.kind === "days" && !parseWorkingDays(value)) errors[field.name] = "Choose at least one working day.";
     if (field.name === "addressZip" && !/^\d{4}$/.test(value)) errors[field.name] = "Use the 4-digit ZIP code.";
     if (field.kind === "select" && field.name !== "relationship" && !selectOptions(field, values, initial).includes(value)) errors[field.name] = `Choose a ${field.label.toLowerCase()}.`;
     if (field.name === "relationship" && !(RELATIONSHIPS as readonly string[]).includes(value) && value !== initial.relationship) errors[field.name] = "Choose a relationship.";
@@ -97,24 +101,23 @@ export function validateSection(section: EditSection, values: FormValues, today:
     if (province && !city) errors.addressCity = "Choose a city or municipality.";
     if (city && !province) errors.addressProvince = "Choose a province.";
   }
-  if (section === "employment") Object.assign(errors, shiftErrors(values, errors));
+  if (section === "employment") Object.assign(errors, shiftErrors(values));
   const effective = (values.effectiveDate ?? "").trim();
   if (SECTION_FORMS[section].effectiveDate && effective && !validDate(effective)) errors.effectiveDate = "Enter a valid date.";
   return errors;
 }
 
 /**
- * The shift is all or nothing: once any of the three is filled, the other two are needed, and the end must be after
+ * The shift is all or nothing: once any of the three is filled, the other two are needed, each must be valid, and the end must be after
  * the start. An Employee with no shift is allowed (they are simply not scored), so an empty shift is not an error.
- * Only the problems not already found are returned.
  */
-function shiftErrors(values: FormValues, found: FormErrors): FormErrors {
+function shiftErrors(values: FormValues): FormErrors {
   const [start, end, days] = SHIFT_FIELDS.map((name) => (values[name] ?? "").trim());
   const errors: FormErrors = {};
   if (!start && !end && !days) return errors;
-  if (!start && !found.shiftStart) errors.shiftStart = "Enter a shift start.";
-  if (!end && !found.shiftEnd) errors.shiftEnd = "Enter a shift end.";
-  if (!days && !found.workingDays) errors.workingDays = "Choose at least one working day.";
+  if (!start) errors.shiftStart = "Enter a shift start."; else if (!isClockTime(start)) errors.shiftStart = "Enter a valid time.";
+  if (!end) errors.shiftEnd = "Enter a shift end."; else if (!isClockTime(end)) errors.shiftEnd = "Enter a valid time.";
+  if (!days || !parseWorkingDays(days)) errors.workingDays = "Choose at least one working day.";
   if (isClockTime(start) && isClockTime(end) && !isAfter(end, start)) errors.shiftEnd = SHIFT_ORDER_MESSAGE;
   return errors;
 }
@@ -125,11 +128,9 @@ function shiftErrors(values: FormValues, found: FormErrors): FormErrors {
  */
 export function sectionPayload(section: EditSection, values: FormValues, initial: FormValues): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
-  const shift = (SHIFT_FIELDS as readonly string[]);
   const changed = (name: string) => (values[name] ?? "").trim() !== (initial[name] ?? "").trim();
   const addressChanged = section === "personal" && ADDRESS_FIELDS.some(changed);
   for (const field of visibleFields(section, initial)) {
-    if (section === "employment" && shift.includes(field.name)) continue;
     const value = (values[field.name] ?? "").trim();
     if (section !== "governmentIds" && !changed(field.name) && !(addressChanged && ADDRESS_FIELDS.includes(field.name))) continue;
     payload[field.name] = field.kind === "number" ? Number(value) : value || null;
@@ -139,6 +140,10 @@ export function sectionPayload(section: EditSection, values: FormValues, initial
     payload.shiftStart = (values.shiftStart ?? "").trim() || null;
     payload.shiftEnd = (values.shiftEnd ?? "").trim() || null;
     payload.workingDays = parseWorkingDays(values.workingDays ?? "");
+    // The stored schedule text follows a new shift, so the Employment card and the history read the same days and hours.
+    if (payload.shiftStart && payload.shiftEnd && payload.workingDays) {
+      payload.schedule = scheduleSummary({ days: payload.workingDays as number[], start: payload.shiftStart as string, end: payload.shiftEnd as string });
+    }
   }
   return payload;
 }
@@ -153,7 +158,12 @@ export function initialValues(section: EditSection, employee: EmployeeDetail): F
       return pick({ ...employee.personal, addressStreet: structured ? address.street : homeAddress, addressBarangay: address.barangay,
         addressCity: address.city, addressProvince: address.province, addressZip: address.zip });
     }
-    case "employment": return pick({ ...employee.employment, employmentType: employee.contract.contractType });
+    case "employment": {
+      const { employment } = employee;
+      const shift = { shiftStart: employment.shiftStart, shiftEnd: employment.shiftEnd, workingDays: employment.workingDays?.join(",") };
+      // The stored schedule text is not a field of its own any more, but the form keeps it: it is what the card shows until a shift is set.
+      return { ...pick({ ...employment, employmentType: employee.contract.contractType }), schedule: employment.schedule ?? "", ...Object.fromEntries(Object.entries(shift).map(([k, v]) => [k, v ?? ""])) };
+    }
     case "emergencyContact": return pick(typeof employee.emergencyContact === "string" ? {} : employee.emergencyContact);
     case "contract": return pick("monthlyPay" in employee.contract ? { monthlyPay: employee.contract.monthlyPay } : {});
     case "governmentIds": return pick({});
