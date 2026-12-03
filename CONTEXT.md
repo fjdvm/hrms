@@ -146,6 +146,10 @@ _Avoid_: Requirement, onboarding document
 The record of a person who works for Bren Raphael's, created when Staff mark an Offer's Application as Hired. It carries over the Applicant's details, the Offer's terms and the Pre-employment Documents (their Digital 201 folder), and starts as Onboarding. It is created together with the move to Hired, never separately. Unrelated to Staff, even for the same person. The person behind an Employee record is the **Employee** that Staff assign to Trainings; Employees never sign in to HRMS, and Staff are never assigned to a Training.
 _Avoid_: Employee (for the record), Staff
 
+**Work schedule**:
+The days of the week a person works and the hours of their one daily Shift, set on an Offer and carried to the Employee record when they are hired. HR picks the days as Mon–Fri, Mon–Sat or Custom (any days Mon to Sun), and a start and end time. The business has no graveyard shift and nobody works every day of the month, so a Shift always ends later in the same day than it starts, and "every day" is not offered. An Offer or Employee record made before Shifts were structured keeps its typed schedule text until Staff set the days and hours.
+_Avoid_: Shift pattern, roster, timetable
+
 **Source**:
 Where an Application came from: Careers page, Facebook, JobStreet, Walk-in or Referral. Every Application the Applicant submits on the Careers site is "Careers page", even if they first saw the job elsewhere, because the Careers site does not ask. Staff choose the Source when they add an Applicant by hand, and for a Referral they also record who referred the Applicant as free text, not linked to a Staff member. An Application added by hand before Sources were recorded has no Source and is shown as "Unspecified".
 _Avoid_: Channel, origin
