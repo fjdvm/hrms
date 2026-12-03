@@ -233,8 +233,8 @@ describe("Export", () => {
 });
 
 describe("Upcoming interviews widget", () => {
-  const widget = (pages: string[], upcomingInterviews: DashboardSummary["upcomingInterviews"], now = NOW) =>
-    dashboardLayoutFor(pages, { upcomingInterviews }, RANGE, now).people?.right.find((w) => w.id === "upcoming-interviews");
+  const widget = (pages: string[], upcomingInterviews: DashboardSummary["upcomingInterviews"], now = NOW, range = RANGE) =>
+    dashboardLayoutFor(pages, { upcomingInterviews }, range, now).rows.flat().find((w) => w.id === "upcoming-interviews");
   const at = (id: number, startsAt: string, name = `Applicant ${id}`) => ({ id, applicantName: name, jobPostingTitle: "Cashier", type: "Online" as const, startsAt });
   const data = (list: DashboardSummary["upcomingInterviews"], now = NOW) => widget(HIRING, list, now)!.data as UpcomingInterviewsData | null;
 
@@ -287,15 +287,13 @@ describe("Upcoming interviews widget", () => {
   it("ignores the Dashboard Range", () => {
     const list = [at(1, "2026-10-28T13:00:00Z")];
     const other = dashboardRange("last-month", NOW);
-    expect(dashboardLayoutFor(HIRING, { upcomingInterviews: list }, other, NOW).people).toEqual(
-      dashboardLayoutFor(HIRING, { upcomingInterviews: list }, RANGE, NOW).people,
-    );
+    expect(widget(HIRING, list, NOW, other)).toEqual(widget(HIRING, list, NOW));
   });
 });
 
 describe("Applicants by job widget", () => {
   const widget = (pages: string[], applicantsByJob: DashboardSummary["applicantsByJob"], range = RANGE) =>
-    dashboardLayoutFor(pages, { applicantsByJob }, range, NOW).hiringRows.flat().find((w) => w.id === "applicants-by-job");
+    dashboardLayoutFor(pages, { applicantsByJob }, range, NOW).rows.flat().find((w) => w.id === "applicants-by-job");
   const data = (applicantsByJob: DashboardSummary["applicantsByJob"], range = RANGE) =>
     widget(HIRING, applicantsByJob, range)!.data as ApplicantsByJobData | null;
   const job = (id: string, count: number, title = id) => ({ id, title, count });
@@ -336,7 +334,7 @@ describe("Applicants by job widget", () => {
 
 describe("Hiring pipeline widget", () => {
   const widget = (pages: string[], hiringPipeline: DashboardSummary["hiringPipeline"], range = RANGE) =>
-    dashboardLayoutFor(pages, { hiringPipeline }, range, NOW).hiringRows.flat().find((w) => w.id === "hiring-pipeline");
+    dashboardLayoutFor(pages, { hiringPipeline }, range, NOW).rows.flat().find((w) => w.id === "hiring-pipeline");
   const data = (counts: [number, number, number, number, number], range = RANGE) =>
     widget(HIRING, { applied: counts[0], screening: counts[1], interview: counts[2], offer: counts[3], hired: counts[4] }, range)!
       .data as HiringPipelineData | null;
@@ -392,7 +390,7 @@ describe("Needs attention widget", () => {
     ...extra,
   });
   const widget = (pages: string[], needsAttention: DashboardSummary["needsAttention"], range = RANGE) =>
-    dashboardLayoutFor(pages, { needsAttention }, range, NOW).hiringRows.flat().find((w) => w.id === "needs-attention");
+    dashboardLayoutFor(pages, { needsAttention }, range, NOW).rows.flat().find((w) => w.id === "needs-attention");
   const data = (needsAttention: DashboardSummary["needsAttention"], range = RANGE) =>
     widget(HIRING, needsAttention, range)!.data as NeedsAttentionData | null;
 
@@ -456,7 +454,7 @@ describe("Where applicants come from widget", () => {
   type Row = NonNullable<DashboardSummary["applicantSources"]>[number];
   const row = (source: Row["source"], count: number, hired = 0): Row => ({ source, count, hired });
   const widget = (pages: string[], applicantSources: DashboardSummary["applicantSources"], range = RANGE) =>
-    dashboardLayoutFor(pages, { applicantSources }, range, NOW).hiringRows.flat().find((w) => w.id === "applicant-sources");
+    dashboardLayoutFor(pages, { applicantSources }, range, NOW).rows.flat().find((w) => w.id === "applicant-sources");
   const data = (applicantSources: Row[], range = RANGE) => widget(HIRING, applicantSources, range)!.data as ApplicantSourcesData;
 
   it("is shown only to Staff holding the Module it reads, and follows the range", () => {
@@ -525,21 +523,21 @@ describe("Where applicants come from widget", () => {
 
 describe("Module access to Dashboard Widgets", () => {
   const lines = (pages: string[], widgetId: "hiring-pipeline" | "needs-attention", summary: DashboardSummary) => {
-    const w = dashboardLayoutFor(pages, summary, RANGE, NOW).hiringRows.flat().find((x) => x.id === widgetId);
+    const w = dashboardLayoutFor(pages, summary, RANGE, NOW).rows.flat().find((x) => x.id === widgetId);
     return w?.data ?? null;
   };
   const pipeline: DashboardSummary = { hiringPipeline: { applied: 40, screening: 20, interview: 10, offer: 4, hired: 2 } };
   const attention: DashboardSummary = {
     needsAttention: { toReview: { count: 3, oldestAppliedAt: null }, toSchedule: { count: 2, topJob: null }, resultsToRecord: 1, offersPastReply: { count: 4, oldestReplyBy: null }, missingDocuments: 5 },
   };
-  const ids = (pages: string[]) => dashboardLayoutFor(pages, {}, RANGE, NOW).hiringRows.map((row) => row.map((w) => w.id));
+  const ids = (pages: string[]) => dashboardLayoutFor(pages, {}, RANGE, NOW).rows.map((row) => row.map((w) => w.id));
 
   it("puts each Widget with its owning Module and shows no row to a holder of none", () => {
     expect(ids(["/job-postings"])).toEqual([]);
     expect(ids(["/applicants"])).toEqual([["hiring-pipeline", "needs-attention"], ["applicants-by-job", "applicant-sources"]]);
-    expect(ids(["/interviews"])).toEqual([["hiring-pipeline", "needs-attention"]]);
+    expect(ids(["/interviews"])).toEqual([["hiring-pipeline", "needs-attention"], ["upcoming-interviews"]]);
     expect(ids(["/offers"])).toEqual([["hiring-pipeline", "needs-attention"]]);
-    expect(ids(HIRING)).toEqual([["hiring-pipeline", "needs-attention"], ["applicants-by-job", "applicant-sources"]]);
+    expect(ids(HIRING)).toEqual([["hiring-pipeline", "needs-attention"], ["upcoming-interviews"], ["applicants-by-job", "applicant-sources"]]);
   });
 
   it("shows the Hiring pipeline lines each holder's Modules own, and nothing hidden can be worked out", () => {
@@ -569,7 +567,7 @@ describe("Module access to Dashboard Widgets", () => {
   });
 
   it("shows Upcoming Events to a holder of Attendance or Training, and to no one else", () => {
-    const events = (pages: string[]) => (dashboardLayoutFor(pages, {}, RANGE, NOW).people?.right ?? []).filter((w) => w.id === "upcoming-events").map((w) => [w.id, w.module]);
+    const events = (pages: string[]) => dashboardLayoutFor(pages, {}, RANGE, NOW).rows.flat().filter((w) => w.id === "upcoming-events").map((w) => [w.id, w.module]);
     expect(events(["/training"])).toEqual([["upcoming-events", null]]);
     expect(events(["/attendance"])).toEqual([["upcoming-events", null]]);
     expect(events(["/dashboard"])).toEqual([]);

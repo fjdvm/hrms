@@ -10,9 +10,9 @@ import { UpcomingEventsList } from "@/components/dashboard/upcoming-events-list"
 import { DetailWidgetCard } from "@/components/dashboard/detail-widget-card";
 import type { DetailWidget as DetailWidgetData } from "@/lib/dashboard";
 
-export function DetailWidget({ stretch, ...widget }: DetailWidgetData & { stretch?: boolean }) {
+export function DetailWidget(widget: DetailWidgetData) {
   return (
-    <DetailWidgetCard title={widget.label} empty={widget.data === null} stretch={stretch}>
+    <DetailWidgetCard title={widget.label} empty={widget.data === null}>
       {widget.id === "headcount-trend" && widget.data && (
         <HeadcountTrendChart data={widget.data} />
       )}

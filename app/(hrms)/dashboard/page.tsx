@@ -5,7 +5,7 @@ import { DetailWidget } from "@/components/dashboard/detail-widget";
 import { DETAIL_WIDGET_HEIGHT } from "@/components/dashboard/detail-widget-card";
 import { DateRangeSelect } from "@/components/dashboard/date-range-select";
 import { RangeDependent, RangeProvider } from "@/components/dashboard/range-pending";
-import { dashboardLayoutFor, dashboardRange, manilaToday, rangeSearch, showsRange } from "@/lib/dashboard";
+import { dashboardLayoutFor, dashboardRange, hiringCardsFor, manilaToday, rangeSearch, showsRange } from "@/lib/dashboard";
 import { dashboardSummaryFor } from "@/lib/dashboard-data";
 import { getShell, requireModule } from "@/lib/portal/staff";
 
@@ -20,7 +20,8 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   const range = dashboardRange(firstValue(params.range), now, { from: firstValue(params.from), to: firstValue(params.to) });
   const summary = await dashboardSummaryFor(permittedPages, range, now);
   const layout = dashboardLayoutFor(permittedPages, summary, range, now);
-  const empty = layout.hiringCards.length === 0 && layout.hiringRows.length === 0 && !layout.people && layout.rows.length === 0;
+  const empty = layout.cards.length === 0 && layout.rows.length === 0;
+  const exportable = hiringCardsFor(permittedPages, summary, range).length > 0;
   // The Range selector shows whenever any range-dependent card or Widget is drawn; Export writes the hiring cards.
   const rangeShown = showsRange(layout);
 
@@ -32,7 +33,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
             <h1 className="text-headline-md">Dashboard</h1>
             <p className="text-body-sm text-muted-foreground">Welcome, {staff.name}.</p>
           </div>
-          {(rangeShown || layout.hiringCards.length > 0) && (
+          {(rangeShown || exportable) && (
             <div className="flex flex-col gap-2 sm:flex-row">
               {rangeShown && (
                 <DateRangeSelect
@@ -42,7 +43,7 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
                   custom={{ from: range.start, to: range.end }}
                 />
               )}
-              {layout.hiringCards.length > 0 && (
+              {exportable && (
                 <a
                   href={`/api/dashboard/export?${rangeSearch(range)}`}
                   className="flex h-[34px] items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -71,13 +72,13 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
                 <KeySummaryCard key={card.label} {...card} />
               )
             }
-            widget={(widget, stretch) =>
+            widget={(widget) =>
               widget.rangeDependent ? (
                 <RangeDependent key={widget.id} height={DETAIL_WIDGET_HEIGHT}>
-                  <DetailWidget {...widget} stretch={stretch} />
+                  <DetailWidget {...widget} />
                 </RangeDependent>
               ) : (
-                <DetailWidget key={widget.id} {...widget} stretch={stretch} />
+                <DetailWidget key={widget.id} {...widget} />
               )
             }
           />
