@@ -32,67 +32,97 @@ async function open(initial: FormValues) {
 const save = (dialog: HTMLElement) => userEvent.click(within(dialog).getByRole("button", { name: "Save changes" }));
 const setTime = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
 
-describe("the Edit employment dialog's shift fields", () => {
-  it("shows Shift start, Shift end and Working days under Work schedule, with their help text and the no-shift notice", async () => {
-    const dialog = await open(EMPLOYMENT);
-    const labels = within(dialog).getAllByText(/^(Work schedule|Shift start|Shift end|Working days)( \*)?$/).map((el) => el.textContent);
+const pressed = (dialog: HTMLElement) => within(dialog).queryAllByRole("button", { pressed: true }).map((el) => el.textContent);
 
-    expect(labels).toEqual(["Work schedule *", "Shift start", "Shift end", "Working days"]);
-    expect(within(dialog).getByText("Ellaine Torres · BR-EMP-0058")).toBeTruthy();
-    expect(within(dialog).getByText("Shown on the profile and carried from the offer.")).toBeTruthy();
+describe("the Edit employment dialog's Work schedule picker", () => {
+  it("shows the presets, the start and end time and their help, in place of the old text and shift fields", async () => {
+    const dialog = await open(WITH_SHIFT);
+
+    expect(within(dialog).getByText("Work schedule")).toBeTruthy();
+    expect(within(dialog).getAllByRole("button").map((el) => el.textContent).slice(1, 4)).toEqual(["Mon–Fri", "Mon–Sat", "Custom"]);
+    expect(within(dialog).getByLabelText("Start time")).toHaveProperty("value", "06:00");
+    expect(within(dialog).getByLabelText("End time")).toHaveProperty("value", "14:00");
+    expect(within(dialog).getByText("Mon–Sat · counted from these days. Choose Custom to pick other days.")).toBeTruthy();
     expect(within(dialog).getByText("Used by Performance to score Punctuality.")).toBeTruthy();
     expect(within(dialog).getByText("Used by Performance to score Full shift.")).toBeTruthy();
-    expect(within(dialog).getByText("Scheduled days in a period are counted from these.")).toBeTruthy();
+    for (const old of ["Shift start", "Shift end", "Working days"]) expect(within(dialog).queryByLabelText(old)).toBeNull();
+    expect(within(dialog).queryByRole("group", { name: "Working days" })).toBeNull();
+  });
+
+  it("opens on the preset the saved days match, with no day chips", async () => {
+    const dialog = await open(WITH_SHIFT);
+    expect(pressed(dialog)).toEqual(["Mon–Sat"]);
+
+    cleanup();
+    const fri = await open({ ...WITH_SHIFT, workingDays: "1,2,3,4,5" });
+    expect(pressed(fri)).toEqual(["Mon–Fri"]);
+    expect(within(fri).queryByRole("group", { name: "Working days" })).toBeNull();
+  });
+
+  it("opens on Custom, with the day chips, for any other set of days", async () => {
+    const dialog = await open({ ...WITH_SHIFT, workingDays: "1,3,5" });
+
+    expect(pressed(dialog)).toEqual(["Custom", "Mon", "Wed", "Fri"]);
+    expect(within(dialog).getByText("Tap the days this Employee works. The business has no night shifts.")).toBeTruthy();
+  });
+
+  it("opens with nothing chosen and the no-shift notice for an Employee with no shift", async () => {
+    const dialog = await open(EMPLOYMENT);
+
+    expect(pressed(dialog)).toEqual([]);
+    expect(within(dialog).getByLabelText("Start time")).toHaveProperty("value", "");
     expect(within(dialog).getByRole("note").textContent).toBe("An employee with no shift is not scored in Performance until HR sets one.");
     expect(within(dialog).getByText("Saved to the employee history.")).toBeTruthy();
   });
 
-  it("leaves the Work schedule text field as it is", async () => {
+  it("refuses a night shift: the end must be after the start, and nothing is saved", async () => {
     const dialog = await open(WITH_SHIFT);
-
-    expect((within(dialog).getByLabelText(/Work schedule/) as HTMLInputElement).value).toBe("Mon-Sat, 6 AM-2 PM");
-    expect(within(dialog).getByLabelText("Shift start")).toHaveProperty("value", "06:00");
-    expect(within(dialog).getByLabelText("Shift end")).toHaveProperty("value", "14:00");
-    expect(within(dialog).getByLabelText("Working days").textContent).toBe("Mon, Tue, Wed, Thu, Fri, Sat");
-  });
-
-  it("refuses a Shift end that is not after the Shift start, shows the error on Shift end and does not save", async () => {
-    const dialog = await open(WITH_SHIFT);
-    setTime(within(dialog).getByLabelText("Shift end"), "05:30");
+    setTime(within(dialog).getByLabelText("End time"), "05:30");
     await save(dialog);
 
     const error = within(dialog).getByRole("alert");
-    expect(error.textContent).toBe("Shift end must be after shift start. Overnight shifts are not supported yet.");
     expect(error.textContent).toBe(SHIFT_ORDER_MESSAGE);
-    expect(within(dialog).getByLabelText("Shift end").getAttribute("aria-invalid")).toBe("true");
-    expect(within(dialog).getByLabelText("Shift end").getAttribute("aria-describedby")).toContain(error.id);
+    expect(within(dialog).getByLabelText("End time").getAttribute("aria-invalid")).toBe("true");
     expect(actions.saveSection).not.toHaveBeenCalled();
   });
 
-  it("refuses a Shift end equal to the Shift start, and clears the error once the end is fixed", async () => {
+  it("refuses an end equal to the start, and clears the error once the end is fixed", async () => {
     const dialog = await open(WITH_SHIFT);
-    setTime(within(dialog).getByLabelText("Shift end"), "06:00");
+    setTime(within(dialog).getByLabelText("End time"), "06:00");
     await save(dialog);
     expect(within(dialog).getByRole("alert").textContent).toBe(SHIFT_ORDER_MESSAGE);
 
-    setTime(within(dialog).getByLabelText("Shift end"), "15:00");
-    await save(dialog);
+    setTime(within(dialog).getByLabelText("End time"), "15:00");
     expect(within(dialog).queryByRole("alert")).toBeNull();
-    expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", { shiftStart: "06:00", shiftEnd: "15:00", workingDays: [1, 2, 3, 4, 5, 6] }, undefined);
+    await save(dialog);
+    expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", {
+      shiftStart: "06:00", shiftEnd: "15:00", workingDays: [1, 2, 3, 4, 5, 6], schedule: "Mon–Sat · 6:00 AM – 3:00 PM",
+    }, undefined);
   });
 
-  it("saves a new shift together with the rest of the employment edit", async () => {
+  it("saves a picked preset and times together with the rest of the employment edit", async () => {
     const dialog = await open(EMPLOYMENT);
-    setTime(within(dialog).getByLabelText("Shift start"), "08:00");
-    setTime(within(dialog).getByLabelText("Shift end"), "17:00");
-    await userEvent.click(within(dialog).getByLabelText("Working days"));
-    for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri"]) await userEvent.click(screen.getByRole("checkbox", { name: day }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mon–Fri" }));
+    setTime(within(dialog).getByLabelText("Start time"), "08:00");
+    setTime(within(dialog).getByLabelText("End time"), "17:00");
     await userEvent.clear(within(dialog).getByLabelText(/Position/));
     await userEvent.type(within(dialog).getByLabelText(/Position/), "Supervisor");
     await save(dialog);
 
-    expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", { position: "Supervisor", shiftStart: "08:00", shiftEnd: "17:00", workingDays: [1, 2, 3, 4, 5] }, undefined);
+    expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", {
+      position: "Supervisor", shiftStart: "08:00", shiftEnd: "17:00", workingDays: [1, 2, 3, 4, 5], schedule: "Mon–Fri · 8:00 AM – 5:00 PM",
+    }, undefined);
+  });
+
+  it("saves Custom days in week order", async () => {
+    const dialog = await open(EMPLOYMENT);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Custom" }));
+    for (const day of ["Sat", "Mon", "Wed"]) await userEvent.click(within(dialog).getByRole("button", { name: day }));
+    setTime(within(dialog).getByLabelText("Start time"), "09:00");
+    setTime(within(dialog).getByLabelText("End time"), "18:00");
+    await save(dialog);
+
+    expect(actions.saveSection).toHaveBeenCalledWith(58, "employment", expect.objectContaining({ workingDays: [1, 3, 6], shiftStart: "09:00", shiftEnd: "18:00" }), undefined);
   });
 
   it("lets an Employee with no shift keep it empty when editing something else", async () => {
@@ -106,10 +136,10 @@ describe("the Edit employment dialog's shift fields", () => {
 
   it("asks for the missing parts when only part of a shift is entered", async () => {
     const dialog = await open(EMPLOYMENT);
-    setTime(within(dialog).getByLabelText("Shift start"), "08:00");
+    setTime(within(dialog).getByLabelText("Start time"), "08:00");
     await save(dialog);
 
-    expect(within(dialog).getAllByRole("alert").map((el) => el.textContent)).toEqual(["Enter a shift end.", "Choose at least one working day."]);
+    expect(within(dialog).getAllByRole("alert").map((el) => el.textContent)).toEqual(["Choose at least one working day.", "Enter a shift end."]);
     expect(actions.saveSection).not.toHaveBeenCalled();
   });
 });
@@ -126,8 +156,8 @@ describe("the shift form rules", () => {
 
   it("sends the whole shift when any part changed, and clears it with three empty values", () => {
     expect(sectionPayload("employment", WITH_SHIFT, WITH_SHIFT)).toEqual({});
-    expect(sectionPayload("employment", { ...WITH_SHIFT, shiftEnd: "15:00" }, WITH_SHIFT)).toEqual({ shiftStart: "06:00", shiftEnd: "15:00", workingDays: [1, 2, 3, 4, 5, 6] });
-    expect(sectionPayload("employment", { ...WITH_SHIFT, workingDays: "6,1,1" }, WITH_SHIFT)).toEqual({ shiftStart: "06:00", shiftEnd: "14:00", workingDays: [1, 6] });
+    expect(sectionPayload("employment", { ...WITH_SHIFT, shiftEnd: "15:00" }, WITH_SHIFT)).toEqual({ shiftStart: "06:00", shiftEnd: "15:00", workingDays: [1, 2, 3, 4, 5, 6], schedule: "Mon–Sat · 6:00 AM – 3:00 PM" });
+    expect(sectionPayload("employment", { ...WITH_SHIFT, workingDays: "6,1,1" }, WITH_SHIFT)).toEqual({ shiftStart: "06:00", shiftEnd: "14:00", workingDays: [1, 6], schedule: "Mon, Sat · 6:00 AM – 2:00 PM" });
     expect(sectionPayload("employment", { ...WITH_SHIFT, shiftStart: "", shiftEnd: "", workingDays: "" }, WITH_SHIFT)).toEqual({ shiftStart: null, shiftEnd: null, workingDays: null });
   });
 

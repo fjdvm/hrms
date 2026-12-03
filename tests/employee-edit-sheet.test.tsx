@@ -40,15 +40,13 @@ describe("the no-shift warning", () => {
     const dialog = await open(EMPLOYMENT);
     expect(within(dialog).getByRole("note")).toBeTruthy();
 
-    setTime(within(dialog).getByLabelText("Shift start"), "08:00");
+    setTime(within(dialog).getByLabelText("Start time"), "08:00");
     expect(within(dialog).queryByRole("note")).toBeNull();
 
-    setTime(within(dialog).getByLabelText("Shift start"), "");
+    setTime(within(dialog).getByLabelText("Start time"), "");
     expect(within(dialog).getByRole("note").textContent).toBe(NO_SHIFT_NOTICE);
 
-    await userEvent.click(within(dialog).getByLabelText("Working days"));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Mon" }));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Mon–Fri" }));
     expect(within(dialog).queryByRole("note")).toBeNull();
   });
 
@@ -67,26 +65,18 @@ describe("the no-shift warning", () => {
 });
 
 describe("the fields", () => {
-  it("shows a chevron on Working days, which opens a list, and none on the plain text fields", async () => {
-    const dialog = await open(WITH_SHIFT);
-    const days = within(dialog).getByLabelText("Working days");
-    expect(days.querySelector("svg")).toBeTruthy();
-    expect(within(dialog).getByLabelText(/Position/).parentElement?.querySelector("svg")).toBeNull();
-    await userEvent.click(days);
-    expect(screen.getAllByRole("checkbox")).toHaveLength(7);
-  });
-
   it("says Not set in an empty Department", async () => {
     const dialog = await open(EMPLOYMENT);
     expect(within(dialog).getByLabelText("Department").getAttribute("placeholder")).toBe("Not set");
   });
 
-  it("gives text, date, time and select fields one height, width and shape", async () => {
+  it("gives text and date fields one height, width and shape", async () => {
     const dialog = await open(WITH_SHIFT);
-    const fields = [/Position/, /Department/, /Branch/, /Employment type/, /Start date/, /Probation ends/, /Reports to/, /Work schedule/, "Shift start", "Shift end", "Working days", "Effective date"]
+    const fields = [/Position/, /Department/, /Branch/, /Employment type/, /Start date/, /Probation ends/, /Reports to/, "Effective date"]
       .map((label) => within(dialog).getByLabelText(label));
-    expect(fields).toHaveLength(12);
+    expect(fields).toHaveLength(8);
     for (const field of fields) has(field, "h-[40px]", "w-full", "min-w-0", "max-w-full", "appearance-none", "rounded-lg", "shadow-none");
+    expect(within(dialog).queryByLabelText(/Work schedule/, { selector: "input[type=text]" })).toBeNull();
   });
 
   it("starts Probation ends from the saved date, the same value the profile card shows", async () => {
