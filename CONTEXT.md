@@ -67,8 +67,17 @@ A summary card at the top of the Trainings page, not on the Dashboard and not af
 The Module in which Staff evaluate Employees. Anyone who holds the Performance Module can do everything in it: rate, submit, reopen, set up KPIs, import attendance and flag development needs. There is no separate manager permission and no role names are checked; every action records which Staff member did it.
 _Avoid_: HRMS Manager (as the evaluator), Manager flag
 
+**Holiday kind**:
+What a Holiday on the Company calendar is: Regular, Special non-working or Special working (pay rules differ, so HR needs to see which). A Holiday always has one; a Closure or an Other date has none. Regular and Special non-working holidays are Non-working dates. A Special working day is shown on the Company calendar but is not a Non-working date: Employees are still scheduled and scored on it. When two holidays share a date, the calendar keeps one row, the Regular one first, and names the other in its notes.
+
+**Seeded holiday**:
+A Holiday that HRMS filled into the Company calendar from the Philippine holidays of a year, shown as "Set by HRMS". HRMS fills a year once; HR can then edit, remove or add any date, and a date HR removed is never brought back. A date HR typed shows who added it and when. Unsubmitted Evaluations pick up newly seeded holidays; a submitted one never changes.
+
+**Estimated date**:
+A Seeded holiday whose date is calculated, not announced: Eid'l Fitr and Eid'l Adha, which depend on moon sighting. It shows "Estimated" until HR corrects the date, which clears the mark. A one-off proclamation (an extra special day) is not known in advance; HR adds it.
+
 **Evaluation period**:
-A date range in Performance, chosen as a Month, a Quarter or a Custom start and end, for which each Employee gets one score. The Employees in it are every Probationary or Regular Employee whose start date is on or before its end date; the list is live until an Employee's evaluation is saved, and from then on that Employee stays in the period. An Employee's scheduled days are the dates in the period, counted from the later of the period's start and the Employee's start date, that fall on their Working days, minus the period's Non-working dates (holidays and closures, entered once per period by HR). Excused days are entered by HR per Employee, because leave is not in HRMS. Not the Dashboard Range.
+A date range in Performance, chosen as a Month, a Quarter or a Custom start and end, for which each Employee gets one score. The Employees in it are every Probationary or Regular Employee whose start date is on or before its end date; the list is live until an Employee's evaluation is saved, and from then on that Employee stays in the period. An Employee's scheduled days are the dates in the period, counted from the later of the period's start and the Employee's start date, that fall on their Working days, minus the period's Non-working dates (the Company calendar's holidays and closures: HRMS fills the Philippine holidays in, HR edits, removes or adds any date; a Special working day is not one). Excused days are entered by HR per Employee, because leave is not in HRMS. Not the Dashboard Range.
 _Avoid_: Review cycle, appraisal period, scheduled working days (as a number typed in once per period)
 
 **Evaluation**:
