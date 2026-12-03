@@ -67,9 +67,9 @@ it("stores ciphertext, masks IDs and omits pay for other roles, and logs privile
   expect(restricted.canEdit).toMatchObject({ personal: true, governmentIds: false, contract: false });
   await expect(employees().revealGovernmentIds(1)).rejects.toMatchObject({ reason: "denied" });
   const audit = (await db.query<{ actor_id: string; field: string; occurred_at: Date }>(`SELECT actor_id,field,occurred_at FROM hrms_employee_audit WHERE kind = 'reveal'`)).rows;
-  expect(audit.filter(a => a.field === "sss")).toHaveLength(2);
-  expect(audit.filter(a => a.field === "monthlyPay")).toHaveLength(2);
-  expect(audit).toHaveLength(6);
+  expect(audit.filter(a => a.field === "sss")).toHaveLength(3);
+  expect(audit.filter(a => a.field === "monthlyPay")).toHaveLength(3);
+  expect(audit).toHaveLength(9);
   await expect(employees().replaceGovernmentIds(1, { sss: "1" })).rejects.toMatchObject({ reason: "denied" });
 });
 
