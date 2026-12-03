@@ -1,6 +1,7 @@
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
 import { formatTrainingTimes } from "./training-terms";
+import { employeeCountsSummary } from "./dashboard-employee-counts";
 import { manilaToday, manilaWeek, type DashboardRange, type DashboardSummary } from "./dashboard";
 
 /** Open Job Postings, read from the shared database: how many, their openings in total and their distinct locations. */
@@ -254,7 +255,7 @@ export async function dashboardSummaryFor(
 ): Promise<DashboardSummary> {
   const holds = (...pages: string[]) => pages.some((page) => permittedPages.includes(page));
   const when = <T>(allowed: boolean, read: () => Promise<T>): Promise<T | undefined> => (allowed ? read() : Promise.resolve(undefined));
-  const [openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, upcomingEvents] = await Promise.all([
+  const [openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, upcomingEvents] = await Promise.all([
     when(holds("/job-postings"), () => openJobsSummary(db)),
     when(holds("/applicants"), () => applicantsSummary(range, db)),
     when(holds("/applicants", "/interviews", "/offers"), () => hiringPipelineSummary(range, db)),
@@ -266,9 +267,10 @@ export async function dashboardSummaryFor(
     when(holds("/offers"), () => offersSummary(range, db)),
     when(holds("/applicants", "/offers"), () => timeToHireSummary(range, db)),
     when(holds("/employee-information"), () => employeeRecentActivity(db)),
+    when(holds("/employee-information"), () => employeeCountsSummary(db)),
     // Upcoming Events: Trainings only for a holder of Training; holidays and leave will come from Attendance, which has no data here yet.
     when(holds("/training"), () => upcomingTrainingsSummary(now, db)),
   ]);
-  const read = { openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, upcomingEvents };
+  const read = { openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, timeToHire, recentActivity, employeeCounts, upcomingEvents };
   return Object.fromEntries(Object.entries(read).filter(([, value]) => value !== undefined)) as DashboardSummary;
 }

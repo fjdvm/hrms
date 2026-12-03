@@ -1,0 +1,61 @@
+import { readdir, readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { cardRowsFor, dashboardRange } from "@/lib/dashboard";
+import { dashboardSummaryFor } from "@/lib/dashboard-data";
+import { employeeCountsSummary } from "@/lib/dashboard-employee-counts";
+
+const NOW = new Date("2026-10-28T12:05:00Z");
+const RANGE = dashboardRange("this-month", NOW);
+
+let db: PGlite;
+
+beforeEach(async () => {
+  db = new PGlite();
+  await db.exec(await readFile(new URL("./fixtures/careers-job-postings.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("./fixtures/careers-applications.sql", import.meta.url), "utf8"));
+  await db.exec("CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text NOT NULL, email text NOT NULL UNIQUE)");
+  const directory = new URL("../migrations/", import.meta.url);
+  for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
+    await db.exec(await readFile(new URL(name, directory), "utf8"));
+  }
+  await db.exec('CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);');
+  await db.exec("ALTER TABLE hrms_employees DROP CONSTRAINT hrms_employees_offer_id_fkey");
+});
+
+afterEach(() => db.close());
+
+async function employee(n: number, status: string) {
+  await db.query(
+    `INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name)
+     VALUES ('E' || $1::text, $1::int, $1::int, 'Name', 'n@example.com', 'Cashier', 'Antipolo', '2026-10-01', 1, 'Full-time', 's', 'p', 'r', $2, 'HR')`,
+    [n, status],
+  );
+}
+
+const totalCard = async (permitted: string[]) =>
+  cardRowsFor(permitted, await dashboardSummaryFor(permitted, RANGE, NOW, db), RANGE).flat().find((c) => c.label === "Total Employee");
+
+it("counts Active and Onboarding Employee records, with how many are Onboarding", async () => {
+  await employee(1, "Active");
+  await employee(2, "Active");
+  await employee(3, "Onboarding");
+  expect(await employeeCountsSummary(db)).toEqual({ total: 3, onboarding: 1 });
+  expect(await totalCard(["/dashboard", "/employee-information"])).toMatchObject({ figure: "3", caption: "1 onboarding" });
+});
+
+it("counts only Active Employees with none onboarding", async () => {
+  await employee(1, "Active");
+  expect(await totalCard(["/dashboard", "/employee-information"])).toMatchObject({ figure: "1", caption: "0 onboarding" });
+});
+
+it("counts no Employee as zero and keeps the card at Nothing to show yet", async () => {
+  expect(await employeeCountsSummary(db)).toEqual({ total: 0, onboarding: 0 });
+  expect(await totalCard(["/dashboard", "/employee-information"])).toMatchObject({ figure: null, caption: null });
+});
+
+it("reads the Employee counts only for Staff who hold Employee Information", async () => {
+  await employee(1, "Active");
+  expect((await dashboardSummaryFor(["/dashboard"], RANGE, NOW, db)).employeeCounts).toBeUndefined();
+  expect(await totalCard(["/dashboard"])).toBeUndefined();
+});
