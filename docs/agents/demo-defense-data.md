@@ -7,6 +7,7 @@ Synthetic data for presentations: 30 applicants across the pipeline (New 6, Scre
 ```
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs status
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed   [--host=<db host>]
+HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed-sales [--host=<db host>]
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs remove [--host=<db host>] [--include-submitted]
 ```
 
@@ -28,3 +29,13 @@ Applications use `added_by_name = 'Demo seed (defense)'` and `demo-defense-NNN@e
 - Account request numbers (`RQ-xxxx`) leave a gap after removal because the sequence is consumed.
 - While seeded, the 50 hired Employees appear in the real current Performance period roster.
 - Employees seeded earlier by `seed-employees.mjs` and the `hrms-employee-demo` posting are untouched.
+
+## Mock POS sales (`seed-sales`, run after `seed`)
+
+Fills the Top sales card. Top sales ranks only linked cashiers, and nobody is a cashier until a weight set gives sales a weight, so the script also adds one weight set for the Cashier position (name `Demo defense: Cashier`, `created_by_id = 'demo-defense'`; sales 10, the other KPIs scaled). It adds a POS account (`demo-defense-pos-NNN`) and an active link per demo Cashier, one import record (`imported_by_id = 'demo-defense'`) and daily sales for each day that cashier was present, at the existing POS branches (which it does not change). `remove` deletes all of it, including the weight set.
+
+- It refuses to run if a Cashier weight set already exists, so HR's own configuration is never overwritten.
+- While it is in place the demo Cashier set applies to real Cashiers too. With no sales target set, sales is not applicable to scoring. A scoring-test shows the demo cashiers' outcomes unchanged.
+- **Import POS sales deletes the demo sales for the date range it imports**, so run `seed-sales` after the last import before the defense.
+- If a real Evaluation is submitted under the demo set, `remove` stops with a message and removes nothing, because a submitted Evaluation keeps pointing at its weight set.
+- Direct database writes record no audit events for the weight set or links.
