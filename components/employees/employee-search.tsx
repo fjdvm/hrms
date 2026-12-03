@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { SEARCH_FORM, SEARCH_ICON, SEARCH_INPUT } from "@/components/hiring/parts";
 import { employeesHref, type EmployeeSort, type StatusFilter } from "@/lib/employee-list-view";
 
 const DEBOUNCE_MS = 300;
@@ -25,10 +26,10 @@ export function EmployeeSearch({ status, sort, branch, search }: { status?: Stat
   }, [value, status, sort, branch, router]);
 
   return (
-    <form role="search" className="relative w-full sm:w-[240px]" onSubmit={(event) => event.preventDefault()}>
-      <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <form role="search" className={SEARCH_FORM} onSubmit={(event) => event.preventDefault()}>
+      <Search className={SEARCH_ICON} />
       <Input name="q" aria-label="Search employees by name or Employee ID" placeholder="Search name or ID" maxLength={100}
-        value={value} onChange={(event) => setValue(event.target.value)} className="h-auto rounded-lg border-zinc-200 bg-white py-[9px] pl-9 text-sm shadow-none" />
+        value={value} onChange={(event) => setValue(event.target.value)} className={SEARCH_INPUT} />
     </form>
   );
 }

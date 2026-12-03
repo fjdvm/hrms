@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Briefcase, Check, ChevronDown, Info } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { FILTER_FIELD } from "@/components/hiring/parts";
 import { applicantsHref } from "@/lib/application-view";
 import type { ApplicationJobPostingOption, ApplicationTab } from "@/lib/applications";
 
@@ -25,7 +26,7 @@ export function ApplicantJobFilter({ stage, search, job, options, allCount }: Pr
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="flex h-[34px] w-full items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm sm:w-[300px] data-[state=open]:border-[#8b5cf6] data-[state=open]:shadow-[0_0_0_.5px_#8b5cf6]">
+      <DropdownMenuTrigger className={cn(FILTER_FIELD, "w-full outline-none focus-visible:ring-2 focus-visible:ring-ring sm:w-auto sm:max-w-[320px] data-[state=open]:ring-2 data-[state=open]:ring-ring")}>
         <Briefcase className="size-4 shrink-0 text-muted-foreground" />
         <span className="text-muted-foreground">Job:</span>
         <span className="truncate font-medium">{label}</span>

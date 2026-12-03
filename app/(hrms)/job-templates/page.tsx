@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { DeleteTemplateButton } from "@/components/job-postings/delete-template-button";
+import { CELL, HEAD, TABLE_PANEL } from "@/components/hiring/parts";
 import { TableSkeleton } from "@/components/shared/table-skeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -46,20 +47,20 @@ async function Listing() {
   }
 
   return (
-    <Card className="overflow-auto p-md">
+    <div className={TABLE_PANEL}>
       <Table>
         <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead>Title</TableHead>
-            <TableHead>Department</TableHead>
-            <TableHead>Employment type</TableHead>
-            <TableHead className="w-0" />
+          <TableRow className="border-border-subtle hover:bg-transparent">
+            <TableHead className={HEAD}>Title</TableHead>
+            <TableHead className={HEAD}>Department</TableHead>
+            <TableHead className={HEAD}>Employment type</TableHead>
+            <TableHead className={HEAD}><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {templates.map((template) => (
-            <TableRow key={template.id}>
-              <TableCell className="font-medium text-primary">
+            <TableRow key={template.id} className="border-border-subtle">
+              <TableCell className={`${CELL} font-medium text-primary`}>
                 <Link
                   href={`/job-templates/${template.id}`}
                   className="hover:underline"
@@ -67,20 +68,22 @@ async function Listing() {
                   {template.title || "Untitled template"}
                 </Link>
               </TableCell>
-              <TableCell>{template.department || "—"}</TableCell>
-              <TableCell>{template.employmentType || "—"}</TableCell>
-              <TableCell className="flex items-center gap-xs">
+              <TableCell className={CELL}>{template.department || "—"}</TableCell>
+              <TableCell className={CELL}>{template.employmentType || "—"}</TableCell>
+              <TableCell className={CELL}>
+                <div className="flex items-center justify-end gap-xs">
                 <DeleteTemplateButton
                   compact
                   title={template.title || "Untitled template"}
                   action={removeTemplate.bind(null, template.id)}
                 />
+                </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
-    </Card>
+    </div>
   );
 }
 

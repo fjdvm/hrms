@@ -23,15 +23,15 @@ export function CalendarTable({ entries, periods, today, onEdit, onRemove }: {
 }) {
   return (
     <div className="max-sm:rounded-xl max-sm:border max-sm:bg-card max-sm:px-[20px] max-sm:py-[6px]">
-      <Table role="table" className="max-sm:block max-sm:min-w-0 max-sm:whitespace-normal sm:min-w-[1000px] sm:table-fixed">
+      <Table role="table" className="max-sm:block max-sm:min-w-0 max-sm:whitespace-normal sm:min-w-[1000px]">
         <TableHeader role="rowgroup" className="max-sm:hidden">
           <TableRow role="row" className="border-border-subtle hover:bg-transparent">
-            <TableHead role="columnheader" className={`${HEAD} w-[210px]`}>Date</TableHead>
-            <TableHead role="columnheader" className={`${HEAD} w-[190px]`}>Name</TableHead>
-            <TableHead role="columnheader" className={`${HEAD} w-[220px]`}>Type</TableHead>
-            <TableHead role="columnheader" className={`${HEAD} w-[90px]`}>Applies to</TableHead>
-            <TableHead role="columnheader" className={`${HEAD} w-[150px]`}>Periods</TableHead>
-            <TableHead role="columnheader" className={`${HEAD} w-[100px]`}>Status</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Date</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Name</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Type</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Applies to</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Periods</TableHead>
+            <TableHead role="columnheader" className={`${HEAD}`}>Status</TableHead>
             <TableHead role="columnheader" className={HEAD}><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>

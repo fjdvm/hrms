@@ -9,7 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
+import { CELL, HEAD, InfoNote, SEARCH_FORM, SEARCH_ICON, SEARCH_INPUT, TABLE_PANEL } from "@/components/hiring/parts";
+import { TAB, TAB_OFF, TAB_ON, TabCount } from "@/components/ui/status-tabs";
+import { FILTER_BAR, FILTER_CHIPS, FILTER_ROW } from "./filter-bar";
 import { changeKpiStatus } from "@/app/(hrms)/performance/actions";
 import { dayLabel, pesos } from "@/lib/performance-pos-import-terms";
 import type { Kpi, KpiStatus, WeightSet } from "@/lib/performance-kpis";
@@ -94,46 +96,48 @@ export function KpiSetup({ kpis, sets, sales }: { kpis: Kpi[]; sets: WeightSet[]
       )}
 
       {sets.length > 1 && (
-        <div role="group" aria-label="Weight set" className="flex flex-wrap items-center gap-xs">
-          <span className="text-sm text-muted-foreground">Set</span>
+        <div role="group" aria-label="Weight set" className="flex flex-wrap items-center gap-5 border-b border-border">
+          <span className="text-[13px] text-muted-foreground">Set</span>
           {sets.map((set) => (
             <button key={set.id} type="button" aria-pressed={set.id === selected.id} onClick={() => setSelectedId(set.id)}
-              className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", set.id === selected.id && "bg-accent text-primary hover:text-primary")}>
+              className={cn(TAB, set.id === selected.id ? TAB_ON : TAB_OFF)}>
               {set.name}
             </button>
           ))}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-[12px]">
-        <div role="group" aria-label="Status" className="flex flex-1 flex-wrap gap-xs">
+      <div className={FILTER_BAR}>
+        <div role="group" aria-label="Status" className={FILTER_CHIPS}>
           {TABS.map((name) => (
             <button key={name} type="button" aria-pressed={name === tab} onClick={() => setTab(name)}
-              className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-              {name} {counts[name]}
+              className={cn(TAB, name === tab ? TAB_ON : TAB_OFF)}>
+              {name} <TabCount value={counts[name]} active={name === tab} />
             </button>
           ))}
         </div>
-        <label className="relative w-[240px] max-w-full">
-          <span className="sr-only">Search KPIs</span>
-          <Search aria-hidden className="absolute left-[12px] top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
-          <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search KPIs" className="h-[38px] rounded-lg border-[#e6e1ee] pl-[36px] shadow-none" />
-        </label>
-        <NewWeightSetDialog sets={sets} kpis={kpis} />
+        <div className={FILTER_ROW}>
+          <label className={SEARCH_FORM}>
+            <span className="sr-only">Search KPIs</span>
+            <Search aria-hidden className={SEARCH_ICON} />
+            <Input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search KPIs" className={SEARCH_INPUT} />
+          </label>
+          <div className="ml-auto"><NewWeightSetDialog sets={sets} kpis={kpis} /></div>
+        </div>
       </div>
 
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <div className={TABLE_PANEL}>
         {shown.length === 0 ? (
           <p className="p-xl text-center text-muted-foreground">{search.trim() ? "No KPIs match your search." : `No ${tab.toLowerCase()} KPIs.`}</p>
         ) : (
-          <Table className="min-w-[860px] table-fixed">
+          <Table className="min-w-[860px]">
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} w-[270px]`}>KPI</TableHead>
-                <TableHead className={`${HEAD} w-[160px]`}>Source</TableHead>
-                <TableHead className={`${HEAD} w-[150px]`}>Positions</TableHead>
-                <TableHead className={`${HEAD} w-[90px]`}>Weight</TableHead>
-                <TableHead className={`${HEAD} w-[110px]`}>Target</TableHead>
+                <TableHead className={`${HEAD}`}>KPI</TableHead>
+                <TableHead className={`${HEAD}`}>Source</TableHead>
+                <TableHead className={`${HEAD}`}>Positions</TableHead>
+                <TableHead className={`${HEAD}`}>Weight</TableHead>
+                <TableHead className={`${HEAD}`}>Target</TableHead>
                 <TableHead className={HEAD}>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -164,8 +168,8 @@ export function KpiSetup({ kpis, sets, sales }: { kpis: Kpi[]; sets: WeightSet[]
             </TableBody>
           </Table>
         )}
-        <InfoNote>A KPI used by an evaluation can’t be deleted, only deactivated. Each weight set must total 100.</InfoNote>
-      </Card>
+        <div className="py-3"><InfoNote>A KPI used by an evaluation can’t be deleted, only deactivated. Each weight set must total 100.</InfoNote></div>
+      </div>
     </>
   );
 }

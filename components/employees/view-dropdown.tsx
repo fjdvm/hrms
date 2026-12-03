@@ -1,6 +1,7 @@
 import { Check, ChevronDown } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { FILTER_FIELD } from "@/components/hiring/parts";
 
 export type ViewOption<T> = { value: T; label: string; count?: number };
 
@@ -11,10 +12,10 @@ export function ViewDropdown<T>({ label, ariaLabel, value, options, onChoose, al
   const current = options.find((option) => option.value === value);
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger aria-label={ariaLabel} className="flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-[9px] text-sm data-[state=open]:border-[#8b5cf6]">
-        <span className="text-zinc-500">{label}:</span>
-        <span className="max-w-[10rem] truncate font-medium text-zinc-900">{current?.label}</span>
-        <ChevronDown className="size-4 shrink-0 text-zinc-500" />
+      <DropdownMenuTrigger aria-label={ariaLabel} className={cn(FILTER_FIELD, "outline-none focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:ring-2 data-[state=open]:ring-ring")}>
+        <span className="text-muted-foreground">{label}:</span>
+        <span className="max-w-[10rem] truncate font-medium text-foreground">{current?.label}</span>
+        <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={align} className="w-[220px] gap-[2px] rounded-[10px] border-[#e4e4e7] p-[6px]">
         {options.map((option) => {

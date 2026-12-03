@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { SEARCH_FORM, SEARCH_ICON, SEARCH_INPUT } from "@/components/hiring/parts";
 import { applicantsHref } from "@/lib/application-view";
 import type { ApplicationTab } from "@/lib/applications";
 
@@ -26,15 +27,15 @@ export function ApplicantSearch({ stage, search, job }: { stage: ApplicationTab;
   }, [value, stage, job, router]);
 
   return (
-    <form role="search" className="relative w-full sm:max-w-[16rem]" onSubmit={(event) => event.preventDefault()}>
-      <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <form role="search" className={SEARCH_FORM} onSubmit={(event) => event.preventDefault()}>
+      <Search className={SEARCH_ICON} />
       <Input
         name="q"
         aria-label="Search applicants by name or email"
         placeholder="Search name or email"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        className="h-[34px] rounded-lg pl-9"
+        className={SEARCH_INPUT}
       />
     </form>
   );

@@ -61,14 +61,14 @@ export function KpiResults({ detail, action }: { detail: EvaluationDetail; actio
       {detail.shift === null ? (
         <p className="p-lg text-center text-muted-foreground">Not scored: shift missing. Set the Employee’s shift on their record to score them.</p>
       ) : (
-        <Table className="min-w-[620px] table-fixed">
+        <Table className="min-w-[620px]">
           <TableHeader>
             <TableRow className="border-border-subtle hover:bg-transparent">
-              <TableHead className={`${HEAD} w-[240px]`}>KPI</TableHead>
-              <TableHead className={`${HEAD} w-[150px]`}>Source</TableHead>
-              <TableHead className={`${HEAD} w-[120px]`}>Result</TableHead>
-              <TableHead className={`${HEAD} w-[80px]`}>Weight</TableHead>
-              <TableHead className={`${HEAD} text-right`}>Points</TableHead>
+              <TableHead className={`${HEAD}`}>KPI</TableHead>
+              <TableHead className={`${HEAD}`}>Source</TableHead>
+              <TableHead className={`${HEAD}`}>Result</TableHead>
+              <TableHead className={`${HEAD}`}>Weight</TableHead>
+              <TableHead className={HEAD}>Points</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

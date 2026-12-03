@@ -5,9 +5,9 @@ import Link from "next/link";
 import { MapPin, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { BackLink, CELL, HEAD, InfoNote, Initials, PageHeader } from "@/components/hiring/parts";
+import { BackLink, CELL, HEAD, InfoNote, Initials, PageHeader, TABLE_PANEL } from "@/components/hiring/parts";
 import { RecordResultDialog, InterviewResult, type Result } from "@/components/hiring/interview-result";
 import { ScheduleInterview } from "@/components/hiring/schedule-interview";
 import { interviewJobRow, type InterviewJobRowView } from "@/lib/application-view";
@@ -55,24 +55,18 @@ export function InterviewJobList({ job, tab, rows, counts, interviewers, hrefBas
         </Button>
       </PageHeader>
       </div>
-      <nav aria-label="Interview list tabs" className="flex flex-wrap gap-xs">
-        {TABS.map((label) => (
-          <Link key={label} href={href(label)} onClick={nav.go(label, href(label))} aria-current={label === nav.shown ? "page" : undefined}
-            className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground", label === nav.shown && "bg-accent text-primary")}>
-            {label} {state.counts[label]}
-          </Link>
-        ))}
-      </nav>
-      <Card aria-busy={nav.pending} className={cn("flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none transition-opacity", nav.pending && "opacity-60")}>
-        <Table className="table-fixed min-w-[1000px]">
+      <StatusTabs label="Interview list tabs" active={nav.shown}
+        tabs={TABS.map((label) => ({ key: label, label, count: state.counts[label], href: href(label), onClick: nav.go(label, href(label)) }))} />
+      <div aria-busy={nav.pending} className={cn(TABLE_PANEL, "transition-opacity", nav.pending && "opacity-60")}>
+        <Table className="min-w-[1000px]">
           <TableHeader>
             <TableRow className="border-border-subtle hover:bg-transparent">
-              <TableHead className={`${HEAD} w-[230px]`}>Applicant</TableHead>
-              <TableHead className={`${HEAD} w-[170px]`}>Interview</TableHead>
-              <TableHead className={`${HEAD} w-[160px]`}>Type</TableHead>
-              <TableHead className={`${HEAD} w-[140px]`}>Interviewer</TableHead>
-              <TableHead className={`${HEAD} w-[110px]`}>Status</TableHead>
-              <TableHead className={`${HEAD} text-right`}>Actions</TableHead>
+              <TableHead className={`${HEAD}`}>Applicant</TableHead>
+              <TableHead className={`${HEAD}`}>Interview</TableHead>
+              <TableHead className={`${HEAD}`}>Type</TableHead>
+              <TableHead className={`${HEAD}`}>Interviewer</TableHead>
+              <TableHead className={`${HEAD}`}>Status</TableHead>
+              <TableHead className={HEAD}>Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -105,7 +99,7 @@ export function InterviewJobList({ job, tab, rows, counts, interviewers, hrefBas
                   <TableCell className={CELL}><TypeCell type={view.type} /></TableCell>
                   <TableCell className={`${CELL} ${view.interviewer ? "" : MUTED}`}>{view.interviewer ?? "—"}</TableCell>
                   <TableCell className={CELL}><Badge variant={view.status === "Waiting" ? "warning" : "info"}>{view.status}</Badge></TableCell>
-                  <TableCell className={`${CELL} text-right`}>
+                  <TableCell className={CELL}>
                     <div className="flex justify-end">
                       {row.interview?.id === PENDING_INTERVIEW_ID ? (
                         <span className="text-xs text-zinc-500">Saving…</span>
@@ -126,10 +120,10 @@ export function InterviewJobList({ job, tab, rows, counts, interviewers, hrefBas
             })}
           </TableBody>
         </Table>
-        <InfoNote>
+        <div className="py-3"><InfoNote>
           Passed applicants move to Offers. Everyone gets a result email, sent at the time you choose when you record the result.
-        </InfoNote>
-      </Card>
+        </InfoNote></div>
+      </div>
       {dialog?.kind === "schedule" && (
         <ScheduleInterview
           key={dialog.row.id} label="Schedule interview" stage="Interview" applicationId={dialog.row.id} applicantName={dialog.row.applicantName}

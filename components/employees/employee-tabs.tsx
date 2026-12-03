@@ -1,9 +1,11 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TAB, TAB_OFF, TabCount } from "@/components/ui/status-tabs";
+import { cn } from "@/lib/utils";
 
-const TRIGGER = "shrink-0 rounded-lg px-[14px] py-[8px] text-sm text-[#6e6680] data-[state=active]:bg-[#efe6f8] data-[state=active]:text-[#5b2a86] data-[state=active]:shadow-none";
+const TRIGGER = cn(TAB, TAB_OFF, "rounded-none bg-transparent px-0 shadow-none ring-offset-0 data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-primary data-[state=active]:shadow-none");
 
 /** The data is already on the page, so switching tabs never refetches. */
 export function EmployeeTabs({ documentCount, details, documents, history, activity, training }: {
@@ -11,12 +13,13 @@ export function EmployeeTabs({ documentCount, details, documents, history, activ
   /** The Training history, only for Staff who hold the Training Module. */
   training?: ReactNode;
 }) {
+  const [tab, setTab] = useState("details");
   return (
-    <Tabs defaultValue="details" className="flex flex-col gap-[20px]">
-      {/* Phone: one row that scrolls sideways, the next tab cut off at the edge. From `sm` up the tabs wrap as they always did. */}
-      <TabsList aria-label="Employee record" className="h-auto w-full flex-nowrap justify-start gap-[4px] overflow-x-auto bg-transparent p-0 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden">
+    <Tabs value={tab} onValueChange={setTab} className="flex flex-col gap-[20px]">
+      {/* One row of underline tabs in a card; on a phone it scrolls sideways. */}
+      <TabsList aria-label="Employee record" className="h-auto w-full flex-nowrap justify-start gap-5 overflow-x-auto rounded-xl border border-border bg-card p-0 px-4 text-muted-foreground [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <TabsTrigger value="details" className={TRIGGER}>Details</TabsTrigger>
-        <TabsTrigger value="documents" className={TRIGGER}>Documents {documentCount}</TabsTrigger>
+        <TabsTrigger value="documents" className={TRIGGER}>Documents <TabCount value={documentCount} active={tab === "documents"} /></TabsTrigger>
         <TabsTrigger value="history" className={TRIGGER}>Employment history</TabsTrigger>
         <TabsTrigger value="activity" className={TRIGGER}>Activity</TabsTrigger>
         {training && <TabsTrigger value="training" className={TRIGGER}>Training history</TabsTrigger>}

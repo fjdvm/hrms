@@ -2,6 +2,13 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * Columns share the full width, the first flush left and the last flush right. A full-width colSpan cell
+ * (an empty state, a notes row) keeps its own alignment. Raw <table>s add this class too.
+ */
+export const JUSTIFY_COLUMNS =
+  "[&_th:last-child:not([colspan])]:text-right [&_td:last-child:not([colspan])]:text-right"
+
 const Table = React.forwardRef<
   HTMLTableElement,
   React.HTMLAttributes<HTMLTableElement>
@@ -9,7 +16,7 @@ const Table = React.forwardRef<
   <div className="relative w-full overflow-auto">
     <table
       ref={ref}
-      className={cn("w-full min-w-max caption-bottom whitespace-nowrap text-base", className)}
+      className={cn("w-full min-w-max table-auto caption-bottom whitespace-nowrap text-base", JUSTIFY_COLUMNS, className)}
       {...props}
     />
   </div>

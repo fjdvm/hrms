@@ -5,6 +5,7 @@ import { Check, Loader2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DialogClose } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 import type { ImportPreview } from "@/lib/performance";
 import { attemptLabel, dayLabel, dayRangeLabel, monthLabel, pesos, type ImportMonth, type ImportProblem } from "@/lib/performance-pos-import-terms";
 import { Callout, DialogBody, ERROR_COLOUR } from "./dialog-frame";
@@ -102,7 +103,7 @@ export function PreviewBody({ preview }: { preview: ImportPreview }) {
       <div className={PANEL}>
         <p className="text-[11px] font-semibold uppercase tracking-[0.66px] text-[#6e6680]">Preview</p>
         {months.length === 0 ? <p className="text-sm text-[#1f1a2e]">The POS has no sales for these months yet.</p> : (
-          <table className="w-full border-collapse text-left">
+          <table className={`w-full border-collapse text-left ${JUSTIFY_COLUMNS}`}>
             <thead><tr className="border-b border-[#efebf4]"><th className={HEAD}>Month</th><th className={HEAD}>Cashiers</th><th className={HEAD}>Orders</th><th className={HEAD}>Net sales</th></tr></thead>
             <tbody>
               {months.map((month) => (

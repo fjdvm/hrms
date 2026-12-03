@@ -17,6 +17,8 @@ import {
 import { formatTrainingDate, formatTrainingTimes, manilaToday } from "@/lib/training-terms";
 import { useOptimisticNav } from "@/hooks/use-optimistic-nav";
 import { cn } from "@/lib/utils";
+import { TAB, TAB_OFF, TAB_ON } from "@/components/ui/status-tabs";
+import { FILTER_FIELD } from "@/components/hiring/parts";
 
 const VIEWS: Record<TrainingCalendarMode, string> = { week: "timeGridWeek", month: "dayGridMonth" };
 const CANCELLED = "#71717a";
@@ -108,16 +110,16 @@ export function TrainingCalendar({ state, title, trainings, days = [], daysUnava
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="flex flex-wrap items-center gap-[10px]">
+      <div className="flex flex-wrap items-center gap-[10px] rounded-xl border border-border bg-card px-4 py-3">
         <Nav href={trainingCalendarHref({ ...state, date: shiftTrainingCalendar(state, -1) })} label="Back"><ChevronLeft className="size-4" /></Nav>
         <Nav href={trainingCalendarHref({ ...state, date: shiftTrainingCalendar(state, 1) })} label="Next"><ChevronRight className="size-4" /></Nav>
-        <Link href={trainingCalendarHref({ ...state, date: today })} className="rounded-lg border bg-white px-[12px] py-[7px] text-sm font-medium text-zinc-800 hover:bg-zinc-50">Today</Link>
+        <Link href={trainingCalendarHref({ ...state, date: today })} className={cn(FILTER_FIELD, "font-medium hover:bg-muted")}>Today</Link>
         <h2 className="text-[17px] font-semibold text-zinc-900">{title}</h2>
         <div className="flex-1" />
-        <div role="group" aria-label="Calendar view" className="flex gap-[2px] rounded-lg bg-zinc-100 p-[3px]">
+        <div role="group" aria-label="Calendar view" className="flex gap-5">
           {modes.map(([mode, label]) => (
             <Link key={mode} href={trainingCalendarHref({ ...state, mode })} onClick={nav.go(mode, trainingCalendarHref({ ...state, mode }))} aria-current={nav.shown === mode ? "true" : undefined}
-              className={cn("rounded-md px-[12px] py-[5px] text-sm font-medium text-zinc-500", nav.shown === mode && "bg-white text-foreground shadow-sm")}>{label}</Link>
+              className={cn(TAB, "py-2", nav.shown === mode ? TAB_ON : TAB_OFF)}>{label}</Link>
           ))}
         </div>
       </div>

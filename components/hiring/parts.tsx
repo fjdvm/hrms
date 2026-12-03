@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { initialsOf } from "@/lib/hiring-mock";
 
@@ -39,31 +38,6 @@ export function PersonCell({
   );
 }
 
-/** Pill tabs from the Figma tab row. Display only: they do not filter yet. */
-export function PillTabs({
-  tabs,
-  className,
-}: {
-  tabs: { label: string; count: number }[];
-  className?: string;
-}) {
-  return (
-    <Tabs defaultValue={tabs[0].label} className={className}>
-      <TabsList className="h-auto flex-wrap justify-start gap-xs bg-transparent p-0">
-        {tabs.map((tab) => (
-          <TabsTrigger
-            key={tab.label}
-            value={tab.label}
-            className="rounded-lg px-[14px] py-[8px] text-muted-foreground data-[state=active]:bg-accent data-[state=active]:text-primary data-[state=active]:shadow-none"
-          >
-            {tab.label} {tab.count}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
-}
-
 export function InfoNote({ children }: { children: React.ReactNode }) {
   return (
     <p className="rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">
@@ -84,8 +58,18 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   );
 }
 
-export const HEAD = "h-auto px-0 py-[6px] text-xs font-medium text-muted-foreground";
-export const CELL = "px-0 py-[10px] text-sm text-foreground";
+export const HEAD = "h-auto px-0 py-3 pr-3 text-xs font-medium text-muted-foreground last:pr-0";
+export const CELL = "px-0 py-3.5 pr-3 text-sm text-foreground last:pr-0";
+/** A filter control (search box, dropdown trigger) in a StatusTabs filter row: the Portal field. */
+export const FILTER_FIELD =
+  "flex h-auto items-center gap-2 rounded-lg border border-input bg-card px-3 py-[9px] text-sm leading-[normal] shadow-none";
+/** A search box in a filter row: the form wraps a leading Search icon and an Input styled as a Portal field. */
+export const SEARCH_FORM = "relative w-full sm:w-[280px]";
+export const SEARCH_ICON = "pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground";
+export const SEARCH_INPUT =
+  "h-auto rounded-lg border-input bg-card py-[9px] pl-9 text-sm leading-[normal] shadow-none placeholder:text-muted-foreground/70 focus-visible:ring-2 focus-visible:ring-ring";
+/** The bordered white panel a list table sits in. */
+export const TABLE_PANEL = "flex flex-col overflow-x-auto rounded-xl border border-border bg-card px-5 py-1";
 
 export function PageHeader({
   title,

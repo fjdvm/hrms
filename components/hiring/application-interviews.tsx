@@ -15,13 +15,12 @@ import type { Interviewer } from "@/lib/interviewers";
 import { PENDING_INTERVIEW_ID } from "@/lib/interview-optimistic";
 
 /**
- * Column widths in px, so a cell never spills into its neighbour: Actions holds Reschedule, Not passed and Passed on one line,
- * Status the widest badge. Type and Interviewer truncate. The table scrolls inside its card when the card is narrower than the sum.
+ * Columns size to their content and share the spare width, the last one flush right. Cells never wrap, so none spills into
+ * its neighbour; Type and Interviewer truncate at a cap. The table scrolls inside its card when the card is narrower than this.
  */
-const COLUMN = { date: "w-[116px]", type: "w-[136px]", interviewer: "w-[116px]", score: "w-[56px]", status: "w-[100px]", actions: "w-[320px]" } as const;
 const TABLE_MIN_WIDTH = "min-w-[844px]";
-/** A gutter between columns; the shared CELL and HEAD have none. */
-const GAP = "pr-3";
+/** The cap for a long Type or Interviewer: past it the text truncates, with the full text on hover. */
+const CLIPPED = "block max-w-[180px] truncate";
 
 /** Every interview booked for the Application, newest first, with its score once HR has recorded a result. */
 export function ApplicationInterviews({ applicationId, stage: serverStage, applicantName, applicantEmail, jobTitle, location, interviewers, interviews: serverInterviews }: { applicationId: number; stage: ApplicationStage; applicantName: string; applicantEmail: string; jobTitle: string; location: string; interviewers: Interviewer[]; interviews: ApplicationInterview[] }) {
@@ -35,15 +34,15 @@ export function ApplicationInterviews({ applicationId, stage: serverStage, appli
       {interviews.length === 0
         ? <p className="text-sm text-zinc-500">No interviews yet. Schedule one to see it here.</p>
         : (
-          <Table aria-label="Interviews" className={`table-fixed ${TABLE_MIN_WIDTH}`}>
+          <Table aria-label="Interviews" className={TABLE_MIN_WIDTH}>
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
-                <TableHead className={`${HEAD} ${GAP} ${COLUMN.date}`}>Date</TableHead>
-                <TableHead className={`${HEAD} ${GAP} ${COLUMN.type}`}>Type</TableHead>
-                <TableHead className={`${HEAD} ${GAP} ${COLUMN.interviewer}`}>Interviewer</TableHead>
-                <TableHead className={`${HEAD} ${GAP} ${COLUMN.score}`}>Score</TableHead>
-                <TableHead className={`${HEAD} ${GAP} ${COLUMN.status}`}>Status</TableHead>
-                <TableHead className={`${HEAD} ${COLUMN.actions}`}>Actions</TableHead>
+                <TableHead className={HEAD}>Date</TableHead>
+                <TableHead className={HEAD}>Type</TableHead>
+                <TableHead className={HEAD}>Interviewer</TableHead>
+                <TableHead className={HEAD}>Score</TableHead>
+                <TableHead className={HEAD}>Status</TableHead>
+                <TableHead className={HEAD}>Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -52,19 +51,19 @@ export function ApplicationInterviews({ applicationId, stage: serverStage, appli
                 return (
                   <Fragment key={interview.id}>
                     <TableRow className="border-border-subtle">
-                      <TableCell className={`${CELL} ${GAP}`}>
+                      <TableCell className={CELL}>
                         <p className="font-medium">{row.date}</p>
                         <p className="mt-0.5 text-xs text-zinc-500">{row.time}</p>
                       </TableCell>
-                      <TableCell className={`${CELL} ${GAP} truncate`} title={row.type}>{row.type}</TableCell>
-                      <TableCell className={`${CELL} ${GAP} truncate`} title={row.interviewer}>{row.interviewer}</TableCell>
-                      <TableCell className={`${CELL} ${GAP}`}>{row.score}</TableCell>
-                      <TableCell className={`${CELL} ${GAP}`}>
+                      <TableCell className={CELL} title={row.type}><span className={CLIPPED}>{row.type}</span></TableCell>
+                      <TableCell className={CELL} title={row.interviewer}><span className={CLIPPED}>{row.interviewer}</span></TableCell>
+                      <TableCell className={CELL}>{row.score}</TableCell>
+                      <TableCell className={CELL}>
                         <Badge variant={row.status === "Completed" ? "success" : row.status === "Dropped" ? "secondary" : "info"}>{row.status}</Badge>
                       </TableCell>
                       <TableCell className={CELL}>
                         {row.live && interview.id !== PENDING_INTERVIEW_ID && (
-                          <div className="flex items-center gap-2 whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                             <Button variant="outline" onClick={() => setDialog({ kind: "reschedule", interview })} className="h-auto rounded-lg border-[#e6e1ee] px-[14px] py-[9px] text-sm font-medium shadow-none">Reschedule</Button>
                             <InterviewResult applicationId={applicationId} interviewId={interview.id} startsAt={interview.startsAt} applicantName={applicantName} subtitle={`${applicantName} · ${jobTitle} · ${row.date}, ${row.type.toLowerCase()} with ${row.interviewer}`}
                               onChoose={(result) => setDialog({ kind: "result", interview, result, subtitle: `${applicantName} · ${jobTitle} · ${row.date}, ${row.type.toLowerCase()} with ${row.interviewer}` })} />

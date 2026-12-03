@@ -1,7 +1,8 @@
-import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Initials } from "@/components/hiring/parts";
+import { StatusTabs } from "@/components/ui/status-tabs";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 import { PrintScheduleDialog } from "@/components/training/print-schedule-dialog";
 import { RetryNoticeButton } from "@/components/training/retry-notice-button";
 import { LOG_TABS, formatShortDate, formatClock, formatNoticeTime, logHref, type LogRow, type LogTab, type NotificationLog } from "@/lib/training-terms";
@@ -9,7 +10,7 @@ import { MAX_RETRIES } from "@/lib/training-notices";
 import { scheduleLine } from "@/lib/training-email";
 import { cn } from "@/lib/utils";
 
-const TH = "py-[6px] text-left text-xs font-medium text-muted-foreground";
+const TH = "py-3 pr-3 text-left text-xs font-medium text-muted-foreground last:pr-0";
 const PILL = "rounded-full bg-amber-100 px-[10px] py-[3px] text-xs font-medium text-amber-800";
 
 function StateCell({ row }: { row: LogRow }) {
@@ -48,14 +49,7 @@ export function NotificationLogView({ trainingId, log, tab }: { trainingId: numb
   const rows = tab === "Not reached" ? log.notReached : tab === "Needs printed schedule" ? log.needsPrinted : log.rows;
   return (
     <>
-      <nav aria-label="Notices" className="flex flex-wrap gap-xs">
-        {LOG_TABS.map((name) => (
-          <Link key={name} href={logHref(trainingId, name)} aria-current={name === tab ? "page" : undefined}
-            className={cn("rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground", name === tab && "bg-accent text-primary hover:text-primary")}>
-            {name} {log.counts[name]}
-          </Link>
-        ))}
-      </nav>
+      <StatusTabs label="Notices" active={tab} tabs={LOG_TABS.map((name) => ({ key: name, label: name, count: log.counts[name], href: logHref(trainingId, name) }))} />
       {(log.notReached.length > 0 || log.needsPrinted.length > 0) && (
         <div className="grid items-start gap-[16px] lg:grid-cols-2">
           {log.notReached.length > 0 && (
@@ -64,7 +58,7 @@ export function NotificationLogView({ trainingId, log, tab }: { trainingId: numb
                 <h2 className="text-[15px] font-semibold text-zinc-900">Not reached · {log.notReached.length}</h2>
                 <p className="text-xs text-muted-foreground">Failed {MAX_RETRIES} times, about 15 minutes apart. Check the address, then retry.</p>
               </div>
-              <table className="w-full border-collapse text-sm">
+              <table className={cn("w-full border-collapse text-sm", JUSTIFY_COLUMNS)}>
                 <thead><tr className="border-b border-[#efebf4]"><th className={TH}>Employee</th><th className={TH}>Notice</th><th className={TH}><span className="sr-only">Retry</span></th></tr></thead>
                 <tbody>
                   {log.notReached.map((row) => (
@@ -125,7 +119,7 @@ export function NotificationLogView({ trainingId, log, tab }: { trainingId: numb
         {rows.length === 0 ? (
           <p className="rounded-lg bg-muted px-[14px] py-[18px] text-center text-[13px] font-medium text-zinc-500">{log.rows.length === 0 ? "No notices yet. Assign employees and their emails show up here." : "Nothing in this list."}</p>
         ) : (
-          <table className="w-full min-w-[720px] border-collapse text-sm">
+          <table className={cn("w-full min-w-[720px] border-collapse text-sm", JUSTIFY_COLUMNS)}>
             <thead><tr className="border-b border-[#efebf4]"><th className={TH}>Employee</th><th className={TH}>Notice</th><th className={TH}>Sent to</th><th className={TH}>Time</th><th className={TH}>Status</th></tr></thead>
             <tbody>
               {rows.map((row) => (

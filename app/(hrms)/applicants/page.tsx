@@ -4,14 +4,14 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { StatusTabs } from "@/components/ui/status-tabs";
 import { AddApplicant } from "@/components/hiring/add-applicant";
 import { ApplicantExport } from "@/components/hiring/applicant-export";
 import { ApplicantJobFilter } from "@/components/hiring/applicant-job-filter";
 import { ApplicantSearch } from "@/components/hiring/applicant-search";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableSkeleton } from "@/components/shared/table-skeleton";
-import { CELL, HEAD, PAGE, PageHeader, PersonCell } from "@/components/hiring/parts";
+import { CELL, HEAD, PAGE, PageHeader, PersonCell, TABLE_PANEL } from "@/components/hiring/parts";
 import { ApplicationError, type ApplicationListItem, type ApplicationPage, type ApplicationTab } from "@/lib/applications";
 import { STAGE_BADGE, STAGE_TABS, applicantsHref, formatApplied, formatRange, formatShowing, formatSubtitle, jobFromParam, pageCount, pageFromParam, searchFromParam, stageFromParam } from "@/lib/application-view";
 import { applicationsForRequest } from "@/lib/portal/applications";
@@ -30,14 +30,14 @@ function Notice({ children, action }: { children: React.ReactNode; action?: Reac
 
 function ApplicantsTable({ rows }: { rows: ApplicationListItem[] }) {
   return (
-    <Table className="table-fixed min-w-[900px]">
+    <Table className="min-w-[900px]">
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
-          <TableHead className={`${HEAD} w-[27%]`}>Applicant</TableHead>
-          <TableHead className={`${HEAD} w-[22%]`}>Applied for</TableHead>
-          <TableHead className={`${HEAD} w-[11%]`}>Source</TableHead>
-          <TableHead className={`${HEAD} w-[12%]`}>Applied</TableHead>
-          <TableHead className={`${HEAD} w-[13%]`}>Stage</TableHead>
+          <TableHead className={`${HEAD}`}>Applicant</TableHead>
+          <TableHead className={`${HEAD}`}>Applied for</TableHead>
+          <TableHead className={`${HEAD}`}>Source</TableHead>
+          <TableHead className={`${HEAD}`}>Applied</TableHead>
+          <TableHead className={`${HEAD}`}>Stage</TableHead>
           <TableHead className={HEAD}>Next step</TableHead>
         </TableRow>
       </TableHeader>
@@ -71,7 +71,7 @@ function Pager({ result, stage, search, job }: { result: ApplicationPage; stage:
   const last = pageCount(total, pageSize);
   const href = (target: number) => applicantsHref({ stage, search, job, page: target });
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between pt-2">
+    <nav aria-label="Pagination" className="flex items-center justify-between py-3">
       <p className="text-sm text-muted-foreground">{formatRange(page, pageSize, total, rows.length)}</p>
       <div className="flex items-center gap-2">
         <Button variant="outline" size="sm" aria-label="Previous page" disabled={page <= 1} asChild={page > 1}>
@@ -112,27 +112,18 @@ async function Listing({ page, stage, search, job }: { page: number; stage: Appl
         <ApplicantExport stage={stage} search={search} job={job} />
         <AddApplicant jobs={jobPostingOptions} />
       </PageHeader>
-      <nav aria-label="Stage" className="flex flex-wrap gap-xs">
-        {STAGE_TABS.map((tab) => (
-          <Link
-            key={tab}
-            href={applicantsHref({ stage: tab, search, job })}
-            aria-current={tab === stage ? "page" : undefined}
-            className={cn(
-              "rounded-lg px-[14px] py-[8px] text-sm font-medium text-muted-foreground hover:text-foreground",
-              tab === stage && "bg-accent text-primary hover:text-primary",
-            )}
-          >
-            {tab} {stageCounts[tab]}
-          </Link>
-        ))}
-      </nav>
-      <div className="flex flex-wrap items-center gap-sm">
-        <ApplicantJobFilter stage={stage} search={search} job={job} options={jobPostingOptions} allCount={job === undefined ? stageCounts.All : undefined} />
-        <ApplicantSearch stage={stage} search={search ?? ""} job={job} />
-        <p className="ml-auto text-xs text-muted-foreground">{formatShowing(total)}</p>
-      </div>
-      <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl p-[20px] shadow-none">
+      <StatusTabs
+        label="Stage"
+        active={stage}
+        tabs={STAGE_TABS.map((tab) => ({ key: tab, label: tab, count: stageCounts[tab], href: applicantsHref({ stage: tab, search, job }) }))}
+      >
+        <div className="flex flex-wrap items-center gap-3">
+          <ApplicantJobFilter stage={stage} search={search} job={job} options={jobPostingOptions} allCount={job === undefined ? stageCounts.All : undefined} />
+          <ApplicantSearch stage={stage} search={search ?? ""} job={job} />
+          <p className="ml-auto text-xs text-muted-foreground">{formatShowing(total)}</p>
+        </div>
+      </StatusTabs>
+      <div className={TABLE_PANEL}>
         {total === 0 ? (
           <Notice>
             <p>{filtered ? "No applicants match these filters." : "No applicants yet."}</p>
@@ -145,7 +136,7 @@ async function Listing({ page, stage, search, job }: { page: number; stage: Appl
           <ApplicantsTable rows={rows} />
         )}
         {total > 0 && <Pager result={result} stage={stage} search={search} job={job} />}
-      </Card>
+      </div>
     </>
   );
 }

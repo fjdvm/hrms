@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter,
   AlertDialogHeader, AlertDialogTitle,
@@ -14,7 +15,7 @@ import type { AssignedEmployee, AssignmentStatus } from "@/lib/training-terms";
 const BADGE: Record<AssignmentStatus, "secondary" | "success" | "warning"> = {
   Assigned: "secondary", Completed: "success", "Did not attend": "warning", Cancelled: "secondary",
 };
-const HEAD = "py-[6px] text-left text-xs font-medium text-muted-foreground";
+const HEAD = "py-3 pr-3 text-left text-xs font-medium text-muted-foreground last:pr-0";
 
 /** The Assigned employees table, with a confirm dialog before anyone is removed. */
 export function AssignedEmployees({ trainingId, title, date, people }: { trainingId: number; title: string; date: string; people: AssignedEmployee[] }) {
@@ -38,7 +39,7 @@ export function AssignedEmployees({ trainingId, title, date, people }: { trainin
     <>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[520px] border-collapse text-sm">
+        <table className={`w-full min-w-[520px] border-collapse text-sm ${JUSTIFY_COLUMNS}`}>
           <thead>
             <tr className="border-b border-[#efebf4]">
               <th className={HEAD}>Employee</th><th className={HEAD}>Email</th><th className={HEAD}>Result</th><th className={HEAD}><span className="sr-only">Remove</span></th>

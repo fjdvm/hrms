@@ -184,7 +184,8 @@ describe("on a phone", () => {
     expect(screen.getAllByText("Bonifacio Day")).toHaveLength(1);
     expect(screen.getAllByText("Holiday · Regular")).toHaveLength(1);
     expect(screen.getAllByText("November 2026")).toHaveLength(1);
-    expect(classes(table)).toEqual(expect.arrayContaining(["max-sm:block", "max-sm:min-w-0", "max-sm:whitespace-normal", "sm:table-fixed"]));
+    expect(classes(table)).toEqual(expect.arrayContaining(["max-sm:block", "max-sm:min-w-0", "max-sm:whitespace-normal"]));
+    expect(classes(table)).not.toContain("sm:table-fixed");
     expect(classes(table.querySelector("thead") as Element)).toContain("max-sm:hidden");
     expect(classes(table.querySelector("tbody") as Element)).toContain("max-sm:block");
     expect(classes(table.closest("div.max-sm\\:border") as Element)).toEqual(expect.arrayContaining(["max-sm:rounded-xl", "max-sm:border", "max-sm:bg-card"]));
