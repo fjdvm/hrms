@@ -109,72 +109,60 @@ const NOW = new Date(2026, 9, 27, 12); // 27 Oct 2026
 
 const layout = (pages: string[], summary: DashboardSummary = {}) => dashboardLayoutFor(pages, summary, RANGE, NOW);
 const widgetData = (pages: string[], id: string, summary: DashboardSummary = {}) => {
-  const { people, rows, hiringRows } = layout(pages, summary);
-  return [people?.left?.activity, ...(people?.right ?? []), ...hiringRows.flat(), ...rows.flat()].find((w) => w?.id === id)?.data;
+  return layout(pages, summary).rows.flat().find((w) => w.id === id)?.data;
 };
 
 describe("Dashboard layout", () => {
-  const labelsOf = (ws: ({ label: string } | null | undefined)[]) => ws.filter(Boolean).map((w) => w!.label);
   const shape = (pages: string[]) => {
     const l = layout(pages);
-    return {
-      hiring: l.hiringCards.map((c) => c.label),
-      leftCards: l.people?.left?.cards.map((c) => c.label) ?? null,
-      activity: l.people?.left?.activity?.label ?? null,
-      right: l.people?.right.map((w) => w.label) ?? null,
-      rows: l.rows.map((row) => labelsOf(row)),
-    };
+    return { cards: l.cards.map((c) => c.label), rows: l.rows.map((row) => row.map((w) => w.label)) };
   };
 
-  it("places everything for Staff holding every Module, the Upcoming widgets stacked on the right of the People block", () => {
+  it("places everything for Staff holding every Module: all cards in one row, then the action, upcoming and applicant rows", () => {
     expect(shape(ALL)).toEqual({
-      hiring: ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance"],
-      leftCards: ["Total Employee"],
-      activity: "Recent Activity",
-      right: ["Upcoming interviews", "Upcoming Events"],
-      rows: [["Branch Distribution"]],
+      cards: ["Open jobs", "Applicants", "Interviews this week", "Offer acceptance", "Total Employee"],
+      rows: [
+        ["Hiring pipeline", "Needs attention"],
+        ["Upcoming interviews", "Upcoming Events", "Recent Activity"],
+        ["Applicants by job", "Where applicants come from", "Branch Distribution"],
+      ],
     });
   });
 
   it("never places Headcount Trend", () => {
     const l = layout(ALL);
-    const ids = [l.people?.left?.activity, ...(l.people?.right ?? []), ...l.hiringRows.flat(), ...l.rows.flat()].map((w) => w?.id);
+    const ids = l.rows.flat().map((w) => w.id);
     expect(ids).not.toContain("headcount-trend");
   });
 
-  it("keeps the left block's Total Employee card and Recent Activity with only Employee Information", () => {
+  it("keeps the Total Employee card, Recent Activity and Branch Distribution with only Employee Information", () => {
     expect(shape(["/employee-information"])).toEqual({
-      hiring: [],
-      leftCards: ["Total Employee"],
-      activity: "Recent Activity",
-      right: [],
-      rows: [["Branch Distribution"]],
+      cards: ["Total Employee"],
+      rows: [["Recent Activity"], ["Branch Distribution"]],
     });
   });
 
   it("shows nothing with only the Dashboard, now that Attendance Rate is hidden", () => {
-    expect(layout(["/dashboard"])).toEqual({ hiringCards: [], hiringRows: [], people: null, rows: [] });
+    expect(layout(["/dashboard"])).toEqual({ cards: [], rows: [] });
   });
 
-  it("shows Upcoming Events alone in the People block to a Training holder", () => {
-    expect(shape(["/dashboard", "/training"])).toMatchObject({ leftCards: null, right: ["Upcoming Events"], rows: [] });
+  it("shows Upcoming Events alone to a Training holder", () => {
+    expect(shape(["/dashboard", "/training"])).toEqual({ cards: [], rows: [["Upcoming Events"]] });
   });
 
-  it("has no People block and no rows with only Job Postings", () => {
-    const l = layout(["/job-postings"]);
-    expect(l.hiringCards).toHaveLength(1);
-    expect(l.people).toBeNull();
-    expect(l.rows).toEqual([]);
+  it("has only the Open jobs card and no rows with only Job Postings", () => {
+    expect(shape(["/job-postings"])).toEqual({ cards: ["Open jobs"], rows: [] });
   });
 
   it("is empty for Staff holding none of the owning Modules", () => {
     const l = layout(["/performance", "/nope"]);
-    expect(l).toEqual({ hiringCards: [], hiringRows: [], people: null, rows: [] });
+    expect(l).toEqual({ cards: [], rows: [] });
   });
 
   it("has no data without a supply from their Module", () => {
     const l = layout(ALL);
-    expect([l.people?.left?.activity?.data, ...(l.people?.right ?? []).map((w) => w.data), ...l.rows.flat().map((w) => w.data)]).toEqual([null, null, null, null]);
+    const ids = ["upcoming-interviews", "upcoming-events", "recent-activity", "branch-distribution"];
+    expect(l.rows.flat().filter((w) => ids.includes(w.id)).map((w) => w.data)).toEqual([null, null, null, null]);
   });
 });
 
@@ -272,7 +260,7 @@ describe("Upcoming Events across Modules", () => {
 
   it("shows Nothing to show yet (null data) to a holder with no items in the next 30 days", () => {
     expect(widgetData(["/dashboard", "/training"], "upcoming-events", { upcomingEvents: [training("far", "2027-03-01", "09:00")] })).toBeNull();
-    expect(layout(["/dashboard", "/training"]).people?.right[0]).toMatchObject({ id: "upcoming-events", data: null });
+    expect(layout(["/dashboard", "/training"]).rows[0][0]).toMatchObject({ id: "upcoming-events", data: null });
   });
 
   it("keeps the 30-day window and the limit of 10 for Trainings too", () => {

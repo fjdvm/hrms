@@ -1,5 +1,5 @@
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
-import { DETAIL_WIDGET_HEIGHT, PEOPLE_WIDGET_HEIGHT } from "@/components/dashboard/detail-widget-card";
+import { DETAIL_WIDGET_HEIGHT } from "@/components/dashboard/detail-widget-card";
 import { KEY_SUMMARY_CARD_HEIGHT } from "@/components/dashboard/key-summary-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { dashboardLayoutFor, dashboardRange } from "@/lib/dashboard";
@@ -27,9 +27,7 @@ export default async function Loading() {
       <DashboardGrid
         layout={layout}
         card={(card) => <Skeleton key={card.label} className={`${KEY_SUMMARY_CARD_HEIGHT} rounded-xl`} />}
-        widget={(widget, stretch) => (
-          <Skeleton key={widget.id} className={`${stretch ? PEOPLE_WIDGET_HEIGHT : DETAIL_WIDGET_HEIGHT} rounded-xl`} />
-        )}
+        widget={(widget) => <Skeleton key={widget.id} className={`${DETAIL_WIDGET_HEIGHT} rounded-xl`} />}
       />
     </div>
   );

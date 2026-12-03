@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Fraunces, Inter, Geist_Mono } from "next/font/google";
 import { Toaster } from "@/components/ui/sonner";
 import { TopLoadingBar } from "@/components/loading-bar/top-loading-bar";
@@ -23,6 +23,10 @@ export const metadata: Metadata = {
   title: "Bren Raphael's | Human Resource Management System",
   description: "Human Resource Management",
 };
+
+/** Desktop layout everywhere: phones render the 1280px (Tailwind `xl`) page zoomed out, not the mobile layout. */
+// `initialScale: undefined` drops the `initial-scale=1` Next adds, so phones fit the page to the screen instead of scrolling sideways.
+export const viewport: Viewport = { width: 1280, initialScale: undefined };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

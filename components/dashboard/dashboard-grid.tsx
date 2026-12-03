@@ -2,10 +2,12 @@ import type { ReactNode } from "react";
 import { detailWidgetRowClass } from "@/components/dashboard/detail-widget-card";
 import type { DashboardLayout, DetailWidget, KeySummaryCard } from "@/lib/dashboard";
 
+/** Literal classes so Tailwind sees them: every card shares one row from `xl`. */
+const CARD_COLUMNS: Record<number, string> = { 1: "", 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 5: "xl:grid-cols-5" };
+
 /**
  * Draws a `DashboardLayout`. The page and its loading skeleton both use it, with different `card` and
- * `widget` renderers, so the skeleton cannot drift from the real layout. `stretch` is true for the
- * People block, whose widgets fill their grid cell.
+ * `widget` renderers, so the skeleton cannot drift from the real layout.
  */
 export function DashboardGrid({
   layout,
@@ -14,48 +16,28 @@ export function DashboardGrid({
 }: {
   layout: DashboardLayout;
   card: (card: KeySummaryCard) => ReactNode;
-  widget: (widget: DetailWidget, stretch: boolean) => ReactNode;
+  widget: (widget: DetailWidget) => ReactNode;
 }) {
-  const { hiringCards, hiringRows, people, rows } = layout;
-  const left = people?.left ?? null;
-  const right = people?.right ?? [];
+  const { cards, rows } = layout;
 
   return (
     <>
-      {hiringCards.length > 0 && (
-        <div className="grid gap-md sm:grid-cols-2 xl:grid-cols-4">{hiringCards.map(card)}</div>
+      {cards.length > 0 && (
+        <div className={`grid gap-md ${cards.length > 1 ? "sm:grid-cols-2" : ""} ${CARD_COLUMNS[cards.length] ?? "xl:grid-cols-5"}`}>{cards.map(card)}</div>
       )}
-      {people && (
-        <div className="grid gap-md xl:grid-cols-5">
-          {left && (
-            <div className={`grid content-start gap-md xl:grid-rows-[auto_1fr] ${right.length > 0 ? "xl:col-span-2" : "xl:col-span-5"}`}>
-              {left.cards.length > 0 && (
-                <div className={left.cards.length > 1 ? "grid gap-md sm:grid-cols-2" : "grid gap-md"}>{left.cards.map(card)}</div>
-              )}
-              {left.activity && widget(left.activity, true)}
-            </div>
-          )}
-          {right.length > 0 && (
-            <div className={`grid gap-md ${right.length > 1 ? "xl:grid-rows-2" : ""} ${left ? "xl:col-span-3" : "xl:col-span-5"}`}>
-              {right.map((w) => widget(w, true))}
-            </div>
-          )}
-        </div>
-      )}
-      {hiringRows.map((row) => (
-        <div key={row[0].id} className={row[0].id === "hiring-pipeline" && row.length > 1 ? "grid gap-md xl:grid-cols-3" : detailWidgetRowClass(row.length)}>
-          {row.map((w) => (
-            <div key={w.id} className={w.id === "hiring-pipeline" && row.length > 1 ? "xl:col-span-2" : undefined}>
-              {widget(w, false)}
-            </div>
-          ))}
-        </div>
-      ))}
-      {rows.map((row) => (
-        <div key={row[0].id} className={detailWidgetRowClass(row.length)}>
-          {row.map((w) => widget(w, false))}
-        </div>
-      ))}
+      {rows.map((row) => {
+        // Hiring pipeline takes two thirds beside Needs attention.
+        const pipeline = row[0].id === "hiring-pipeline" && row.length > 1;
+        return (
+          <div key={row[0].id} className={pipeline ? "grid gap-md xl:grid-cols-3" : detailWidgetRowClass(row.length)}>
+            {row.map((w) => (
+              <div key={w.id} className={pipeline && w.id === "hiring-pipeline" ? "xl:col-span-2" : undefined}>
+                {widget(w)}
+              </div>
+            ))}
+          </div>
+        );
+      })}
     </>
   );
 }
