@@ -17,6 +17,12 @@ BEGIN
   CREATE TEMP TABLE demo_offers ON COMMIT DROP AS
   SELECT id FROM public.hrms_offers WHERE application_id IN (SELECT id FROM demo_apps);
 
+  IF EXISTS (SELECT 1 FROM public.hrms_evaluation_submissions s WHERE s.weight_set_id IN
+      (SELECT id FROM public.hrms_weight_sets WHERE created_by_id = 'demo-defense' AND name = 'Demo defense: Cashier')
+      AND s.evaluation_id NOT IN (SELECT id FROM public.hrms_evaluations WHERE employee_id IN (SELECT id FROM demo_emps))) THEN
+    RAISE EXCEPTION 'A real Evaluation was submitted under the demo Cashier weight set, so the set cannot be deleted. Nothing was removed. Ask the owner how to proceed.';
+  END IF;
+
   SELECT count(*) INTO submitted FROM public.hrms_evaluation_submissions s JOIN public.hrms_evaluations e ON e.id = s.evaluation_id
   WHERE e.employee_id IN (SELECT id FROM demo_emps);
   IF submitted > 0 THEN
@@ -44,6 +50,14 @@ BEGIN
   DELETE FROM public.hrms_performance_attendance WHERE employee_id IN (SELECT id FROM demo_emps);
   DELETE FROM public.hrms_performance_imports WHERE source_ref = 'demo-defense' AND imported_by_id = 'demo-defense';
   DELETE FROM public.hrms_performance_audit WHERE actor_id = 'demo-defense';
+
+  -- Mock POS sales, links and accounts, the import record and the demo Cashier weight set (items go with the set).
+  DELETE FROM public.hrms_pos_sales_daily WHERE portal_user_id LIKE 'demo-defense-pos-%';
+  DELETE FROM public.hrms_pos_account_links WHERE portal_user_id LIKE 'demo-defense-pos-%' AND linked_by_id = 'demo-defense';
+  DELETE FROM public.hrms_pos_accounts WHERE portal_user_id LIKE 'demo-defense-pos-%';
+  DELETE FROM public.hrms_pos_imports WHERE imported_by_id = 'demo-defense' AND imported_by_name = 'Demo seed (defense)'
+    AND NOT EXISTS (SELECT 1 FROM public.hrms_pos_sales_daily d WHERE d.import_id = hrms_pos_imports.id);
+  DELETE FROM public.hrms_weight_sets WHERE created_by_id = 'demo-defense' AND name = 'Demo defense: Cashier';
 
   -- Employee records.
   DELETE FROM public.hrms_account_requests WHERE employee_id IN (SELECT id FROM demo_emps);

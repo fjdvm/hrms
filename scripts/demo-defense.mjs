@@ -1,5 +1,5 @@
 // Seeds or removes the demo-defense data (30 applicants, 50 hired Employees, 20 onboarding, plus Performance).
-// Usage: HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=... node scripts/demo-defense.mjs <status|seed|remove> [--include-submitted] [--host=<db host>]
+// Usage: HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=... node scripts/demo-defense.mjs <status|seed|seed-sales|remove> [--include-submitted] [--host=<db host>]
 // See docs/agents/demo-defense-data.md.
 import { readFile } from "node:fs/promises";
 import pg from "pg";
@@ -8,7 +8,7 @@ const mode = process.argv[2];
 const includeSubmitted = process.argv.includes("--include-submitted");
 const confirmedHost = process.argv.find((arg) => arg.startsWith("--host="))?.slice(7);
 
-if (!["status", "seed", "remove"].includes(mode)) throw new Error("Usage: demo-defense.mjs <status|seed|remove> [--include-submitted] [--host=<db host>]");
+if (!["status", "seed", "seed-sales", "remove"].includes(mode)) throw new Error("Usage: demo-defense.mjs <status|seed|seed-sales|remove> [--include-submitted] [--host=<db host>]");
 if (!process.env.DIRECT_URL) throw new Error("DIRECT_URL is required");
 if (mode !== "status" && process.env.HRMS_ALLOW_DEMO_SEED !== "true") throw new Error("Set HRMS_ALLOW_DEMO_SEED=true to change data");
 const url = new URL(process.env.DIRECT_URL);
