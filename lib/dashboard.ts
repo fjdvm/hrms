@@ -2,10 +2,12 @@ import { MANUAL_SOURCES, type ApplicationSource } from "@/lib/application-source
 import { applicantsHref } from "@/lib/application-view";
 import { offersHref } from "@/lib/offer-view";
 import type { Module } from "@/lib/modules";
+import { TOTAL_EMPLOYEE_CARD, type EmployeeCounts } from "@/lib/dashboard-employee-card";
 
 /** Data each owning Module supplies for its Key Summary Cards. Absent until the Module has data. */
 export interface DashboardSummary {
-  totalEmployee?: { regular: number; probationary: number; ojt: number };
+  /** Employee records today (Active and Onboarding), and how many are Onboarding. */
+  employeeCounts?: EmployeeCounts;
   /** Open Job Postings: how many, the openings they list in total (postings that give no number add none) and their distinct locations. */
   openJobs?: { count: number; openings: number; locations: number };
   /** Applications received in the Dashboard Range and in its Previous period. */
@@ -27,7 +29,7 @@ export interface DashboardSummary {
   /** Applications Hired in the range and in its Previous period, with the mean whole days from applying to being Hired (null with no hires). */
   timeToHire?: { current: HireTimes; previous: HireTimes };
   attendanceRate?: { present: number; expected: number };
-  /** Month-end Total Employee figures, `month` as "YYYY-MM". The current month is taken from `totalEmployee`. */
+  /** Month-end Total Employee figures, `month` as "YYYY-MM". The current month is taken from `employeeCounts`. */
   headcountHistory?: { month: string; total: number }[];
   /** Employee count per department; a null department means the employee has none. */
   departmentCounts?: { department: string | null; count: number }[];
@@ -308,7 +310,7 @@ const sees = (audience: Audience, permittedPages: readonly string[]) =>
 /** The cross-cutting hiring Widgets show to a holder of any of these Modules, each line gated by its own. */
 const HIRING_PAGES = ["/applicants", "/interviews", "/offers"] as const;
 
-interface CardSpec {
+export interface CardSpec {
   label: string;
   /** The owning Module; null for a cross-cutting card or one with no owner. */
   module: Module["name"] | null;
@@ -402,14 +404,7 @@ const CARDS: readonly CardSpec[] = [
     comparison: ({ timeToHire: d }, range) => (d ? compareHireTimes(d, range.previous.wording) : null),
     rangeDependent: true,
   },
-  {
-    label: "Total Employee",
-    module: "Employee Information",
-    audience: ["/employee-information"],
-    row: "people",
-    figure: ({ totalEmployee: d }) =>
-      d ? String(d.regular + d.probationary + d.ojt) : null,
-  },
+  TOTAL_EMPLOYEE_CARD,
   {
     label: "Attendance Rate",
     module: null,
@@ -640,8 +635,7 @@ const monthKey = (now: Date, offset: number) => {
 const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / MS_PER_DAY);
 
 function headcountTrend(summary: DashboardSummary, now: Date): HeadcountPoint[] | null {
-  const t = summary.totalEmployee;
-  const current = t ? t.regular + t.probationary + t.ojt : null;
+  const current = summary.employeeCounts?.total ?? null;
   const history = new Map((summary.headcountHistory ?? []).map((h) => [h.month, h.total]));
   const points = Array.from({ length: TREND_MONTHS }, (_, i) => {
     const month = monthKey(now, i - (TREND_MONTHS - 1));
@@ -659,10 +653,10 @@ function departmentDistribution(summary: DashboardSummary): DepartmentSlice[] | 
     byName.set(name, (byName.get(name) ?? 0) + count);
   }
   // Slices must sum to Total Employee: anyone the counts miss has no department on record.
-  const t = summary.totalEmployee;
+  const t = summary.employeeCounts;
   if (t && byName.size > 0) {
     const counted = [...byName.values()].reduce((sum, c) => sum + c, 0);
-    const missing = t.regular + t.probationary + t.ojt - counted;
+    const missing = t.total - counted;
     if (missing > 0) byName.set(UNASSIGNED, (byName.get(UNASSIGNED) ?? 0) + missing);
   }
   return byName.size > 0
