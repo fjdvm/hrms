@@ -1,9 +1,10 @@
 import type { CardSpec } from "./dashboard";
 
-/** The Dashboard's Employee counts: every Employee record (Active and Onboarding) and how many of those are Onboarding. */
+/** The Dashboard's Employee counts: every Employee record (Active and Onboarding), how many of those are Onboarding, and the count per Branch (they add up to `total`). */
 export interface EmployeeCounts {
   total: number;
   onboarding: number;
+  branches: { branch: string; count: number }[];
 }
 
 /** Total Employee: today's count of Employee records, not following the Dashboard Range. No records means "Nothing to show yet", never 0. */

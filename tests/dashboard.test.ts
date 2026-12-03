@@ -65,7 +65,7 @@ describe("Key Summary Cards", () => {
   });
 
   it("derive the Total Employee figure from the Employee count", () => {
-    const total = cards(ALL, { employeeCounts: { total: 15, onboarding: 3 } }).find((c) => c.label === "Total Employee");
+    const total = cards(ALL, { employeeCounts: { total: 15, onboarding: 3, branches: [] } }).find((c) => c.label === "Total Employee");
     expect(total?.figure).toBe("15");
   });
 
@@ -129,7 +129,7 @@ describe("Dashboard layout", () => {
       leftCards: ["Total Employee", "Attendance Rate"],
       activity: "Recent Activity",
       trend: "Headcount Trend",
-      rows: [["Department Distribution", "Upcoming Events"]],
+      rows: [["Branch Distribution", "Upcoming Events"]],
     });
   });
 
@@ -139,7 +139,7 @@ describe("Dashboard layout", () => {
       leftCards: ["Total Employee"],
       activity: "Recent Activity",
       trend: "Headcount Trend",
-      rows: [["Department Distribution"]],
+      rows: [["Branch Distribution"]],
     });
   });
 
@@ -172,49 +172,6 @@ describe("Dashboard layout", () => {
   it("has no data without a supply from their Module", () => {
     const l = layout(ALL);
     expect([l.people?.left?.activity?.data, l.people?.trend?.data, ...l.rows.flat().map((w) => w.data)]).toEqual([null, null, null, null]);
-  });
-});
-
-describe("Department Distribution", () => {
-  const slices = (summary: DashboardSummary) =>
-    widgetData(["/employee-information"], "department-distribution", summary) as
-      | { department: string; count: number }[]
-      | null;
-
-  it("merges employees with no department into one Unassigned slice and drops empty ones", () => {
-    expect(
-      slices({
-        departmentCounts: [
-          { department: "Sales", count: 4 },
-          { department: null, count: 2 },
-          { department: "Ops", count: 0 },
-          { department: null, count: 1 },
-        ],
-      }),
-    ).toEqual([
-      { department: "Sales", count: 4 },
-      { department: "Unassigned", count: 3 },
-    ]);
-  });
-
-  it("sums to Total Employee, putting employees missing from the counts into Unassigned", () => {
-    const got = slices({
-      employeeCounts: { total: 10, onboarding: 0 },
-      departmentCounts: [
-        { department: "Sales", count: 4 },
-        { department: null, count: 2 },
-      ],
-    })!;
-    expect(got).toEqual([
-      { department: "Sales", count: 4 },
-      { department: "Unassigned", count: 6 },
-    ]);
-    expect(got.reduce((sum, s) => sum + s.count, 0)).toBe(10);
-  });
-
-  it("is absent when no employee is counted", () => {
-    expect(slices({ departmentCounts: [] })).toBeNull();
-    expect(slices({})).toBeNull();
   });
 });
 
