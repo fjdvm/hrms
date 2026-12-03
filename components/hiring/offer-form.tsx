@@ -7,8 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { deleteOffer, saveOffer, type SaveOfferState } from "@/app/(hrms)/offers/actions";
+import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
+import type { WorkSchedule } from "@/lib/work-schedule";
 import { EMPLOYMENT_TYPES, PROBATION_PERIODS } from "@/lib/offer-view";
-import type { OfferTerms } from "@/lib/offer-terms";
+import type { OfferTerms, TermField } from "@/lib/offer-terms";
 import { cn } from "@/lib/utils";
 
 const BOX = "flex items-center gap-sm rounded-lg border bg-white px-[12px] py-[9px] text-sm text-zinc-900 focus-within:border-[#8b5cf6]";
@@ -31,7 +33,8 @@ type Props = {
   target: { offerId: number } | { applicationId: number };
   applicant: { name: string; email: string; role: string; branch: string };
   staff: string[];
-  initial?: OfferTerms;
+  /** The Draft's terms; an Offer written before structured schedules has no `workSchedule` and is asked for one on save. */
+  initial?: Omit<OfferTerms, "workSchedule"> & { schedule: string; workSchedule: WorkSchedule | null };
   today: string;
 };
 
@@ -39,8 +42,8 @@ type Props = {
 export function OfferForm({ target, applicant, staff, initial, today }: Props) {
   const [state, submit, pending] = useActionState(saveOffer, {} as SaveOfferState);
   const errors = state.fieldErrors ?? {};
-  const value = (name: keyof OfferTerms, fallback: string) => state.values?.[name] ?? fallback;
-  const box = (name: keyof OfferTerms) => cn(BOX, errors[name] ? "border-destructive" : "border-zinc-200");
+  const value = (name: TermField, fallback: string) => state.values?.[name] ?? fallback;
+  const box = (name: TermField) => cn(BOX, errors[name] ? "border-destructive" : "border-zinc-200");
   // The current Staff pick stays available even if the Portal no longer lists them.
   const reportsTo = value("reportsTo", initial?.reportsTo ?? "");
   const people = reportsTo && !staff.includes(reportsTo) ? [reportsTo, ...staff] : staff;
@@ -90,9 +93,15 @@ export function OfferForm({ target, applicant, staff, initial, today }: Props) {
               </Labelled>
             </div>
           </div>
-          <Labelled label="Schedule" htmlFor="offer-schedule" error={errors.schedule}>
-            <div className={box("schedule")}><input id="offer-schedule" name="schedule" defaultValue={value("schedule", initial?.schedule ?? "")} placeholder="e.g. Mon–Sat, 6:00 AM – 2:00 PM" className={INPUT} /></div>
-          </Labelled>
+          <div className="flex min-w-0 flex-col gap-[6px]">
+            <span className="flex gap-[3px] text-[13px] font-medium text-zinc-800">Work schedule<span className="text-red-600">*</span></span>
+            <WorkSchedulePicker
+              key={state.attempt}
+              value={state.values ? { workDays: state.values.workDays ?? "", shiftStart: state.values.shiftStart ?? "", shiftEnd: state.values.shiftEnd ?? "" } : (initial?.workSchedule ?? null)}
+              errors={errors}
+            />
+            {initial && !initial.workSchedule && !state.values && <p className="text-xs text-zinc-500">Earlier text: {initial.schedule}. Choose the days and times to save.</p>}
+          </div>
           <Labelled label="Reports to" htmlFor="offer-reports" error={errors.reportsTo}>
             <div className={box("reportsTo")}>
               <select key={state.attempt} id="offer-reports" name="reportsTo" defaultValue={reportsTo} className={cn(INPUT, "appearance-none")}>

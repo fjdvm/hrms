@@ -16,7 +16,7 @@ vi.mock("next/server", async (original) => ({ ...(await original<typeof import("
 let db: PGlite;
 let portal: FakePortal;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", schedule: "Mon-Sat, 6 AM-2 PM", probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const KEY = "careers-key";
 const careers = () => careersOffersFor(db);
 

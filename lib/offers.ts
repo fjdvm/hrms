@@ -6,6 +6,8 @@ import { hiredEmail } from "./offer-reply";
 import { accessFor } from "./portal/access";
 import { listStaffNames } from "./portal/client";
 import { isValidDate } from "./offer-terms";
+import { insertDraft, updateDraft } from "./offer-draft-write";
+import type { WorkSchedule } from "./work-schedule";
 import { OFFER_ANSWERS, replyEmail, type OfferAnswer, type OfferReply } from "./offer-reply";
 import {
   DOCUMENT_COUNT, PRE_EMPLOYMENT_DOCUMENTS, matchDocumentType, requestEmail, requestProblem, requestSummary,
@@ -38,7 +40,10 @@ export type OfferPage = {
   /** Sent Offers still waiting for a reply; Withdrawn ones are not counted. */
   waiting: number;
 };
-export type OfferDraft = OfferTerms & {
+/** An Offer's terms as stored: the `schedule` summary text, and the structured Work schedule, which an Offer written before it lacks (null). */
+export type OfferDraft = Omit<OfferTerms, "workSchedule"> & {
+  schedule: string;
+  workSchedule: WorkSchedule | null;
   id: number;
   applicationId: number;
   applicantName: string;
@@ -98,7 +103,7 @@ const validApplicationId = (id: unknown) => Number.isInteger(id) && id !== 0 && 
 
 export type OfferRow = {
   id: number; applicationId: number; applicantName: string; applicantEmail: string; role: string; branch: string;
-  monthlySalary: number; startDate: string; employmentType: EmploymentType; schedule: string; probation: ProbationPeriod;
+  monthlySalary: number; startDate: string; employmentType: EmploymentType; schedule: string; workSchedule: WorkSchedule | null; probation: ProbationPeriod;
   reportsTo: string; sentAt: string | null; replyBy: string | null; repliedAt: string | null; status: OfferDisplayStatus;
 };
 
@@ -106,7 +111,8 @@ export const SELECT_OFFERS = `
   SELECT o.id, o.application_id AS "applicationId", a.applicant_name AS "applicantName",
     a.applicant_email AS "applicantEmail", a.job_posting_title AS role, o.branch,
     o.monthly_salary AS "monthlySalary", o.start_date::text AS "startDate",
-    o.employment_type AS "employmentType", o.schedule, o.probation, o.reports_to AS "reportsTo",
+    o.employment_type AS "employmentType", o.schedule, o.probation,
+    CASE WHEN o.work_days IS NULL THEN NULL ELSE jsonb_build_object('days', o.work_days, 'start', to_char(o.shift_start, 'HH24:MI'), 'end', to_char(o.shift_end, 'HH24:MI')) END AS "workSchedule", o.reports_to AS "reportsTo",
     o.sent_at AS "sentAt", o.reply_by::text AS "replyBy", o.replied_at AS "repliedAt",
     CASE WHEN a.stage = 'Withdrawn' THEN 'Withdrawn' ELSE o.status END AS status
   FROM public.hrms_offers o
@@ -215,8 +221,6 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
     if (access.decision !== "allowed") throw new OfferError(access.decision);
     return access.staff;
   }
-
-  const values = (terms: OfferTerms) => [terms.monthlySalary, terms.startDate, terms.employmentType, terms.schedule.trim(), terms.probation, terms.reportsTo.trim()];
 
   return {
     /** Every Offer in one tab, with all tab counts from the same snapshot. */
@@ -548,42 +552,13 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
     async create(applicationId: number, terms: OfferTerms): Promise<number> {
       const staff = await authorise();
       if (!validApplicationId(applicationId) || Object.keys(termsProblems(terms)).length > 0) throw new OfferError("validation");
-      try {
-        const { rows } = await db.query<{ id: number | null; known: boolean }>(`
-          WITH inserted AS (
-            INSERT INTO public.hrms_offers
-              (application_id, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
-            SELECT a.id, $2, $3::date, $4, $5, $6, $7, a.location, $8
-            FROM public.hrms_all_applications a
-            WHERE a.id = $1 AND a.stage = 'Offer'
-              AND NOT EXISTS (SELECT 1 FROM public.hrms_offers o WHERE o.application_id = a.id)
-            RETURNING id
-          )
-          SELECT (SELECT id FROM inserted) AS id,
-            EXISTS (SELECT 1 FROM public.hrms_all_applications WHERE id = $1) AS known`,
-        [applicationId, ...values(terms), staff.name]);
-        if (rows[0].id !== null) return rows[0].id;
-        throw new OfferError(rows[0].known ? "conflict" : "not-found");
-      } catch (error) {
-        if ((error as { code?: string }).code === "23505") throw new OfferError("conflict");
-        throw error;
-      }
+      return insertDraft(db, applicationId, terms, staff.name);
     },
     /** Edits a Draft. Once sent the terms are locked, and a Withdrawn Application's Offer allows no action. */
     async update(id: number, terms: OfferTerms): Promise<void> {
       await authorise();
       if (!validId(id) || Object.keys(termsProblems(terms)).length > 0) throw new OfferError("validation");
-      const { rows } = await db.query<{ updated: boolean; known: boolean }>(`
-        WITH updated AS (
-          UPDATE public.hrms_offers o SET monthly_salary = $2, start_date = $3::date, employment_type = $4,
-            schedule = $5, probation = $6, reports_to = $7, updated_at = clock_timestamp()
-          FROM public.hrms_all_applications a
-          WHERE o.id = $1 AND o.status = 'Draft' AND a.id = o.application_id AND a.stage <> 'Withdrawn'
-          RETURNING o.id
-        )
-        SELECT EXISTS (SELECT 1 FROM updated) AS updated,
-          EXISTS (SELECT 1 FROM public.hrms_offers WHERE id = $1) AS known`, [id, ...values(terms)]);
-      if (!rows[0].updated) throw new OfferError(rows[0].known ? "conflict" : "not-found");
+      await updateDraft(db, id, terms);
     },
     /** Deletes a Draft; its Application goes back to the New offer picker. */
     async delete(id: number): Promise<void> {
