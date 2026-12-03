@@ -63,9 +63,12 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
           INSERT INTO public.hrms_employee_government_ids (employee_id, sss, philhealth, pagibig_mid, tin)
           SELECT id, $10, $11, $12, $13 FROM employee
         ), employee_contact AS (
-          INSERT INTO public.hrms_employee_emergency_contacts (employee_id, name, first_name, relationship, mobile)
-          SELECT id, $9::jsonb->'emergencyContact'->>'name', $9::jsonb->'emergencyContact'->>'name', $9::jsonb->'emergencyContact'->>'relationship',
-            $9::jsonb->'emergencyContact'->>'mobile' FROM employee
+          INSERT INTO public.hrms_employee_emergency_contacts (employee_id, name, first_name, middle_name, last_name, relationship, mobile)
+          SELECT employee.id, NULLIF(concat_ws(' ', c.first, c.middle, c.last), ''), c.first, c.middle, c.last, c.relationship, c.mobile
+          FROM employee, LATERAL (SELECT
+            CASE WHEN a ?| ARRAY['firstName','middleName','lastName'] THEN a->>'firstName' ELSE a->>'name' END AS first,
+            a->>'middleName' AS middle, a->>'lastName' AS last, a->>'relationship' AS relationship, a->>'mobile' AS mobile
+            FROM (SELECT $9::jsonb->'emergencyContact' AS a) x) c
         ), employee_documents AS (
           INSERT INTO public.hrms_employee_documents (employee_id, document_type, source, file_id, file_name, uploaded_at)
           SELECT employee.id, f.type, f.source, f."fileId", f."fileName",
