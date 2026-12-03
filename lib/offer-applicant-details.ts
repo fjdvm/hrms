@@ -1,13 +1,16 @@
 import type { Database } from "./database";
 import { encryptEmployeeId, decryptEmployeeId } from "./employee-encryption";
 import { OfferError } from "./offers";
+import { readContact, validateContact, type ContactAnswer, type StoredContact } from "./offer-contact-details";
 
 const ID_FIELDS = ["sss", "philhealth", "pagibigMid", "tin"] as const;
 export type ApplicantDetails = {
   birthday: string | null; sex: string | null; civilStatus: string | null;
   governmentIds: Record<typeof ID_FIELDS[number], string | null>;
-  emergencyContact: { name: string | null; relationship: string | null; mobile: string | null };
+  emergencyContact: StoredContact;
 };
+/** What the Careers site reads back: the same answers, with the contact's composed `name` beside its three names. */
+export type ApplicantDetailsView = Omit<ApplicantDetails, "emergencyContact"> & { emergencyContact: ContactAnswer };
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new OfferError("validation");
   return value as Record<string, unknown>;
@@ -30,7 +33,7 @@ export function validateApplicantDetails(input: unknown): ApplicantDetails {
     birthday, sex: optionalText(body.sex, 100), civilStatus: optionalText(body.civilStatus, 100),
     governmentIds: { sss: optionalText(ids.sss, 100), philhealth: optionalText(ids.philhealth, 100),
       pagibigMid: optionalText(ids.pagibigMid, 100), tin: optionalText(ids.tin, 100) },
-    emergencyContact: { name: optionalText(contact.name, 200), relationship: optionalText(contact.relationship, 100), mobile: optionalText(contact.mobile, 100) },
+    emergencyContact: validateContact(contact),
   };
 }
 /** Negative Offer ids form a separate encryption context from positive Employee ids. */
@@ -39,12 +42,12 @@ export function encryptApplicantDetails(details: ApplicantDetails, offerId: numb
     ...Object.fromEntries(ID_FIELDS.map(field => [field, details.governmentIds[field] ? encryptEmployeeId(details.governmentIds[field], -offerId, field) : null])) } };
 }
 /** The stored answers, complete with nulls for anything unanswered, and the IDs decrypted for their owner. */
-export function decryptApplicantDetails(stored: Partial<ApplicantDetails> | null, offerId: number): ApplicantDetails {
-  const ids = stored?.governmentIds, contact = stored?.emergencyContact;
+export function decryptApplicantDetails(stored: Partial<ApplicantDetails> | null, offerId: number): ApplicantDetailsView {
+  const ids = stored?.governmentIds;
   return {
     birthday: stored?.birthday ?? null, sex: stored?.sex ?? null, civilStatus: stored?.civilStatus ?? null,
     governmentIds: Object.fromEntries(ID_FIELDS.map(field => [field, ids?.[field] ? decryptEmployeeId(ids[field], -offerId, field) : null])) as ApplicantDetails["governmentIds"],
-    emergencyContact: { name: contact?.name ?? null, relationship: contact?.relationship ?? null, mobile: contact?.mobile ?? null },
+    emergencyContact: readContact(stored?.emergencyContact),
   };
 }
 export async function readApplicantDetails(db: Database, offerId: number) {

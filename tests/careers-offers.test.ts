@@ -239,12 +239,12 @@ it("reads saved Your details back for the signed-in Applicant only", async () =>
     { params: Promise.resolve({ id: String(id) }) });
   const empty = await read(applicantId);
   expect(await empty.json()).toEqual({ details: { birthday: null, sex: null, civilStatus: null,
-    governmentIds: { sss: null, philhealth: null, pagibigMid: null, tin: null }, emergencyContact: { name: null, relationship: null, mobile: null } } });
+    governmentIds: { sss: null, philhealth: null, pagibigMid: null, tin: null }, emergencyContact: { firstName: null, middleName: null, lastName: null, name: null, relationship: null, mobile: null } } });
   await call(details, id, { applicantId, ...personalDetails });
   const saved = await read(applicantId);
   expect(saved.status).toBe(200);
   expect(saved.headers.get("cache-control")).toBe("private, no-store");
-  expect(await saved.json()).toEqual({ details: personalDetails });
+  expect(await saved.json()).toEqual({ details: { ...personalDetails, emergencyContact: { firstName: "Maria Santos", middleName: null, lastName: null, name: "Maria Santos", relationship: "Mother", mobile: "09171234567" } } });
   expect((await read(applicantId, null)).status).toBe(401);
   expect((await read("someone-else")).status).toBe(404);
   expect((await read(null)).status).toBe(400);
