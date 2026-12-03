@@ -6,6 +6,7 @@ import { BackLink, CardTitle, PAGE, PageHeader } from "@/components/hiring/parts
 import { OfferReplyBy } from "@/components/hiring/offer-reply-by";
 import { OfferResponse } from "@/components/hiring/offer-response";
 import { HireCard } from "@/components/hiring/hire-card";
+import { OfferDetailsCard, dayTime } from "@/components/hiring/offer-details";
 import { OfferDocuments } from "@/components/hiring/offer-documents";
 import { RequestDocuments } from "@/components/hiring/request-documents";
 import { OfferError, type OfferChecklist, type OfferDetail } from "@/lib/offers";
@@ -17,7 +18,6 @@ import { requireModule } from "@/lib/portal/staff";
 import { cn } from "@/lib/utils";
 
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-const dayTime = (date: Date) => `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Manila" })} · ${date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Manila" })}`;
 
 function Tracker({ offer }: { offer: OfferDetail }) {
   const steps = trackerSteps(offer.stage, offer.stageDates).map((step) =>
@@ -43,15 +43,6 @@ function Tracker({ offer }: { offer: OfferDetail }) {
         </li>
       ))}
     </ol>
-  );
-}
-
-function Field({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-      <dt className="text-xs font-medium text-zinc-500">{label}</dt>
-      <dd className="break-words text-sm text-foreground">{value}</dd>
-    </div>
   );
 }
 
@@ -116,27 +107,7 @@ export default async function Page({ params }: PageProps<"/offers/[id]">) {
       <Tracker offer={offer} />
       <div className="flex flex-col gap-[16px] lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-[16px]">
-        <Card className="flex flex-col gap-[14px] rounded-xl px-[20px] py-[18px] shadow-none">
-          <CardTitle>Offer details</CardTitle>
-          <dl className="flex flex-col gap-[14px]">
-            <div className="flex gap-[16px]">
-              <Field label="Monthly salary" value={formatPeso(offer.monthlySalary)} />
-              <Field label="Start date" value={formatOfferDate(offer.startDate)} />
-              <Field label="Employment type" value={offer.employmentType} />
-            </div>
-            <div className="flex gap-[16px]">
-              <Field label="Schedule" value={offer.schedule} />
-              <Field label="Probation" value={offer.probation} />
-              <Field label="Reports to" value={offer.reportsTo} />
-            </div>
-            {offer.replyBy && (
-              <div className="flex gap-[16px]">
-                <Field label="Reply by" value={`${formatOfferDate(offer.replyBy)}${overdue ? " · overdue" : ""}`} />
-                {offer.repliedAt && <Field label="Reply received" value={dayTime(offer.repliedAt)} />}
-              </div>
-            )}
-          </dl>
-        </Card>
+        <OfferDetailsCard offer={offer} overdue={overdue} />
         <OfferDocuments checklist={checklist} today={now} />
         </div>
         <div className="flex flex-col gap-[16px] lg:w-[380px] lg:shrink-0">
