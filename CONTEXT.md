@@ -203,15 +203,15 @@ _Avoid_: Date filter, period (for the range itself)
 The period a Dashboard Range is compared with. This month is compared with the same days of last month (held at the end of a shorter month), Last month with the month before it, Last 30 or 90 days with the same number of days just before, Year to date with the same days of last year, and a Custom range with the period of the same length just before it. A comparison is left out when either period has no data.
 
 **Detail Widget**:
-A kind of Widget that shows more than one headline figure, such as a chart or a list, on the Dashboard beside or below the Key Summary Cards. The Detail Widgets are Hiring pipeline, Needs attention, Applicants by job, Where applicants come from, Upcoming interviews, Headcount Trend, Department Distribution, Recent Activity, and Upcoming Events. The hiring ones are owned by Job Postings, Applications, Interviews and Offers, and Hiring pipeline and Needs attention are cross-cutting. Where a Detail Widget has a headline sentence, it is computed from the data and falls back to a neutral line when there is none. In the code, `Widget` on its own is not used; the Key Summary Cards and the Detail Widgets are separate types.
+A kind of Widget that shows more than one headline figure, such as a chart or a list, on the Dashboard beside or below the Key Summary Cards. The Detail Widgets are Hiring pipeline, Needs attention, Applicants by job, Where applicants come from, Upcoming interviews, Headcount Trend, Branch Distribution, Recent Activity, and Upcoming Events. The hiring ones are owned by Job Postings, Applications, Interviews and Offers, and Hiring pipeline and Needs attention are cross-cutting. Where a Detail Widget has a headline sentence, it is computed from the data and falls back to a neutral line when there is none. In the code, `Widget` on its own is not used; the Key Summary Cards and the Detail Widgets are separate types.
 _Avoid_: Panel, tile
 
 **Headcount Trend**:
 A Detail Widget, owned by Employee Information, that shows how the number of Employees changed over the Dashboard Range. People are counted by start date, whatever their status: **Starting headcount** is Employees whose start date is before the range, **Joiners** start inside it, **Ending headcount** is Starting plus Joiners, and **Net change** is Ending minus Starting. An Employee hired but starting after the range is not counted, and the widget says how many are "starting later". **Leavers** reads "Not tracked yet", never 0, until leaving is recorded. Six monthly bars show the Ending headcount for each of the last six Manila months, the current month (counted to today) the strong one. Staff who cannot see the Dashboard Range selector get This month. Its headline says whether headcount grew, shrank or held. Unlike Total Employee, which counts Active and Onboarding Employee records today, it counts by start date.
 _Avoid_: Total Employee trend
 
-**Department Distribution**:
-A kind of Widget, owned by Employee Information, that shows how the company's employees split across departments.
+**Branch Distribution**:
+A kind of Widget, owned by Employee Information, that shows how the company's Employees (Active and Onboarding) split across Branches, from the Branch on each Employee record; its slices add up to Total Employee. Formerly called Department Distribution.
 
 **Recent Activity**:
 A kind of Widget, owned by Employee Information, that lists the latest employee-record events such as hires, transfers and status changes. It does not draw on other Modules.
