@@ -11,11 +11,18 @@
 -- only) and no government ID, and marks the staff notifications that its inserts queue as already delivered so nobody is notified.
 -- Dates are relative to today (Manila), so the data always looks current. The generator has no randomness: the same day gives the same data.
 DO $demo$
+DECLARE
+  -- Batch 0 (the default) is people 1-100. Setting demo.batch to 1 seeds people 101-200 with the same mix (30 applicants, 50 hired, 20 onboarding),
+  -- 2 seeds 201-300, and so on. Each person's number is their identity in every marker, so batches never collide and remove.sql takes them all.
+  base integer := coalesce(nullif(current_setting('demo.batch', true), ''), '0')::integer * 100;
+  import_ref text;
 BEGIN
   PERFORM pg_advisory_xact_lock(730032);
-  IF EXISTS (SELECT 1 FROM public.hrms_manual_applications WHERE added_by_name = 'Demo seed (defense)') THEN
-    RAISE EXCEPTION 'Demo defense data is already present; run remove first';
+  IF base < 0 OR base > 900 THEN RAISE EXCEPTION 'demo.batch must be 0 to 9'; END IF;
+  IF EXISTS (SELECT 1 FROM public.hrms_manual_applications WHERE email = 'demo-defense-' || lpad((base + 1)::text, 3, '0') || '@example.test') THEN
+    RAISE EXCEPTION 'Demo defense data is already present for this batch; run remove first';
   END IF;
+  import_ref := CASE WHEN base = 0 THEN 'demo-defense' ELSE 'demo-defense-' || (base / 100) END;
 
   CREATE OR REPLACE FUNCTION pg_temp.demo_r(n integer, salt text, m integer) RETURNS integer LANGUAGE sql IMMUTABLE
     AS $f$ SELECT abs(hashtext(n::text || ':' || salt)) % m $f$;
@@ -31,23 +38,23 @@ BEGIN
   -- hired people (31-80) started 10 to 550 days ago, onboarding people (81-100) start tomorrow or up to 6 weeks ahead.
   CREATE TEMP TABLE demo_people ON COMMIT DROP AS
   WITH b AS (
-    SELECT g AS n, c.today,
-      CASE WHEN g <= 30 THEN 'applicant' WHEN g <= 80 THEN 'hired' ELSE 'onboarding' END AS cohort,
-      CASE WHEN g <= 6 THEN 'New' WHEN g <= 13 THEN 'Screening' WHEN g <= 21 THEN 'Interview' WHEN g <= 26 THEN 'Offer'
-           WHEN g <= 30 THEN 'Rejected' ELSE 'Hired' END AS stage,
-      1 + (g * 7) % 40 AS fi, 1 + (g * 11 + 3) % 37 AS li, 1 + (g * 5 + 1) % 37 AS mi,
-      1 + pg_temp.demo_r(g, 'g1', 4) AS g_scr, 2 + pg_temp.demo_r(g, 'g2', 10) AS g_int, 1 + pg_temp.demo_r(g, 'g3', 8) AS g_off,
-      1 + pg_temp.demo_r(g, 'g4', 3) AS g_sent, 1 + pg_temp.demo_r(g, 'g5', 4) AS g_reply, 14 + pg_temp.demo_r(g, 'g6', 31) AS g_start
-    FROM generate_series(1, 100) g CROSS JOIN demo_ctx c
+    SELECT base + r AS n, r, c.today,
+      CASE WHEN r <= 30 THEN 'applicant' WHEN r <= 80 THEN 'hired' ELSE 'onboarding' END AS cohort,
+      CASE WHEN r <= 6 THEN 'New' WHEN r <= 13 THEN 'Screening' WHEN r <= 21 THEN 'Interview' WHEN r <= 26 THEN 'Offer'
+           WHEN r <= 30 THEN 'Rejected' ELSE 'Hired' END AS stage,
+      1 + ((base + r) * 7) % 40 AS fi, 1 + ((base + r) * 11 + 3) % 37 AS li, 1 + ((base + r) * 5 + 1) % 37 AS mi,
+      1 + pg_temp.demo_r(base + r, 'g1', 4) AS g_scr, 2 + pg_temp.demo_r(base + r, 'g2', 10) AS g_int, 1 + pg_temp.demo_r(base + r, 'g3', 8) AS g_off,
+      1 + pg_temp.demo_r(base + r, 'g4', 3) AS g_sent, 1 + pg_temp.demo_r(base + r, 'g5', 4) AS g_reply, 14 + pg_temp.demo_r(base + r, 'g6', 31) AS g_start
+    FROM generate_series(1, 100) r CROSS JOIN demo_ctx c
   ), s AS (
     SELECT b.*,
-      CASE WHEN n BETWEEN 31 AND 80 THEN today - (10 + (n - 31) * 11 + pg_temp.demo_r(n, 's', 9))
-           WHEN n > 80 THEN today + (1 + (n - 81) * 2 + pg_temp.demo_r(n, 's', 3)) END AS start_d
+      CASE WHEN r BETWEEN 31 AND 80 THEN today - (10 + (r - 31) * 11 + pg_temp.demo_r(n, 's', 9))
+           WHEN r > 80 THEN today + (1 + (r - 81) * 2 + pg_temp.demo_r(n, 's', 3)) END AS start_d
     FROM b
   ), t AS (
     SELECT s.*,
       -- Onboarding people accepted early enough that their reply is already in the past.
-      CASE WHEN n > 80 THEN greatest(g_start, (start_d - today) + 1 + pg_temp.demo_r(n, 'x', 3)) ELSE g_start END AS gs
+      CASE WHEN r > 80 THEN greatest(g_start, (start_d - today) + 1 + pg_temp.demo_r(n, 'x', 3)) ELSE g_start END AS gs
     FROM s
   ), d AS (
     SELECT t.*,
@@ -63,7 +70,7 @@ BEGIN
   ), f AS (
     SELECT e.*,
       CASE WHEN cohort <> 'applicant' OR stage = 'Offer' OR (stage = 'Rejected' AND n % 2 = 0) THEN decision_d - g_off
-           WHEN stage = 'Interview' AND n BETWEEN 14 AND 17 THEN today + 1 + pg_temp.demo_r(n, 'f', 6)
+           WHEN stage = 'Interview' AND r BETWEEN 14 AND 17 THEN today + 1 + pg_temp.demo_r(n, 'f', 6)
            WHEN stage = 'Interview' THEN today - (1 + pg_temp.demo_r(n, 'a', 5)) END AS interview_d
     FROM e
   ), h AS (
@@ -75,7 +82,7 @@ BEGIN
   )
   SELECT h.n, h.today, cohort, stage, start_d, reply_d, decision_d, interview_d, screening_d, g_scr, g_sent, g_reply,
     CASE WHEN screening_d IS NOT NULL THEN screening_d - g_scr ELSE today - pg_temp.demo_r(n, 'a', 7) END AS applied_d,
-    CASE WHEN cohort <> 'applicant' THEN sent_back_d WHEN stage = 'Offer' AND n >= 24 THEN least(decision_d + g_sent, today) END AS sent_d,
+    CASE WHEN cohort <> 'applicant' THEN sent_back_d WHEN stage = 'Offer' AND r >= 24 THEN least(decision_d + g_sent, today) END AS sent_d,
     CASE WHEN cohort <> 'applicant' THEN least(reply_d + 1 + pg_temp.demo_r(n, 'hd', 3), start_d - 1, today) END AS hired_d,
     (ARRAY['Maria','Ana','Liza','Mia','Jasmine','Angela','Kristine','Bea','Carla','Diane','Erika','Fatima','Gina','Hannah','Irene','Joy','Karen','Lorna','Marites','Nina',
            'Jose','Paolo','Carlo','Miguel','Rafael','Daniel','Eduardo','Francis','Gabriel','Henry','Ian','Jerome','Kevin','Luis','Mark','Noel','Oscar','Patrick','Ramon','Victor'])[fi] AS first_name,
@@ -115,12 +122,13 @@ BEGIN
   SELECT 'demo-defense-' || lower(regexp_replace(p, '[^A-Za-z]+', '-', 'g')), p, d, 'Synthetic posting for the demo data', '', 'Full time', l, '[]', '[]', 'closed'
   FROM unnest(ARRAY['Cashier','Sales Associate','Kitchen Staff','Packaging and Fulfillment Associate','Customer Care Associate','Production Assistant'],
               ARRAY['Retail','Retail','Kitchen','Operations','Admin','Kitchen'],
-              ARRAY['Cainta branch','Antipolo Store Branch','Main Kitchen','Cainta branch','Cainta branch','Main Kitchen']) AS u(p, d, l);
+              ARRAY['Cainta branch','Antipolo Store Branch','Main Kitchen','Cainta branch','Cainta branch','Main Kitchen']) AS u(p, d, l)
+  ON CONFLICT (id) DO NOTHING;
 
   -- Applications. The insert queues a "New application" staff notification for each; they are marked delivered below.
   INSERT INTO public.hrms_manual_applications
     (full_name, email, mobile, address, job_posting_id, expected_salary, available_from, added_by_name, applied_at, status, updated_at, source, referred_by)
-  SELECT first_name || ' ' || last_name, email, '09' || lpad((100000000 + (n * 7919) % 899999999)::text, 9, '0'),
+  SELECT first_name || ' ' || last_name, email, '09' || lpad((100000000 + (n::bigint * 7919) % 899999999)::text, 9, '0'),
     'Barangay ' || (ARRAY['San Isidro','Sto. Domingo','Santa Rosa','San Juan','Dela Paz'])[1 + n % 5] || ', ' || (ARRAY['Cainta','Antipolo','Taytay'])[1 + n % 3] || ', Rizal',
     'demo-defense-' || lower(regexp_replace(demo_people.position, '[^A-Za-z]+', '-', 'g')), salary + 1000, coalesce(start_d, applied_d + 30), 'Demo seed (defense)',
     pg_temp.demo_ts(applied_d, n, 'ap'), stage,
@@ -215,7 +223,7 @@ BEGIN
     'Demo seed (defense)', pg_temp.demo_ts(p.hired_d, p.n, 'hi'),
     date '1988-01-01' + pg_temp.demo_r(p.n, 'bd', 4000), CASE WHEN p.female THEN 'Female' ELSE 'Male' END,
     (ARRAY['Single','Single','Married','Single','Married','Widowed'])[1 + pg_temp.demo_r(p.n, 'cs', 6)],
-    '09' || lpad((200000000 + (p.n * 104729) % 799999999)::text, 9, '0'),
+    '09' || lpad((200000000 + (p.n::bigint * 104729) % 799999999)::text, 9, '0'),
     'Block ' || (1 + p.n % 9) || ' Lot ' || (1 + p.n % 30) || ', ' || (ARRAY['San Isidro','Sto. Domingo','Santa Rosa','San Juan','Dela Paz'])[1 + p.n % 5] || ', ' || (ARRAY['Cainta','Antipolo','Taytay'])[1 + p.n % 3] || ', Rizal',
     CASE WHEN p.probation <> 'None' THEN (p.start_d + (CASE p.probation WHEN '3 months' THEN 3 ELSE 6 END) * interval '1 month')::date END,
     p.shift_start, p.shift_end, p.working_days,
@@ -228,7 +236,7 @@ BEGIN
 
   INSERT INTO public.hrms_employee_emergency_contacts (employee_id, name, first_name, middle_name, last_name, relationship, mobile)
   SELECT m.employee_id, c.f || coalesce(' ' || c.mid, '') || ' ' || c.l, c.f, c.mid, c.l, (ARRAY['Mother','Father','Sibling','Spouse','Parent','Relative'])[1 + p.n % 6],
-    '09' || lpad((300000000 + (p.n * 15485863) % 699999999)::text, 9, '0')
+    '09' || lpad((300000000 + (p.n::bigint * 15485863) % 699999999)::text, 9, '0')
   FROM demo_people p JOIN demo_emps m USING (n)
   CROSS JOIN LATERAL (SELECT (ARRAY['Rosa','Elena','Ramon','Teresita','Alfredo','Luzviminda','Benjamin','Corazon'])[1 + p.n % 8] AS f,
     CASE WHEN p.n % 2 = 0 THEN p.middle_name END AS mid, p.last_name AS l) c;
@@ -258,7 +266,7 @@ BEGIN
   WHERE kind = 'Company' AND (SELECT today FROM demo_ctx) BETWEEN start_date AND end_date ORDER BY start_date DESC LIMIT 1;
 
   INSERT INTO public.hrms_performance_imports (file_name, source_ref, total_rows, usable_rows, rejected_rows, imported_by_id, imported_by_name, imported_at)
-  SELECT 'demo-defense-attendance.xlsx', 'demo-defense', 0, 0, 0, 'demo-defense', 'Demo seed (defense)', now() FROM demo_period;
+  SELECT 'demo-defense-attendance.xlsx', import_ref, 0, 0, 0, 'demo-defense', 'Demo seed (defense)', now() FROM demo_period;
 
   INSERT INTO public.hrms_performance_attendance (employee_id, date, time_in, time_out, import_id)
   SELECT m.employee_id, day::date,
@@ -266,7 +274,7 @@ BEGIN
     CASE WHEN x.nopunch THEN NULL
          WHEN x.early THEN (e.shift_end - (30 + x.a % 60) * interval '1 minute')::time
          ELSE (e.shift_end + (x.a % 20) * interval '1 minute')::time END,
-    (SELECT id FROM public.hrms_performance_imports WHERE source_ref = 'demo-defense')
+    (SELECT id FROM public.hrms_performance_imports WHERE source_ref = import_ref)
   FROM demo_people p JOIN demo_emps m USING (n) JOIN public.hrms_employees e ON e.id = m.employee_id
   CROSS JOIN demo_period dp CROSS JOIN demo_ctx c
   CROSS JOIN LATERAL generate_series(greatest(e.start_date, dp.start_date)::timestamp, (least(c.today - 1, dp.end_date))::timestamp, interval '1 day') AS day
@@ -280,8 +288,8 @@ BEGIN
   WHERE p.cohort = 'hired' AND extract(isodow FROM day)::smallint = ANY (e.working_days) AND NOT x.absent
     AND NOT EXISTS (SELECT 1 FROM public.hrms_company_calendar cal WHERE cal.date = day::date AND NOT (cal.type = 'Holiday' AND cal.holiday_kind = 'Special working'));
   UPDATE public.hrms_performance_imports i SET total_rows = c.n, usable_rows = c.n
-  FROM (SELECT count(*)::integer AS n FROM public.hrms_performance_attendance a WHERE a.import_id = (SELECT id FROM public.hrms_performance_imports WHERE source_ref = 'demo-defense')) c
-  WHERE i.source_ref = 'demo-defense';
+  FROM (SELECT count(*)::integer AS n FROM public.hrms_performance_attendance a WHERE a.import_id = (SELECT id FROM public.hrms_performance_imports WHERE source_ref = import_ref)) c
+  WHERE i.source_ref = import_ref;
 
   INSERT INTO public.hrms_evaluations (employee_id, period_id, rating, comments, status, rated_by_id, rated_by_name, rated_at)
   SELECT m.employee_id, dp.id, 55 + pg_temp.demo_r(p.n, 'rt', 44),
@@ -293,7 +301,7 @@ BEGIN
   INSERT INTO public.hrms_performance_audit (actor_id, actor_name, action, subject, subject_id, detail)
   SELECT 'demo-defense', 'Demo seed (defense)', 'demo-seeded', 'demo', 'defense',
     jsonb_build_object('applications', (SELECT count(*) FROM demo_apps), 'employees', (SELECT count(*) FROM demo_emps),
-                       'attendanceRows', (SELECT total_rows FROM public.hrms_performance_imports WHERE source_ref = 'demo-defense'));
+                       'attendanceRows', (SELECT total_rows FROM public.hrms_performance_imports WHERE source_ref = import_ref));
 
   -- No history of "edits" at seed time: the insert triggers wrote one audit row per column, stamped now. Hire history keeps its real dates.
   DELETE FROM public.hrms_employee_audit WHERE employee_id IN (SELECT employee_id FROM demo_emps);

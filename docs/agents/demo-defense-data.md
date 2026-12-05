@@ -7,6 +7,8 @@ Synthetic data for presentations: 30 applicants across the pipeline (New 6, Scre
 ```
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs status
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed   [--host=<db host>]
+HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed-more   [--batch=N] [--host=<db host>]   # the next 100 people (101-200 for N=1)
+HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed-trainings [--host=<db host>]
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs seed-sales [--host=<db host>]
 HRMS_ALLOW_DEMO_SEED=true DIRECT_URL=<non-pooled url> node scripts/demo-defense.mjs remove [--host=<db host>] [--include-submitted]
 ```
@@ -39,3 +41,13 @@ Fills the Top sales card. Top sales ranks only linked cashiers, and nobody is a 
 - **Import POS sales deletes the demo sales for the date range it imports**, so run `seed-sales` after the last import before the defense.
 - If a real Evaluation is submitted under the demo set, `remove` stops with a message and removes nothing, because a submitted Evaluation keeps pointing at its weight set.
 - Direct database writes record no audit events for the weight set or links.
+
+## More people (`seed-more`) and ube production Trainings (`seed-trainings`)
+
+`seed-more` is `seed.sql` run with `demo.batch = N` (the runner sets it), which seeds people `N*100+1` to `N*100+100` with the same mix: 30 applicants, 50 hired, 20 onboarding, with their own timelines. Numbers are unique across batches (`DEMO-101`, `demo-defense-101@example.test`), job postings are shared, and each batch has its own attendance import (`source_ref` `demo-defense-N`). One `remove` takes every batch. Re-running the same batch is refused.
+
+`seed-trainings` adds 12 Trainings about making Bren Raphael's ube products and handling their batches (ube halaya cooking, receiving purple yam, batch coding and traceability, GMP, packaging and labeling, batch sampling and shelf life, sanitation between batches, FIFO and dispatch, deviations and recall drills, a cancelled pastry session, two more upcoming and an orientation for new hires). Nine are held, three are upcoming (dates are relative to today). Assignments go to demo Employees by department, held ones have every result marked (so none shows "Results not marked") with some feedback, and those inside the current Evaluation period feed the Training completion KPI. Run it after the batches you want assigned. Real Trainings are never touched; the Trainings carry `created_by_name = 'Demo seed (defense)'`.
+
+- **Reminders:** the scheduled job would email an upcoming Training's assignees the day before. The demo addresses never receive mail, so each upcoming assignment gets a Reminder notice already marked Sent for the Training's date, and the job skips them (a test proves it and has a control). The notice log therefore shows sent reminders that did not happen.
+- **`remove`:** deletes the demo Trainings with their assignments and notices. A real development need or suggestion that recommended a demo Training keeps everything except the optional link to it.
+- **`seed-sales`** can be run again after `seed-more`: it adds sales only for demo Cashiers that have no POS link yet.

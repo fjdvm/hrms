@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { applicationsFor } from "@/lib/applications";
 import { employeesFor } from "@/lib/employees";
 import { performanceFor } from "@/lib/performance";
+import { deliverTrainingNotices, queueDueReminders } from "@/lib/training-notices";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 const read = (name: string) => readFile(new URL(`../scripts/demo-defense/${name}`, import.meta.url), "utf8");
@@ -227,7 +228,7 @@ describe("the demo data for the defense", () => {
     it("can be removed on its own order: sales seeded, removed, seeded again", async () => {
       await seed();
       await seedSales();
-      await expect(seedSales()).rejects.toThrow("already present");
+      await expect(seedSales()).rejects.toThrow("no demo Cashiers");
       await remove();
       await seed();
       await seedSales();
@@ -261,6 +262,133 @@ describe("the demo data for the defense", () => {
         VALUES ($1, 1, 'insufficient-data', 80, '', $2, 'Demo defense: Cashier', false, '{}', '{}', '{}', '{}', 'hr', 'HR')`, [evaluation, set]);
       await expect(remove()).rejects.toThrow("real Evaluation was submitted");
       expect(await n(`SELECT count(*) AS n FROM hrms_employees WHERE hired_by_name = 'Demo seed (defense)'`)).toBe(70);
+    });
+  });
+
+  describe("the second hundred people and the ube production Trainings", () => {
+    const seedBatch = async (batch: number) => { await db.exec(`SET demo.batch = '${batch}'`); try { await seed(); } finally { await db.exec(`RESET demo.batch`); } };
+    const seedTrainings = async () => db.exec(await read("seed-trainings.sql"));
+    const seedSales = async () => db.exec(await read("seed-sales.sql"));
+    const realTraining = () => db.query(`INSERT INTO hrms_trainings (title, trainer, training_date, start_time, end_time, mode, location, created_by_name)
+      VALUES ('Real Training', 'Real Trainer', current_date + 3, '09:00', '10:00', 'In person', 'HQ', 'Jude Nitram')`);
+
+    it("adds 100 more different people with the same mix, and refuses the same batch twice", async () => {
+      await seed();
+      await seedBatch(1);
+      const stages = Object.fromEntries((await db.query<{ status: string; c: string }>(`SELECT status, count(*) c FROM hrms_manual_applications GROUP BY 1`)).rows.map((r) => [r.status, Number(r.c)]));
+      expect(stages).toEqual({ New: 12, Screening: 14, Interview: 16, Offer: 10, Rejected: 8, Hired: 140 });
+      expect(await n(`SELECT count(*) AS n FROM hrms_employees WHERE status = 'Onboarding'`)).toBe(40);
+      expect(await n(`SELECT count(*) AS n FROM hrms_employees WHERE status <> 'Onboarding'`)).toBe(100);
+      expect(await n(`SELECT count(DISTINCT email) AS n FROM hrms_manual_applications`)).toBe(200);
+      expect(await n(`SELECT count(DISTINCT employee_number) AS n FROM hrms_employees`)).toBe(140);
+      expect(await n(`SELECT count(*) AS n FROM hrms_employees WHERE employee_number BETWEEN 'DEMO-101' AND 'DEMO-200'`)).toBe(70);
+      expect(await n(`SELECT count(*) AS n FROM hrms_performance_imports WHERE source_ref LIKE 'demo-defense%'`)).toBe(2);
+      expect(await n(`SELECT count(*) AS n FROM hrms_staff_notifications WHERE delivered_at IS NULL AND id LIKE 'application.received:%'`)).toBe(0);
+      await expect(seedBatch(1)).rejects.toThrow("already present");
+      // The second batch has its own timelines: it is not a copy of the first.
+      const first = (await db.query<{ d: string }>(`SELECT (applied_at::date - current_date)::text d FROM hrms_manual_applications WHERE email BETWEEN 'demo-defense-001@example.test' AND 'demo-defense-030@example.test' ORDER BY email`)).rows.map((r) => r.d).join();
+      const second = (await db.query<{ d: string }>(`SELECT (applied_at::date - current_date)::text d FROM hrms_manual_applications WHERE email BETWEEN 'demo-defense-101@example.test' AND 'demo-defense-130@example.test' ORDER BY email`)).rows.map((r) => r.d).join();
+      expect(second).not.toEqual(first);
+    });
+
+    it("adds Trainings for ube production and batches, assigned only to demo Employees, with every held result marked", async () => {
+      await realTraining();
+      await seed();
+      await seedBatch(1);
+      await seedTrainings();
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings WHERE created_by_name = 'Demo seed (defense)'`)).toBe(12);
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings WHERE title ILIKE '%ube%' AND created_by_name = 'Demo seed (defense)'`)).toBeGreaterThanOrEqual(8);
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings WHERE title ILIKE '%batch%' AND created_by_name = 'Demo seed (defense)'`)).toBeGreaterThanOrEqual(4);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments a JOIN hrms_employees e ON e.id = a.employee_id WHERE e.hired_by_name <> 'Demo seed (defense)'`)).toBe(0);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments a JOIN hrms_trainings t ON t.id = a.training_id WHERE t.training_date < current_date AND a.status = 'Assigned'`)).toBe(0);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments WHERE status = 'Completed'`)).toBeGreaterThan(100);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments WHERE status = 'Did not attend'`)).toBeGreaterThan(0);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments WHERE feedback_rating IS NOT NULL AND status <> 'Completed'`)).toBe(0);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_assignments WHERE feedback_rating IS NOT NULL`)).toBeGreaterThan(50);
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings WHERE cancelled_at IS NOT NULL AND created_by_name = 'Demo seed (defense)'`)).toBe(1);
+      await expect(seedTrainings()).rejects.toThrow("already present");
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings WHERE title = 'Real Training'`)).toBe(1);
+    });
+
+    it("never emails anyone: the reminder job skips the demo Trainings and nothing is sent", async () => {
+      await seed();
+      await seedTrainings();
+      const upcoming = (await db.query<{ id: number; date: string }>(`SELECT id, training_date::text AS date FROM hrms_trainings WHERE training_date > current_date AND created_by_name = 'Demo seed (defense)' ORDER BY training_date`)).rows;
+      expect(upcoming.length).toBe(3);
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_notices WHERE state <> 'Sent'`)).toBe(0);
+      const before = await n(`SELECT count(*) AS n FROM hrms_training_notices`);
+      const sent: unknown[] = [];
+      for (const training of upcoming) {
+        // 9 AM Manila on the day before the Training: when the job queues its reminders.
+        const dayBefore = new Date(`${training.date}T09:00:00+08:00`).getTime() - 86_400_000;
+        await queueDueReminders(db as never, () => new Date(dayBefore));
+        await deliverTrainingNotices(db as never, () => new Date(dayBefore), async (email) => { sent.push(email); });
+      }
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_notices`)).toBe(before);
+      expect(sent).toEqual([]);
+      // Control: without those Sent rows the job would have queued reminders for the demo addresses.
+      await db.query(`DELETE FROM hrms_training_notices`);
+      await queueDueReminders(db as never, () => new Date(new Date(`${upcoming[0].date}T09:00:00+08:00`).getTime() - 86_400_000));
+      expect(await n(`SELECT count(*) AS n FROM hrms_training_notices`)).toBeGreaterThan(0);
+    });
+
+    it("feeds the Training completion of the Performance score", async () => {
+      await seed();
+      await seedTrainings();
+      const period = (await db.query<{ id: number }>(`SELECT id FROM hrms_evaluation_periods`)).rows[0].id;
+      const portal = new FakePortal();
+      vi.stubGlobal("fetch", portalFetch(portal));
+      vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
+      const handle = portal.signIn({ id: "u-ada", name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HRMS Manager" }, ["Performance", "Training"]);
+      const performance = performanceFor(handle, db, () => new Date());
+      const { rows } = await performance.roster(period);
+      expect(rows.length).toBeGreaterThan(30);
+      const assigned = (await db.query<{ employee_id: number }>(`SELECT DISTINCT a.employee_id FROM hrms_training_assignments a JOIN hrms_trainings t ON t.id = a.training_id WHERE t.training_date < current_date AND a.status <> 'Cancelled'`)).rows;
+      const withCompletion = await Promise.all(assigned.slice(0, 15).map((row) => performance.trainingCompletion(row.employee_id, { from: "2000-01-01", to: "2100-01-01" })));
+      expect(withCompletion.some((entry) => entry.completion !== null && entry.completion.due > 0)).toBe(true);
+      expect(withCompletion.every((entry) => entry.resultsNotMarked === 0)).toBe(true);
+    });
+
+    it("adds sales only for the new cashiers when run again, and removes everything", async () => {
+      await db.query(`INSERT INTO hrms_pos_locations (pos_location_id, name, pos_type, is_active) VALUES (1,'Antipolo Store Branch','Store',true),(5,'SM City Fairview Bazaar','Bazaar',true),(8,'TriNoma Bazaar','Bazaar',true)`);
+      await realTraining();
+      const before = await snapshot();
+      await seed();
+      await seedTrainings();
+      await seedSales();
+      const firstLinks = await n(`SELECT count(*) AS n FROM hrms_pos_account_links`);
+      const firstSales = await n(`SELECT count(*) AS n FROM hrms_pos_sales_daily`);
+      await seedBatch(1);
+      await seedSales();
+      expect(await n(`SELECT count(*) AS n FROM hrms_pos_account_links`)).toBeGreaterThan(firstLinks);
+      expect(await n(`SELECT count(*) AS n FROM hrms_pos_sales_daily`)).toBeGreaterThan(firstSales);
+      expect(await n(`SELECT count(*) AS n FROM hrms_weight_sets WHERE position_key = 'cashier'`)).toBe(1);
+      expect(await n(`SELECT count(DISTINCT portal_user_id) AS n FROM hrms_pos_sales_daily`)).toBe(await n(`SELECT count(*) AS n FROM hrms_pos_account_links`));
+      await seedTrainings().catch(() => undefined);
+      await remove();
+      expect(await snapshot()).toEqual(before);
+    });
+
+    it("keeps a real development need when its recommended demo Training goes", async () => {
+      await seed();
+      await seedTrainings();
+      const period = (await db.query<{ id: number }>(`SELECT id FROM hrms_evaluation_periods`)).rows[0].id;
+      await db.query(`INSERT INTO job_postings (id, title, department, description, requirements, employment_type, location, required_documents, screening_criteria, status)
+        VALUES ('real-posting', 'Real posting', 'Retail', 'A real posting', '', 'Full time', 'Cainta branch', '[]', '[]', 'open')`);
+      const app = (await db.query<{ id: number }>(`INSERT INTO hrms_manual_applications (full_name,email,mobile,address,job_posting_id,expected_salary,available_from,added_by_name)
+        VALUES ('Real Person','real@company.test','09170000000','Cainta','real-posting',1,current_date,'HR') RETURNING id`)).rows[0].id;
+      const offer = (await db.query<{ id: number }>(`INSERT INTO hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name, work_days, shift_start, shift_end)
+        SELECT $1, 'Accepted', monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, 'HR', work_days, shift_start, shift_end FROM hrms_offers ORDER BY id LIMIT 1 RETURNING id`, [app])).rows[0].id;
+      const real = (await db.query<{ id: number }>(`INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name, shift_start, shift_end, working_days)
+        SELECT 'EMP-9', $1, $2, 'Real Person', 'real@company.test', 'Cashier', 'Retail', 'Cainta branch', current_date - 90, 16000, 'Full-time', schedule, probation, reports_to, 'Regular', 'HR', shift_start, shift_end, working_days
+        FROM hrms_employees ORDER BY id LIMIT 1 RETURNING id`, [offer, app])).rows[0].id;
+      const training = (await db.query<{ id: number }>(`SELECT id FROM hrms_trainings WHERE created_by_name = 'Demo seed (defense)' ORDER BY id LIMIT 1`)).rows[0].id;
+      await db.query(`INSERT INTO hrms_development_needs (employee_id, period_id, gap, action, training_id, flagged_by_id, flagged_by_name) VALUES ($1,$2,'Late often','Attend training',$3,'hr','HR')`, [real, period, training]);
+      await remove();
+      const need = (await db.query<{ training_id: number | null }>(`SELECT training_id FROM hrms_development_needs`)).rows;
+      expect(need).toHaveLength(1);
+      expect(need[0].training_id).toBeNull();
+      expect(await n(`SELECT count(*) AS n FROM hrms_trainings`)).toBe(0);
     });
   });
 });

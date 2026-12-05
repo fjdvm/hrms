@@ -48,8 +48,15 @@ BEGIN
   DELETE FROM public.hrms_absent_days WHERE employee_id IN (SELECT id FROM demo_emps);
   DELETE FROM public.hrms_attendance_confirmations WHERE employee_id IN (SELECT id FROM demo_emps);
   DELETE FROM public.hrms_performance_attendance WHERE employee_id IN (SELECT id FROM demo_emps);
-  DELETE FROM public.hrms_performance_imports WHERE source_ref = 'demo-defense' AND imported_by_id = 'demo-defense';
+  DELETE FROM public.hrms_performance_imports WHERE source_ref LIKE 'demo-defense%' AND imported_by_id = 'demo-defense';
   DELETE FROM public.hrms_performance_audit WHERE actor_id = 'demo-defense';
+
+  -- Mock Trainings (assignments, notices and events go with them). A Training Staff recommended in a real development need keeps the need and
+  -- loses only the optional link to it.
+  CREATE TEMP TABLE demo_trainings ON COMMIT DROP AS SELECT id FROM public.hrms_trainings WHERE created_by_name = 'Demo seed (defense)';
+  UPDATE public.hrms_suggestions SET training_id = NULL WHERE training_id IN (SELECT id FROM demo_trainings);
+  UPDATE public.hrms_development_needs SET training_id = NULL WHERE training_id IN (SELECT id FROM demo_trainings);
+  DELETE FROM public.hrms_trainings WHERE id IN (SELECT id FROM demo_trainings);
 
   -- Mock POS sales, links and accounts, the import record and the demo Cashier weight set (items go with the set).
   DELETE FROM public.hrms_pos_sales_daily WHERE portal_user_id LIKE 'demo-defense-pos-%';
