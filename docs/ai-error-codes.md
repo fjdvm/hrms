@@ -35,7 +35,7 @@ Red (unexpected):
 | `AI-0090` | Daily budget reached | The optional company-wide daily cap is reached. | AI drafting is unavailable right now. Please try again tomorrow. | Yellow |
 | `AI-0091` | Service busy | The AI provider answered with its own rate-limit or quota error, or was unavailable. | The AI service is busy. Please try again in a moment. | Red |
 | `AI-0092` | Timed out | The call took longer than 30 seconds. | That took too long. Please try again. | Red |
-| `AI-0093` | Draft not usable | The output failed the schema or wording checks twice. | The AI draft couldn't be used. Please try again or write it yourself. | Red |
+| `AI-0093` | Draft not usable | The output failed the schema checks twice: wrong shape, an unusable summary (empty, over 900 characters, or one that names pay, openings, a deadline or required documents), or too few usable list items. A list item that is too long or names one of those things is dropped and a list over its maximum is cut, so those alone no longer refuse a draft. The server logs the name of the check that refused an answer (`AI job-draft answer refused`), never the text. | The AI draft couldn't be used. Please try again or write it yourself. | Red |
 | `AI-0094` | Feature off | The feature's switch is off. | None: the button is hidden or disabled with a tooltip. | None |
 | `AI-0100` | Not available for this evaluation | Development suggestions only: the Evaluation has Insufficient data, so there are too few KPI results to suggest from. | Suggestions aren't available for this evaluation: it has Insufficient data, so there are too few KPI results to suggest from. | Grey (info) |
 
