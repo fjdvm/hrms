@@ -1,6 +1,6 @@
 import { database, type Database } from "./database";
 import { draftsLeft, readAiConfig, runAi, type AiBanner, type AiClient, type AiConfig, type AiFailure } from "./ai";
-import { DRAFT_SCHEMA, buildDraftPrompt, checkWording, parseDraft, validateDraftRequest, type Draft, type DraftFieldErrors, type DraftRequest, type FlaggedPhrase } from "./job-draft";
+import { DRAFT_SCHEMA, buildDraftPrompt, checkDraft, checkWording, validateDraftRequest, type Draft, type DraftFieldErrors, type DraftRequest, type FlaggedPhrase } from "./job-draft";
 import { JobPostingError } from "./job-postings";
 import { accessFor } from "./portal/access";
 
@@ -52,8 +52,10 @@ export function jobDrafterFor(sessionHandle: string | undefined, { db = database
         // A draft that fails the schema or flags the wording check is regenerated once. A second schema failure is unusable (AI-0093);
         // a second draft that is still flagged is shown with its warnings ("Needs a look"), because HR can read, edit and use it.
         parse: (output, attempt) => {
-          const draft = parseDraft(output, value.notes);
-          if (!draft) return null;
+          const checked = checkDraft(output, value.notes);
+          // Support needs to know which check refused an answer, and the usage log keeps no text: log the check's name only.
+          if (!("draft" in checked)) { console.warn(`AI job-draft answer refused (attempt ${attempt + 1}): ${checked.refusal}`); return null; }
+          const { draft } = checked;
           const warnings = checkWording(draft);
           return warnings.length && attempt === 0 ? null : { draft, warnings };
         },
