@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CardTitle } from "@/components/hiring/parts";
 import { CancelNewFileRequest, RequestNewFile } from "@/components/hiring/request-new-file";
-import { isReplacementOverdue, reasonText } from "@/lib/document-replacement";
+import { isReplacementOverdue, reasonText, replacedNote } from "@/lib/document-replacement";
 import { isDocumentOverdue, type DocumentStatus } from "@/lib/offer-documents";
 import { formatShortDate } from "@/lib/offer-view";
 import type { OfferChecklist } from "@/lib/offers";
@@ -48,12 +48,15 @@ export function OfferDocuments({ checklist, today, offerId, applicantName }: { c
                   {isReplacementOverdue(open, today) && <span className="font-medium text-destructive"> · overdue</span>}
                 </p>
               )}
+              {!open && !resubmitted && replaced.length > 0 && (
+                <p className="basis-full pl-[30px] text-xs text-zinc-600">{replacedNote(replaced[0].replacedBy)} {formatShortDate(replaced[0].replacedAt)}</p>
+              )}
               {!open && resubmitted?.resolvedAt && (
                 <p className="basis-full pl-[30px] text-xs text-zinc-600">Resubmitted {formatShortDate(resubmitted.resolvedAt)}</p>
               )}
               {replaced.length > 0 && (
                 <ul aria-label={`Earlier ${item.label} files, staff only`} className="basis-full pl-[30px] text-xs text-zinc-500">
-                  {replaced.map((file) => <li key={file.id}>Earlier file: {file.fileName ?? "unnamed"} · replaced {formatShortDate(file.replacedAt)} · staff only</li>)}
+                  {replaced.map((file) => <li key={file.id}>Earlier file: {file.fileName ?? "unnamed"} · {replacedNote(file.replacedBy)} {formatShortDate(file.replacedAt)} · staff only</li>)}
                 </ul>
               )}
             </li>

@@ -10,7 +10,7 @@ export async function readReplacements(db: Database, offerId: number): Promise<{
       requested_by_name AS "requestedBy", requested_at AS "requestedAt", resolved_at AS "resolvedAt", resolved_by_name AS "resolvedBy"
     FROM public.hrms_document_replacement_requests WHERE offer_id = $1 ORDER BY requested_at DESC, id DESC`, [offerId]);
   const { rows: files } = await db.query<Omit<ReplacedFile, "replacedAt"> & { replacedAt: string }>(`
-    SELECT id, document_type AS type, file_name AS "fileName", source, replaced_at AS "replacedAt"
+    SELECT id, document_type AS type, file_name AS "fileName", source, replaced_by AS "replacedBy", replaced_at AS "replacedAt"
     FROM public.hrms_document_file_history WHERE offer_id = $1 ORDER BY replaced_at DESC, id DESC`, [offerId]);
   return {
     replacements: requests.map((row) => ({ ...row, requestedAt: new Date(row.requestedAt), resolvedAt: row.resolvedAt ? new Date(row.resolvedAt) : null })),

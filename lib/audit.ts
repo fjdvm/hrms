@@ -33,7 +33,9 @@ export type AuditEventInput = {
   module: string;
   action: string;
   /** The Staff member who acted: their Portal id is the Actor id so My logs can find them. */
-  staff: Pick<Staff, "id" | "username" | "name">;
+  staff?: Pick<Staff, "id" | "username" | "name">;
+  /** For an Actor who is not Staff (an Applicant): used instead of `staff`. Send an id, never a name. */
+  actor?: { type: string; id: string; display_name: string };
   target: { type: string; id: string; display_name: string };
   description: string;
   metadata?: Record<string, unknown>;
@@ -43,12 +45,13 @@ export type AuditEventInput = {
 
 export function buildAuditEvent(input: AuditEventInput) {
   assertAuditMetadata(input.metadata);
+  if (!input.staff && !input.actor) throw new AuditEventError("An Audit event needs an Actor");
   const id = input.idempotencyKey ?? randomUUID();
   return {
     id,
     event: {
       source: "HRMS", module: input.module, action: input.action, outcome: "success",
-      actor: { type: "user", id: input.staff.id ?? input.staff.username, display_name: input.staff.name },
+      actor: input.actor ?? { type: "user", id: input.staff!.id ?? input.staff!.username, display_name: input.staff!.name },
       target: input.target, description: input.description, customer_description: null,
       occurred_at: new Date().toISOString(), idempotency_key: id,
       ...(input.metadata ? { metadata: input.metadata } : {}),
