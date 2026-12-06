@@ -13,6 +13,9 @@ import { readDeadline } from "./offer-deadline-read";
 import type { DocumentDeadline, ExtensionInput } from "./offer-deadline";
 import { extendDeadline } from "./offer-extension";
 import { runForfeit } from "./offer-forfeit";
+import { cancelReplacement, requestReplacement } from "./document-replacement-write";
+import { readReplacements } from "./document-replacement-read";
+import { replacementProblem, type ReplacedFile, type ReplacementInput, type ReplacementRequest } from "./document-replacement";
 import { extensionProblem, forfeitRemarkProblem } from "./offer-deadline";
 import type { WorkSchedule } from "./work-schedule";
 import { OFFER_ANSWERS, replyEmail, type OfferAnswer, type OfferReply } from "./offer-reply";
@@ -59,7 +62,7 @@ export type OfferDraft = Omit<OfferTerms, "workSchedule"> & {
   branch: string;
   status: OfferDisplayStatus;
 };
-export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired" | "document-deadline-extended" | "forfeited";
+export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired" | "document-deadline-extended" | "forfeited" | "replacement-requested" | "replacement-cancelled" | "replacement-resubmitted";
 export type OfferActivity = { kind: OfferActivityKind; actorName: string | null; detail: string | null; occurredAt: Date };
 export type OfferStageName = "New" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
 /** Everything the Offer page shows. */
@@ -91,6 +94,11 @@ export type OfferChecklist = {
   canRequest: boolean;
   /** The due date, days overdue and the one extension on record. */
   deadline: DocumentDeadline;
+  /** Requests for a new file, newest first, and the files they replaced (staff only). */
+  replacements: ReplacementRequest[];
+  history: ReplacedFile[];
+  /** A new file can be asked for while the Offer is Sent or Accepted and its Application is at the Offer stage. */
+  canReplace: boolean;
 };
 export type EmployeeRecord = {
   id: number; employeeNumber: string; name: string; email: string; position: string; department: string | null;
@@ -221,7 +229,8 @@ export async function readChecklist(db: Database, id: number): Promise<OfferChec
     });
     const submitted = items.filter((item) => item.status === "Submitted").length;
     return { items, submitted, total: DOCUMENT_COUNT, deadline: await readDeadline(db, id, { status, stage, submitted, total: DOCUMENT_COUNT }, manilaToday()),
-      canRequest: (status === "Sent" || status === "Accepted") && stage !== "Withdrawn" && !forfeited };
+      canRequest: (status === "Sent" || status === "Accepted") && stage !== "Withdrawn" && !forfeited,
+      canReplace: (status === "Sent" || status === "Accepted") && stage === "Offer" && !forfeited, ...(await readReplacements(db, id)) };
 }
 
 /** Server-side boundary. Recheck the Portal on every operation, including repeated reads. */
@@ -423,6 +432,26 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
         SELECT EXISTS (SELECT 1 FROM activity) AS requested`,
       [id, input.types, input.dueDate, message ?? null, staff.name, requestSummary(input.types, input.dueDate), offer.email, email.title, email.body]);
       if (!rows[0].requested) throw new OfferError("conflict");
+    },
+    /**
+     * "Request a new file": HR asks for a replacement of a Submitted document, with a reason, a due date and an optional message. The current file
+     * stays until the new one comes in. A document with an open request is a conflict. All of it or none.
+     */
+    async requestReplacement(id: number, input: ReplacementInput): Promise<void> {
+      const staff = await authorise();
+      if (!validId(id) || replacementProblem(input, manilaToday())) throw new OfferError("validation");
+      const checklist = await readChecklist(db, id);
+      const { rows: found } = await db.query<OfferRow>(`${SELECT_OFFERS} WHERE o.id = $1`, [id]);
+      const offer = found[0];
+      if (!offer) throw new OfferError("not-found");
+      if (!checklist.canReplace || checklist.items.find((item) => item.type === input.type)?.status !== "Submitted") throw new OfferError("conflict");
+      if (!await requestReplacement(db, staff, id, input, { applicantName: offer.applicantName, applicantEmail: offer.applicantEmail, role: offer.role })) throw new OfferError("conflict");
+    },
+    /** Cancels an open request for a new file; the current file stays. A request that is no longer open is a conflict. */
+    async cancelReplacement(id: number, requestId: number): Promise<void> {
+      const staff = await authorise();
+      if (!validId(id) || !validId(requestId)) throw new OfferError("validation");
+      if (!await cancelReplacement(db, staff, id, requestId)) throw new OfferError("conflict");
     },
     /**
      * Gives an Accepted Offer with overdue documents its one extension: at most 7 days after the current due date, with a remark,

@@ -1,5 +1,6 @@
 "use server";
 
+import { replacementProblem, type ReplacementInput } from "@/lib/document-replacement";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { deliverOfferEmails } from "@/lib/offer-emails";
@@ -130,6 +131,33 @@ export async function requestOfferDocuments(offerId: number, types: DocumentType
     return { error: fail(error) };
   }
   after(() => deliverOfferEmails());
+  revalidatePath(`/offers/${offerId}`);
+  return {};
+}
+
+/** HR asks for a new file of one Submitted document. The current file stays until the new one comes in. */
+export async function requestNewFile(offerId: number, input: ReplacementInput): Promise<{ error?: string }> {
+  const problem = replacementProblem(input, new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }));
+  if (problem) return { error: problem };
+  try {
+    await (await offersForRequest()).requestReplacement(offerId, input);
+  } catch (error) {
+    if (error instanceof OfferError && error.reason === "conflict") return { error: "A new file can't be requested: the document may already have an open request, may not be submitted, or the Application may have moved past the offer." };
+    return { error: fail(error) };
+  }
+  after(() => deliverOfferEmails());
+  revalidatePath(`/offers/${offerId}`);
+  return {};
+}
+
+/** Cancels an open request for a new file. The current file stays. */
+export async function cancelNewFileRequest(offerId: number, requestId: number): Promise<{ error?: string }> {
+  try {
+    await (await offersForRequest()).cancelReplacement(offerId, requestId);
+  } catch (error) {
+    if (error instanceof OfferError && error.reason === "conflict") return { error: "This request is no longer open." };
+    return { error: fail(error) };
+  }
   revalidatePath(`/offers/${offerId}`);
   return {};
 }
