@@ -62,7 +62,7 @@ export type OfferDraft = Omit<OfferTerms, "workSchedule"> & {
   branch: string;
   status: OfferDisplayStatus;
 };
-export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired" | "document-deadline-extended" | "forfeited" | "replacement-requested" | "replacement-cancelled" | "replacement-resubmitted";
+export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired" | "document-deadline-extended" | "forfeited" | "replacement-requested" | "replacement-cancelled" | "replacement-resubmitted" | "document-replaced";
 export type OfferActivity = { kind: OfferActivityKind; actorName: string | null; detail: string | null; occurredAt: Date };
 export type OfferStageName = "New" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
 /** Everything the Offer page shows. */
@@ -109,7 +109,7 @@ export type OfferCandidate ={ applicationId: number; applicantName: string; appl
 
 export class OfferError extends Error {
   /** `detail` says why a conflict happened when the caller needs to tell its user (the Careers endpoint does). */
-  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict", public readonly detail?: "withdrawn" | "draft" | "already-answered" | "declined" | "forfeited") {
+  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict", public readonly detail?: "withdrawn" | "draft" | "already-answered" | "declined" | "forfeited" | "closed" | "locked") {
     super(`Offer: ${reason}`);
   }
 }

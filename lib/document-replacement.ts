@@ -23,7 +23,7 @@ export type ReplacementRequest = {
   status: ReplacementStatus; requestedBy: string; requestedAt: Date; resolvedAt: Date | null; resolvedBy: string | null;
 };
 /** A file that was replaced. Staff only. */
-export type ReplacedFile = { id: number; type: DocumentType; fileName: string | null; source: "application" | "upload"; replacedAt: Date };
+export type ReplacedFile = { id: number; type: DocumentType; fileName: string | null; source: "application" | "upload"; replacedBy: "applicant" | "staff"; replacedAt: Date };
 
 export const reasonLabel = (reason: ReplacementReason) => REPLACEMENT_REASONS.find((item) => item.value === reason)!.label;
 /** "Wrong document", or the free text HR wrote for Other. */
@@ -31,6 +31,9 @@ export const reasonText = (reason: ReplacementReason, detail: string | null | un
 
 export const cleanReasonDetail = (value: unknown) => (typeof value === "string" ? cleanText(value) : "");
 export const cleanReplacementMessage = (value: unknown) => (typeof value === "string" ? cleanMultiline(value) : "");
+
+/** "Replaced by Applicant" or "Replaced by Staff", the note Staff see beside a file that was replaced. */
+export const replacedNote = (by: ReplacedFile["replacedBy"]) => (by === "applicant" ? "Replaced by Applicant" : "Replaced by Staff");
 
 /** Overdue is only a flag: the request keeps waiting and nothing is forfeited or blocked. */
 export const isReplacementOverdue = (request: Pick<ReplacementRequest, "status" | "dueDate">, today: string) => request.status === "open" && request.dueDate < today;

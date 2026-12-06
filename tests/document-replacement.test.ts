@@ -139,10 +139,9 @@ it("keeps the file that came with the Application when it is replaced", async ()
   expect(await history()).toEqual([{ file_ref: "41", file_name: "NBI-clearance.pdf", source: "application" }]);
 });
 
-it("a repeated upload with no open request adds no history", async () => {
+it("the first upload of a document keeps no history", async () => {
   const { id, applicant } = await sentOffer();
   await upload(id, applicant, "nbi", "file-one");
-  await upload(id, applicant, "nbi", "file-two");
   expect(await history()).toHaveLength(0);
 });
 

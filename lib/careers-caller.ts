@@ -16,6 +16,8 @@ const MESSAGES: Record<string, string> = {
   "already-answered": "This offer has already been answered. A reply is final.",
   declined: "This offer was declined, so documents can no longer be submitted.",
   forfeited: "This offer has ended because the documents were not submitted.",
+  closed: "This application is closed, so documents can no longer be submitted.",
+  locked: "This document can no longer be replaced.",
 };
 
 /** One JSON error for every refusal, so Careers can show a clear message. */

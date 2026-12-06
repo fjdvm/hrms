@@ -3,7 +3,9 @@ import { database, type Database } from "./database";
 import { DOCUMENT_TYPES, documentLabel, type DocumentType } from "./offer-documents";
 import { OFFER_ANSWERS, type OfferAnswer } from "./offer-reply";
 import { currentFile } from "./document-replacement-read";
-import { resubmitSteps } from "./document-replacement-write";
+import { replacementSteps } from "./document-replacement-write";
+import { isDocumentLocked } from "./document-lock";
+import { deliverAuditEvents } from "./audit";
 import { OfferError, SELECT_OFFERS, applyReply, readChecklist, type OfferRow } from "./offers";
 
 /** The document type and the file id; the name is only for showing the file. */
@@ -84,13 +86,19 @@ export function careersOffersFor(db: Database = database) {
       const first = offer.applicantName.trim().split(/\s+/)[0] || offer.applicantName;
       // The 7th document on an Accepted Offer is the one that says "Ready to hire"; replacing a file does not.
       const before = await readChecklist(db, id);
+      // A closed Application (Hired, Rejected) takes no more files, and a locked document takes no replacement.
+      if (!before.canReplace) throw new OfferError("conflict", "closed");
+      if (isDocumentLocked(id, upload.type)) throw new OfferError("conflict", "locked");
+      const previous = await currentFile(db, id, upload.type);
+      // Sending the file that is already current again changes nothing: no history, no event, no notification.
+      if (previous?.source === "upload" && previous.fileRef === upload.fileId.trim()) return { submitted: before.submitted, total: before.total };
       const ready = offer.status === "Accepted"
         && before.items.every((item) => item.type === upload.type ? item.status !== "Submitted" : item.status === "Submitted");
       const notice = ready
         ? { type: "offer.ready", title: `Ready to hire: ${offer.applicantName}`, body: `${offer.applicantName} accepted the offer and all documents are submitted.` }
         : { type: "offer.document", title: `Document submitted: ${offer.applicantName}`, body: `${first} submitted ${documentLabel(upload.type)} for the ${offer.role} offer.` };
-      // An open request for a new file is resolved by this upload: the file it replaces goes to staff-only history, in the same statement.
-      const resubmit = resubmitSteps(8, upload.type, await currentFile(db, id, upload.type), offer.applicantName);
+      // The file this upload replaces goes to staff-only history and an open request is resolved, in the same statement.
+      const replacement = replacementSteps(8, id, upload.type, previous, applicantId, offer.applicantName);
       const { rows } = await db.query<{ saved: boolean }>(`
         WITH ok AS (
           SELECT o.id FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id
@@ -106,10 +114,11 @@ export function careersOffersFor(db: Database = database) {
           SELECT 'offer.document:' || offer_id || ':' || $2 || ':' || $3, jsonb_build_object('type', $5::text,
             'title', $6::text, 'body', $7::text, 'link', '/offers/' || offer_id)
           FROM saved ON CONFLICT (id) DO NOTHING
-        )${resubmit.sql}
+        )${replacement.sql}
         SELECT EXISTS (SELECT 1 FROM saved) AS saved`,
-      [id, upload.type, upload.fileId.trim(), upload.fileName?.trim() ?? null, notice.type, notice.title, notice.body, ...resubmit.values]);
+      [id, upload.type, upload.fileId.trim(), upload.fileName?.trim() ?? null, notice.type, notice.title, notice.body, ...replacement.values]);
       if (!rows[0].saved) throw new OfferError("conflict", "already-answered");
+      await deliverAuditEvents(db, replacement.auditId);
       const checklist = await readChecklist(db, id);
       return { submitted: checklist.submitted, total: checklist.total };
     },

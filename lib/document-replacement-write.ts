@@ -72,22 +72,32 @@ export async function cancelReplacement(db: Database, staff: Actor, offerId: num
 export type PreviousFile = { fileRef: string; fileName: string | null; source: "application" | "upload" } | null;
 
 /**
- * The steps that make a new upload resolve an open request: the request becomes resubmitted, the file it replaced is kept as staff-only
- * history and the Offer's history says so. They join the upload's own statement (after its `saved` step), so all of it commits or none;
- * with no open request they do nothing. `first` is the number of the first of the four values returned.
+ * The steps that make an Applicant's upload a replacement, in the upload's own statement (after its `saved` step), so all of it commits or none:
+ * the file it replaces goes to staff-only history, an open request for a new file is resolved, the Offer's history says so and one Audit event is
+ * queued with ids only (the Applicant's id, never a name or file). With no earlier file and no open request they do nothing.
+ * `first` is the number of the first of the six values returned; run `deliverAuditEvents` with `auditId` after the statement commits.
  */
-export function resubmitSteps(first: number, type: DocumentType, previous: PreviousFile, actorName: string) {
+export function replacementSteps(first: number, offerId: number, type: DocumentType, previous: PreviousFile, applicantId: string, applicantName: string) {
   const [ref, name, source, actor] = [first, first + 1, first + 2, first + 3].map((n) => `$${n}`);
+  const audit = auditStep({
+    module: "Recruitment and Hiring", action: "offer.document_resubmitted", actor: { type: "applicant", id: applicantId, display_name: "Applicant" },
+    target: { type: "offer", id: String(offerId), display_name: `Offer ${offerId}` },
+    description: "An Applicant replaced a document file.",
+  }, first + 4, "(SELECT offer_id FROM saved WHERE EXISTS (SELECT 1 FROM archived) OR EXISTS (SELECT 1 FROM resolved)) src",
+  `jsonb_build_object('metadata', jsonb_build_object('offer_id', src.offer_id, 'document_type', $2::text, 'answered_request', EXISTS (SELECT 1 FROM resolved)))`);
   return {
-    values: [previous?.fileRef ?? null, previous?.fileName ?? null, previous?.source ?? null, actorName],
+    auditId: audit.id,
+    values: [previous?.fileRef ?? null, previous?.fileName ?? null, previous?.source ?? null, applicantName, ...audit.values],
     sql: `, resolved AS (
       UPDATE public.hrms_document_replacement_requests r SET status = 'resubmitted', resolved_at = clock_timestamp(), resolved_by_name = ${actor}
       WHERE r.offer_id IN (SELECT offer_id FROM saved) AND r.document_type = $2 AND r.status = 'open' RETURNING r.id, r.offer_id
     ), archived AS (
-      INSERT INTO public.hrms_document_file_history (offer_id, document_type, file_ref, file_name, source, request_id)
-      SELECT offer_id, $2, ${ref}::text, ${name}::text, ${source}::text, id FROM resolved WHERE ${ref}::text IS NOT NULL
-    ), resubmitted AS (
-      INSERT INTO public.hrms_offer_activity (offer_id, kind, actor_name, detail) SELECT offer_id, 'replacement-resubmitted', ${actor}, '${documentLabel(type)}' FROM resolved
-    )`,
+      INSERT INTO public.hrms_document_file_history (offer_id, document_type, file_ref, file_name, source, request_id, replaced_by)
+      SELECT offer_id, $2, ${ref}::text, ${name}::text, ${source}::text, (SELECT id FROM resolved LIMIT 1), 'applicant' FROM saved WHERE ${ref}::text IS NOT NULL RETURNING offer_id
+    ), replaced AS (
+      INSERT INTO public.hrms_offer_activity (offer_id, kind, actor_name, detail)
+      SELECT offer_id, CASE WHEN EXISTS (SELECT 1 FROM resolved) THEN 'replacement-resubmitted' ELSE 'document-replaced' END, ${actor}, '${documentLabel(type)}'
+      FROM saved WHERE EXISTS (SELECT 1 FROM archived) OR EXISTS (SELECT 1 FROM resolved)
+    ), audited AS (${audit.sql})`,
   };
 }
