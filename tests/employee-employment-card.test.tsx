@@ -25,7 +25,8 @@ function detail(employment: Partial<EmployeeDetail["employment"]> = {}): Employe
       hiredFrom: { offerId: 9, applicationId: 398, offerUrl: "/offers/9", applicationUrl: "/applicants/398" }, ...employment },
     governmentIds: "Not provided yet", emergencyContact: "Not provided yet", documents,
     contract: { offerLetterSigned: true, contractType: "Full-time · Probationary" },
-    canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false },
+    canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false, documents: true },
+    documentHistory: [],
   } as unknown as EmployeeDetail;
 }
 const card = (employee: EmployeeDetail) => {

@@ -17,8 +17,9 @@ beforeEach(async () => {
   }
   await db.exec(`CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text, email text)`);
   const directory = new URL("../migrations/", import.meta.url);
-  // Everything before 0060, so a contact can be saved in the old one-name shape first; each test then applies 0060 itself.
-  for (const name of (await readdir(directory)).filter(n => n.endsWith(".sql") && n < "0060").sort()) {
+  // Everything but 0060, so a contact can be saved in the old one-name shape first; each test then applies 0060 itself.
+  // Later migrations do not touch contacts, but reading an Employee needs their tables.
+  for (const name of (await readdir(directory)).filter(n => n.endsWith(".sql") && !n.startsWith("0060")).sort()) {
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   }
   portal = new FakePortal();

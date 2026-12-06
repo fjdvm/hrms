@@ -1,3 +1,4 @@
+import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
 import { employmentOf } from "./employee-employment";
 import { cleanText } from "./validators/text";
@@ -633,7 +634,8 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
           homeAddress: composeAddress(address) ?? e.homeAddress, address },
         employment: employmentOf(e),
         governmentIds,
-        canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: sensitive, contract: sensitive },
+        canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: sensitive, contract: sensitive, documents: true },
+        documentHistory: await readReplacedFiles(db, e.offerId),
         emergencyContact: contacts[0] && Object.values(contacts[0]).some(Boolean) ? contacts[0] : EMPTY_EMPLOYEE_SECTION,
         documents: PRE_EMPLOYMENT_DOCUMENTS.map(document => {
           const stored = documents.find(d => d.type === document.type);

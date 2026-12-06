@@ -3,18 +3,23 @@ import type { ReplacedFile, ReplacementRequest } from "./document-replacement";
 import { matchDocumentType, type DocumentType } from "./offer-documents";
 import type { PreviousFile } from "./document-replacement-write";
 
+/** The files that were replaced on an Offer (newest first), by the Applicant or by Staff. Staff only: the Applicant endpoints never call this. */
+export async function readReplacedFiles(db: Database, offerId: number): Promise<ReplacedFile[]> {
+  const { rows } = await db.query<Omit<ReplacedFile, "replacedAt"> & { replacedAt: string }>(`
+    SELECT id, document_type AS type, file_name AS "fileName", source, replaced_by AS "replacedBy", replaced_at AS "replacedAt"
+    FROM public.hrms_document_file_history WHERE offer_id = $1 ORDER BY replaced_at DESC, id DESC`, [offerId]);
+  return rows.map((row) => ({ ...row, replacedAt: new Date(row.replacedAt) }));
+}
+
 /** Every replacement request on an Offer (newest first) and the files that were replaced. Staff only. */
 export async function readReplacements(db: Database, offerId: number): Promise<{ replacements: ReplacementRequest[]; history: ReplacedFile[] }> {
   const { rows: requests } = await db.query<Omit<ReplacementRequest, "requestedAt" | "resolvedAt"> & { requestedAt: string; resolvedAt: string | null }>(`
     SELECT id, document_type AS type, reason, reason_detail AS "reasonDetail", message, due_date::text AS "dueDate", status,
       requested_by_name AS "requestedBy", requested_at AS "requestedAt", resolved_at AS "resolvedAt", resolved_by_name AS "resolvedBy"
     FROM public.hrms_document_replacement_requests WHERE offer_id = $1 ORDER BY requested_at DESC, id DESC`, [offerId]);
-  const { rows: files } = await db.query<Omit<ReplacedFile, "replacedAt"> & { replacedAt: string }>(`
-    SELECT id, document_type AS type, file_name AS "fileName", source, replaced_by AS "replacedBy", replaced_at AS "replacedAt"
-    FROM public.hrms_document_file_history WHERE offer_id = $1 ORDER BY replaced_at DESC, id DESC`, [offerId]);
   return {
     replacements: requests.map((row) => ({ ...row, requestedAt: new Date(row.requestedAt), resolvedAt: row.resolvedAt ? new Date(row.resolvedAt) : null })),
-    history: files.map((row) => ({ ...row, replacedAt: new Date(row.replacedAt) })),
+    history: await readReplacedFiles(db, offerId),
   };
 }
 
