@@ -44,7 +44,7 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
             aside={<><DocumentsCard employeeId={employee.id} documents={documents} /><Contract contract={employee.contract} edit={edit("contract", canEdit.contract)} /></>}
           />
         }
-        documents={<DocumentsTable employeeId={employee.id} documents={documents} />}
+        documents={<DocumentsTable employeeId={employee.id} employeeName={personal.name} documents={documents} canReplace={canEdit.documents} history={employee.documentHistory} />}
         history={<EmploymentHistory history={history} />}
         activity={<EmployeeActivity activity={activity} />}
         training={training}

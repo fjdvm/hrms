@@ -6,6 +6,9 @@ import { EmployeeError, type EmployeeSection, type GovernmentIds, type ShiftProb
 import { SHIFT_ORDER_MESSAGE } from "@/lib/employee-edit-form";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { employeesForRequest } from "@/lib/portal/employees";
+import { employeeDocumentsForRequest } from "@/lib/portal/employee-documents";
+import { replacementFileProblem, type ReplacementFile } from "@/lib/employee-document-terms";
+import type { DocumentType } from "@/lib/offer-documents";
 
 export type EditResult<T = undefined> = { ok: true; values?: T } | { ok: false; error: string };
 
@@ -49,4 +52,26 @@ export async function revealGovernmentIds(id: number, fields?: (keyof Government
   } catch (error) {
     return { ok: false, error: fail(error) };
   }
+}
+
+/** Step 1 of replacing an Employee's document: file-storage's signed address. The browser then PUTs the bytes straight to it (ADR-0003). */
+export async function requestDocumentReplacement(employeeId: number, type: DocumentType, file: ReplacementFile): Promise<{ error?: string; fileId?: string; uploadUrl?: string }> {
+  const invalid = replacementFileProblem(file);
+  if (invalid) return { error: invalid };
+  try {
+    return await (await employeeDocumentsForRequest()).requestReplacement(employeeId, type, file);
+  } catch (error) {
+    return { error: fail(error) };
+  }
+}
+
+/** Step 2: the bytes arrived, so the file becomes current and the one it replaces is kept for Staff. */
+export async function confirmDocumentReplacement(employeeId: number, type: DocumentType, fileId: string): Promise<{ error?: string }> {
+  try {
+    await (await employeeDocumentsForRequest()).confirmReplacement(employeeId, type, fileId);
+  } catch (error) {
+    return { error: fail(error) };
+  }
+  revalidatePath(`/employee-information/${employeeId}`);
+  return {};
 }

@@ -29,7 +29,8 @@ function employee(over: Partial<EmployeeDetail> = {}): EmployeeDetail {
     emergencyContact: "Not provided yet",
     documents,
     contract: { offerLetterSigned: true, contractType: "Full-time · Probationary" },
-    canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false },
+    canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false, documents: true },
+    documentHistory: [],
     ...over,
   } as EmployeeDetail;
 }
@@ -118,7 +119,7 @@ it("Documents tab filters and sorts in the browser", async () => {
   expect(shown()).toHaveLength(6);
 });
 
-const manager = () => employee({ canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: true, contract: true },
+const manager = () => employee({ canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: true, contract: true, documents: true },
   contract: { offerLetterSigned: true, contractType: "Regular", monthlyPay: 15500 } as EmployeeDetail["contract"] });
 
 it("offers Edit only on the sections the user may edit", () => {

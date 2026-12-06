@@ -19,7 +19,8 @@ const employee = {
     hiredFrom: { offerId: 11, applicationId: 18, offerUrl: "/offers/11", applicationUrl: "/applicants/18" } },
   governmentIds: "Not provided yet", emergencyContact: "Not provided yet", documents,
   contract: { offerLetterSigned: true, contractType: "Full-time" },
-  canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false },
+  canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: false, contract: false, documents: true },
+  documentHistory: [],
 } as unknown as EmployeeDetail;
 const show = () => render(<EmployeeProfile employee={employee} history={[]} activity={[]} training={<p>Training history panel</p>} />);
 const has = (el: Element, ...names: string[]) => names.forEach((name) => expect(el.classList.contains(name), `${name} on <${el.tagName.toLowerCase()}>`).toBe(true));

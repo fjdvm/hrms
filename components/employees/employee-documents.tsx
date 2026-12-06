@@ -11,6 +11,8 @@ import {
   type DocumentFilter, type DocumentSort, type EmployeeDocument,
 } from "@/lib/employee-view";
 import { DownloadDocumentsButton } from "./download-documents-button";
+import { ReplaceDocument } from "./replace-document";
+import { replacedNote, type ReplacedFile } from "@/lib/document-replacement";
 import { ViewDropdown } from "./view-dropdown";
 
 const IMAGE = /\.(png|jpe?g|gif|webp|bmp|avif)$/i;
@@ -66,7 +68,7 @@ export function DocumentViewButton({ document, compact }: { document: EmployeeDo
 }
 
 /** The Documents tab: the seven, with upload date and validity spelled out, filtered and sorted in the browser. */
-export function DocumentsTable({ employeeId, documents }: { employeeId: number; documents: EmployeeDocument[] }) {
+export function DocumentsTable({ employeeId, employeeName, documents, canReplace, history }: { employeeId: number; employeeName: string; documents: EmployeeDocument[]; canReplace: boolean; history: ReplacedFile[] }) {
   const [filter, setFilter] = useState<DocumentFilter>("All");
   const [sort, setSort] = useState<DocumentSort>("default");
   const today = manilaToday();
@@ -96,6 +98,14 @@ export function DocumentsTable({ employeeId, documents }: { employeeId: number; 
               </span>
               {isSubmitted(document) ? <Badge variant="success">Submitted</Badge> : <Badge variant="warning">Missing</Badge>}
               <DocumentViewButton document={document} />
+              {canReplace && <ReplaceDocument employeeId={employeeId} type={document.type} label={document.label} fileName={document.fileName} employeeName={employeeName} />}
+              {history.some((file) => file.type === document.type) && (
+                <ul aria-label={`Earlier ${document.label} files, staff only`} className="basis-full pl-[32px] text-xs text-zinc-500">
+                  {history.filter((file) => file.type === document.type).map((file) => (
+                    <li key={file.id}>Earlier file: {file.fileName ?? "unnamed"} · {replacedNote(file.replacedBy)} {formatEmployeeDate(file.replacedAt.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }))} · staff only</li>
+                  ))}
+                </ul>
+              )}
             </li>
           ))}
         </ul>
