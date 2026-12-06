@@ -83,7 +83,7 @@ it("the webhook before the start date leaves the person Onboarding until the job
   await webhook("account_created", at("2026-11-20T00:00:00Z"));
   expect(await status()).toBe("Onboarding");
   const job = employeeActivationJob(db, at(START_DAY), async () => {});
-  expect(await (await job(new Request("https://hrms.test/api/cron/employee-activation", { headers: { authorization: "Bearer cron-secret" } }))).json()).toEqual({ ok: true, activated: 1, regularized: 0 });
+  expect(await (await job(new Request("https://hrms.test/api/cron/employee-activation", { headers: { authorization: "Bearer cron-secret" } }))).json()).toEqual({ ok: true, activated: 1, regularized: 0, resigned: 0 });
   expect(await status()).toBe("Regular");
 });
 
@@ -170,8 +170,8 @@ it("the job is idempotent and delivers the notification it queued", async () => 
   const delivered = vi.fn(async () => {});
   const job = employeeActivationJob(db, at(START_DAY), delivered);
   const run = async () => (await job(new Request("https://hrms.test/x", { headers: { authorization: "Bearer cron-secret" } }))).json();
-  expect(await run()).toEqual({ ok: true, activated: 1, regularized: 0 });
-  expect(await run()).toEqual({ ok: true, activated: 0, regularized: 0 });
+  expect(await run()).toEqual({ ok: true, activated: 1, regularized: 0, resigned: 0 });
+  expect(await run()).toEqual({ ok: true, activated: 0, regularized: 0, resigned: 0 });
   expect(delivered).toHaveBeenCalledTimes(2);
   expect(await notices()).toHaveLength(1);
   expect((await audit()).filter((r) => r.field === "status")).toHaveLength(1);
