@@ -1,0 +1,14 @@
+// HRMS's copy of the leaving and returning Actions in the audit-logs catalog (`hrmsLeavingActions` in audit-logs `src/audit-events/catalog.ts`,
+// added by fjdvm/brenraphaels-audit-logs#78). An Action is added there first, then here; `tests/audit-catalog.test.ts` checks every Action these
+// modules send is in this list. Allowed event fields are counts, ids and flags only, never a reason, name, file name, remark or pay.
+export const HRMS_LEAVING_ACTIONS = [
+  "resignation.recorded", "resignation.edited", "resignation.cancelled",
+  "access_cutoff.requested", "access_cutoff.withdrawn", "access_cutoff.confirmed",
+  "certificate_of_employment.issued", "certificate_of_employment.resent",
+  "previous_employee_flag.raised", "previous_employee_flag.confirmed", "previous_employee_flag.dismissed", "previous_employee_flag.linked_manually",
+  "rehire_record.created",
+] as const;
+export type HrmsLeavingAction = (typeof HRMS_LEAVING_ACTIONS)[number];
+
+/** Metadata keys the audit-logs service rejects on these Actions (any key containing one of these words, at any depth). */
+export const FORBIDDEN_LEAVING_METADATA = /reason|name|file|remark|note|comment|message|pay|salary|wage|email|phone|address/i;

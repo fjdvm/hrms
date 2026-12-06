@@ -1,4 +1,5 @@
 import { database, type Database } from "./database";
+import { completeDueResignations } from "./resignation-completion";
 import { deliverStaffNotifications } from "./staff-notifications";
 
 /** The Manila calendar date of an instant, `YYYY-MM-DD`. */
@@ -60,8 +61,9 @@ export function employeeActivationJob(db: Database = database, now: () => Date =
     try {
       const activated = await activateDue(db, now);
       const regularized = await regularizeDue(db, now);
+      const resigned = await completeDueResignations(db, manilaDate(now()));
       await deliver(db);
-      return Response.json({ ok: true, activated, regularized });
+      return Response.json({ ok: true, activated, regularized, resigned });
     } catch {
       console.error("Employee activation failed");
       return Response.json({ error: "unavailable" }, { status: 503 });

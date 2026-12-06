@@ -8,6 +8,10 @@ import { requireModule, staffWithModule } from "@/lib/portal/staff";
 import { ProfileTrainingHistory } from "@/components/training/training-history";
 import { trainingsForRequest } from "@/lib/portal/trainings";
 import { TrainingError } from "@/lib/trainings";
+import { ResignationError } from "@/lib/employee-resignation";
+import { manilaDate } from "@/lib/employee-activation";
+import { employeeResignationForRequest } from "@/lib/portal/employee-resignation";
+import type { ResignationSummary } from "@/lib/resignation-terms";
 import { EmployeeSkeleton } from "./employee-skeleton";
 
 async function Employee({ id }: { id: number }) {
@@ -28,8 +32,15 @@ async function Employee({ id }: { id: number }) {
       if (!(error instanceof TrainingError)) throw error;
     }
   }
+  // The resignation banner, chip and history. A failure here never hides the profile.
+  let resignations: ResignationSummary[] = [];
+  try {
+    resignations = await (await employeeResignationForRequest()).list(id);
+  } catch (error) {
+    if (!(error instanceof ResignationError)) throw error;
+  }
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {
