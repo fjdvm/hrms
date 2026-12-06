@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { OfferError } from "@/lib/offers";
 import { manilaToInstant } from "@/lib/offer-reply";
 import { requestProblem, type DocumentType } from "@/lib/offer-documents";
+import { EXTENSION_MAX_DAYS } from "@/lib/offer-deadline";
 import { TERM_FIELDS, readOfferForm, type OfferFormErrors } from "@/lib/offer-view";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { offersForRequest } from "@/lib/portal/offers";
@@ -129,6 +130,36 @@ export async function requestOfferDocuments(offerId: number, types: DocumentType
     return { error: fail(error) };
   }
   after(() => deliverOfferEmails());
+  revalidatePath(`/offers/${offerId}`);
+  return {};
+}
+
+/** The one extension of an overdue document deadline. The applicant is emailed the new date when `emailApplicant` is set. */
+export async function extendDocumentDeadline(offerId: number, newDueDate: string, remark: string, emailApplicant: boolean): Promise<{ error?: string }> {
+  try {
+    await (await offersForRequest()).extendDocumentDeadline(offerId, { newDueDate, remark, emailApplicant });
+  } catch (error) {
+    if (error instanceof OfferError && error.reason === "validation") return { error: `Choose a date after the current due date and at most ${EXTENSION_MAX_DAYS} days after it, not in the past, and write a remark.` };
+    if (error instanceof OfferError && error.reason === "conflict") return { error: "This Offer's deadline can't be extended: it may already have been extended once (a second extension is not allowed), no longer be overdue, or the offer may have ended." };
+    return { error: fail(error) };
+  }
+  after(() => deliverOfferEmails());
+  revalidatePath("/offers");
+  revalidatePath(`/offers/${offerId}`);
+  return {};
+}
+
+/** Forfeits an Accepted offer whose documents are incomplete. The applicant's email goes out through the outbox. */
+export async function forfeitOffer(offerId: number, remark = ""): Promise<{ error?: string }> {
+  try {
+    await (await offersForRequest()).forfeit(offerId, remark);
+  } catch (error) {
+    if (error instanceof OfferError && error.reason === "validation") return { error: "The remark has characters that can't be saved or is too long." };
+    if (error instanceof OfferError && error.reason === "conflict") return { error: "This offer can't be forfeited. It must be accepted with documents still missing, and not already forfeited, hired or withdrawn." };
+    return { error: fail(error) };
+  }
+  after(() => deliverOfferEmails());
+  revalidatePath("/offers");
   revalidatePath(`/offers/${offerId}`);
   return {};
 }

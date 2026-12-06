@@ -143,7 +143,7 @@ it("counts tabs that match the list and keeps Withdrawn Offers under Withdrawn o
   await db.query(`UPDATE applications SET status = 'Withdrawn' WHERE applicant_id = 'person-5'`);
 
   const all = await offers().list();
-  expect(all.counts).toEqual({ All: 4, Draft: 1, Sent: 1, Accepted: 1, Declined: 1, Withdrawn: 1 });
+  expect(all.counts).toEqual({ All: 4, Draft: 1, Sent: 1, Accepted: 1, Declined: 1, Forfeited: 0, Withdrawn: 1 });
   expect(all.waiting).toBe(1);
   expect(all.rows.map((row) => row.id).sort()).toEqual([draft, sent, accepted, declined].sort());
   for (const tab of ["Draft", "Sent", "Accepted", "Declined", "Withdrawn"] as const) {

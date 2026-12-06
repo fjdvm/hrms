@@ -31,6 +31,7 @@ export function careersOffersFor(db: Database = database) {
       if (offer.status === "Withdrawn") throw new OfferError("conflict", "withdrawn");
       if (offer.status === "Draft") throw new OfferError("conflict", "draft");
       if (offer.status === "Declined") throw new OfferError("conflict", "declined");
+      if (offer.status === "Forfeited") throw new OfferError("conflict", "forfeited");
       return decryptApplicantDetails((await readApplicantDetails(db, id)).details, id);
     },
     /** Optional answers, editable until hire; revision guards serialize saves with hiring. */
@@ -40,6 +41,7 @@ export function careersOffersFor(db: Database = database) {
       if (offer.status === "Withdrawn") throw new OfferError("conflict", "withdrawn");
       if (offer.status === "Draft") throw new OfferError("conflict", "draft");
       if (offer.status === "Declined") throw new OfferError("conflict", "declined");
+      if (offer.status === "Forfeited") throw new OfferError("conflict", "forfeited");
       const snapshot = await readApplicantDetails(db, id);
       const encrypted = encryptApplicantDetails(details, id);
       const { rows } = await db.query(`UPDATE public.hrms_offers o
@@ -56,6 +58,7 @@ export function careersOffersFor(db: Database = database) {
       const offer = await ownOffer(id, applicantId);
       if (offer.status === "Withdrawn") throw new OfferError("conflict", "withdrawn");
       if (offer.status === "Draft") throw new OfferError("conflict", "draft");
+      if (offer.status === "Forfeited") throw new OfferError("conflict", "forfeited");
       if (offer.status !== "Sent") throw new OfferError("conflict", "already-answered");
       try {
         await applyReply(db, offer, answer as OfferAnswer, new Date(), null, { actorName: offer.applicantName, notifyStaff: true });
@@ -75,6 +78,7 @@ export function careersOffersFor(db: Database = database) {
       if (offer.status === "Withdrawn") throw new OfferError("conflict", "withdrawn");
       if (offer.status === "Draft") throw new OfferError("conflict", "draft");
       if (offer.status === "Declined") throw new OfferError("conflict", "declined");
+      if (offer.status === "Forfeited") throw new OfferError("conflict", "forfeited");
       const first = offer.applicantName.trim().split(/\s+/)[0] || offer.applicantName;
       // The 7th document on an Accepted Offer is the one that says "Ready to hire"; replacing a file does not.
       const before = await readChecklist(db, id);
@@ -86,7 +90,7 @@ export function careersOffersFor(db: Database = database) {
       const { rows } = await db.query<{ saved: boolean }>(`
         WITH ok AS (
           SELECT o.id FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id
-          WHERE o.id = $1 AND o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn'
+          WHERE o.id = $1 AND o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn' AND o.forfeited_at IS NULL
         ), saved AS (
           INSERT INTO public.hrms_offer_documents (offer_id, document_type, status, file_id, file_name, submitted_at)
           SELECT id, $2, 'Submitted', $3, $4, clock_timestamp() FROM ok

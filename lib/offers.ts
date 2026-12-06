@@ -9,6 +9,11 @@ import { listStaffNames } from "./portal/client";
 import { isValidDate } from "./offer-terms";
 import { insertDraft, updateDraft } from "./offer-draft-write";
 import { runHire } from "./offer-hire";
+import { readDeadline } from "./offer-deadline-read";
+import type { DocumentDeadline, ExtensionInput } from "./offer-deadline";
+import { extendDeadline } from "./offer-extension";
+import { runForfeit } from "./offer-forfeit";
+import { extensionProblem, forfeitRemarkProblem } from "./offer-deadline";
 import type { WorkSchedule } from "./work-schedule";
 import { OFFER_ANSWERS, replyEmail, type OfferAnswer, type OfferReply } from "./offer-reply";
 import {
@@ -54,7 +59,7 @@ export type OfferDraft = Omit<OfferTerms, "workSchedule"> & {
   branch: string;
   status: OfferDisplayStatus;
 };
-export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired";
+export type OfferActivityKind = "sent" | "accepted" | "declined" | "reply-by-extended" | "email-scheduled" | "email-sent" | "documents-requested" | "hired" | "document-deadline-extended" | "forfeited";
 export type OfferActivity = { kind: OfferActivityKind; actorName: string | null; detail: string | null; occurredAt: Date };
 export type OfferStageName = "New" | "Screening" | "Interview" | "Offer" | "Hired" | "Rejected" | "Withdrawn";
 /** Everything the Offer page shows. */
@@ -82,8 +87,10 @@ export type OfferChecklist = {
   items: OfferDocument[];
   submitted: number;
   total: number;
-  /** Documents may be requested from Sent onward, never on a Draft, Declined or Withdrawn Offer. */
+  /** Documents may be requested from Sent onward, never on a Draft, Declined, Forfeited or Withdrawn Offer. */
   canRequest: boolean;
+  /** The due date, days overdue and the one extension on record. */
+  deadline: DocumentDeadline;
 };
 export type EmployeeRecord = {
   id: number; employeeNumber: string; name: string; email: string; position: string; department: string | null;
@@ -94,7 +101,7 @@ export type OfferCandidate ={ applicationId: number; applicantName: string; appl
 
 export class OfferError extends Error {
   /** `detail` says why a conflict happened when the caller needs to tell its user (the Careers endpoint does). */
-  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict", public readonly detail?: "withdrawn" | "draft" | "already-answered" | "declined") {
+  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict", public readonly detail?: "withdrawn" | "draft" | "already-answered" | "declined" | "forfeited") {
     super(`Offer: ${reason}`);
   }
 }
@@ -116,7 +123,7 @@ export const SELECT_OFFERS = `
     o.employment_type AS "employmentType", o.schedule, o.probation,
     CASE WHEN o.work_days IS NULL THEN NULL ELSE jsonb_build_object('days', o.work_days, 'start', to_char(o.shift_start, 'HH24:MI'), 'end', to_char(o.shift_end, 'HH24:MI')) END AS "workSchedule", o.reports_to AS "reportsTo",
     o.sent_at AS "sentAt", o.reply_by::text AS "replyBy", o.replied_at AS "repliedAt",
-    CASE WHEN a.stage = 'Withdrawn' THEN 'Withdrawn' ELSE o.status END AS status
+    CASE WHEN a.stage = 'Withdrawn' THEN 'Withdrawn' WHEN o.forfeited_at IS NOT NULL THEN 'Forfeited' ELSE o.status END AS status
   FROM public.hrms_offers o
   JOIN public.hrms_all_applications a ON a.id = o.application_id`;
 
@@ -189,15 +196,15 @@ export async function applyReply(db: Database, offer: OfferRow, answer: OfferAns
 /** The seven Pre-employment Documents with their status, read straight from the database (no Staff check). */
 export async function readChecklist(db: Database, id: number): Promise<OfferChecklist> {
     if (!validId(id)) throw new OfferError("validation");
-    const { rows } = await db.query<{ applicationId: number; status: OfferStatus; stage: OfferStageName; snapshot: { id: number; name?: string; requiredFor?: string }[] }>(`
-      SELECT o.application_id AS "applicationId", o.status, a.stage,
+    const { rows } = await db.query<{ applicationId: number; status: OfferStatus; stage: OfferStageName; forfeited: boolean; snapshot: { id: number; name?: string; requiredFor?: string }[] }>(`
+      SELECT o.application_id AS "applicationId", o.status, a.stage, (o.forfeited_at IS NOT NULL) AS forfeited,
         COALESCE((SELECT c.documents_snapshot FROM public.applications c WHERE c.id = o.application_id), '[]'::jsonb) AS snapshot
       FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id WHERE o.id = $1`, [id]);
     if (!rows[0]) throw new OfferError("not-found");
     const { rows: stored } = await db.query<{ type: DocumentType; status: "Requested" | "Submitted"; dueDate: string | null; fileName: string | null }>(`
       SELECT document_type AS type, status, due_date::text AS "dueDate", file_name AS "fileName"
       FROM public.hrms_offer_documents WHERE offer_id = $1`, [id]);
-    const { applicationId, status, stage, snapshot } = rows[0];
+    const { applicationId, status, stage, forfeited, snapshot } = rows[0];
     const items = PRE_EMPLOYMENT_DOCUMENTS.map((document): OfferDocument => {
       const base = { type: document.type, label: document.label, hint: document.hint };
       const row = stored.find((item) => item.type === document.type);
@@ -212,8 +219,9 @@ export async function readChecklist(db: Database, id: number): Promise<OfferChec
       }
       return { ...base, status: "Not requested", dueDate: null, source: null, file: null };
     });
-    return { items, submitted: items.filter((item) => item.status === "Submitted").length, total: DOCUMENT_COUNT,
-      canRequest: (status === "Sent" || status === "Accepted") && stage !== "Withdrawn" };
+    const submitted = items.filter((item) => item.status === "Submitted").length;
+    return { items, submitted, total: DOCUMENT_COUNT, deadline: await readDeadline(db, id, { status, stage, submitted, total: DOCUMENT_COUNT }, manilaToday()),
+      canRequest: (status === "Sent" || status === "Accepted") && stage !== "Withdrawn" && !forfeited };
 }
 
 /** Server-side boundary. Recheck the Portal on every operation, including repeated reads. */
@@ -396,7 +404,7 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
       const { rows } = await db.query<{ requested: boolean }>(`
         WITH ok AS (
           SELECT o.id FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id
-          WHERE o.id = $1 AND o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn'
+          WHERE o.id = $1 AND o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn' AND o.forfeited_at IS NULL
         ), upserted AS (
           INSERT INTO public.hrms_offer_documents (offer_id, document_type, status, due_date, message, requested_at, requested_by_name)
           SELECT ok.id, type, 'Requested', $3::date, $4, clock_timestamp(), $5 FROM ok, unnest($2::text[]) AS type
@@ -415,6 +423,38 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
         SELECT EXISTS (SELECT 1 FROM activity) AS requested`,
       [id, input.types, input.dueDate, message ?? null, staff.name, requestSummary(input.types, input.dueDate), offer.email, email.title, email.body]);
       if (!rows[0].requested) throw new OfferError("conflict");
+    },
+    /**
+     * Gives an Accepted Offer with overdue documents its one extension: at most 7 days after the current due date, with a remark,
+     * and an optional email carrying only the new deadline. A second one is a conflict. All of it or none.
+     */
+    async extendDocumentDeadline(id: number, input: ExtensionInput): Promise<void> {
+      const staff = await authorise();
+      if (!validId(id)) throw new OfferError("validation");
+      const checklist = await readChecklist(db, id);
+      const { rows: found } = await db.query<OfferRow>(`${SELECT_OFFERS} WHERE o.id = $1`, [id]);
+      const offer = found[0];
+      if (!offer) throw new OfferError("not-found");
+      if (checklist.deadline.extension || !checklist.deadline.overdue) throw new OfferError("conflict");
+      if (extensionProblem(input, checklist.deadline, manilaToday())) throw new OfferError("validation");
+      const changed = await extendDeadline(db, staff, id, input, { applicantName: offer.applicantName, applicantEmail: offer.applicantEmail, role: offer.role, previousDueDate: checklist.deadline.dueDate! });
+      if (!changed) throw new OfferError("conflict");
+    },
+    /**
+     * Ends an Accepted Offer whose documents are incomplete (HR's remark is optional and staff-only): the Application is Rejected with "Offer forfeited: documents not submitted",
+     * the applicant's email and the Audit event are queued, all in one statement. Never automatic; only Staff with the Offers Module.
+     */
+    async forfeit(id: number, remark?: string): Promise<void> {
+      const staff = await authorise();
+      if (!validId(id) || forfeitRemarkProblem(remark)) throw new OfferError("validation");
+      const checklist = await readChecklist(db, id);
+      const { rows: found } = await db.query<OfferRow>(`${SELECT_OFFERS} WHERE o.id = $1`, [id]);
+      const offer = found[0];
+      if (!offer) throw new OfferError("not-found");
+      if (offer.status !== "Accepted" || checklist.submitted >= checklist.total) throw new OfferError("conflict");
+      const changed = await runForfeit(db, staff, id, { applicantName: offer.applicantName, applicantEmail: offer.applicantEmail, role: offer.role,
+        submitted: checklist.submitted, usedExtension: checklist.deadline.extension !== null, remark });
+      if (!changed) throw new OfferError("conflict");
     },
     /**
      * Marks an Accepted Offer's Application as Hired. In one statement: the Application moves to Hired (with history),

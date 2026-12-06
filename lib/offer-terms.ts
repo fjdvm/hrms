@@ -3,10 +3,10 @@ import { scheduleProblems, type WorkSchedule } from "./work-schedule";
 
 export const OFFER_STATUSES = ["Draft", "Sent", "Accepted", "Declined"] as const;
 export type OfferStatus = (typeof OFFER_STATUSES)[number];
-/** What the list shows: an Offer on a Withdrawn Application reads as Withdrawn, whatever it was. */
-export type OfferDisplayStatus = OfferStatus | "Withdrawn";
+/** What the list shows: an Offer on a Withdrawn Application reads as Withdrawn, whatever it was; one HR ended for missing documents reads as Forfeited. */
+export type OfferDisplayStatus = OfferStatus | "Withdrawn" | "Forfeited";
 export type OfferTab = "All" | OfferDisplayStatus;
-export const OFFER_TABS: OfferTab[] = ["All", "Draft", "Sent", "Accepted", "Declined", "Withdrawn"];
+export const OFFER_TABS: OfferTab[] = ["All", "Draft", "Sent", "Accepted", "Declined", "Forfeited", "Withdrawn"];
 
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contractual"] as const;
 export const PROBATION_PERIODS = ["None", "3 months", "6 months"] as const;

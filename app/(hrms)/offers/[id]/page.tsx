@@ -8,6 +8,7 @@ import { OfferResponse } from "@/components/hiring/offer-response";
 import { HireCard } from "@/components/hiring/hire-card";
 import { OfferDetailsCard, dayTime } from "@/components/hiring/offer-details";
 import { OfferDocuments } from "@/components/hiring/offer-documents";
+import { OfferOverdueBanner } from "@/components/hiring/offer-overdue-banner";
 import { RequestDocuments } from "@/components/hiring/request-documents";
 import { OfferError, type OfferChecklist, type OfferDetail } from "@/lib/offers";
 import { trackerSteps } from "@/lib/application-view";
@@ -105,6 +106,7 @@ export default async function Page({ params }: PageProps<"/offers/[id]">) {
         )}
       </PageHeader>
       <Tracker offer={offer} />
+      <OfferOverdueBanner offer={offer} checklist={checklist} today={now} />
       <div className="flex flex-col gap-[16px] lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-[16px]">
         <OfferDetailsCard offer={offer} overdue={overdue} />
