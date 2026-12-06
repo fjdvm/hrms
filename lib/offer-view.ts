@@ -7,6 +7,7 @@ export const OFFER_BADGE = {
   Sent: "success",
   Accepted: "success",
   Declined: "destructive",
+  Forfeited: "destructive",
   Withdrawn: "secondary",
 } as const satisfies Record<OfferDisplayStatus, "secondary" | "success" | "destructive">;
 
@@ -53,5 +54,5 @@ export const isOverdue = (status: OfferDisplayStatus, replyBy: string | null, to
 /** "reply by 29 Oct" for the page's subtitle. */
 export const formatShortDate = (value: string | Date) => formatOfferDate(value).replace(/ \d{4}$/, "");
 
-const ACTIVITY_TITLE = { sent: "Offer sent", accepted: "Offer accepted", declined: "Offer declined", "reply-by-extended": "Reply-by extended", "email-scheduled": "Email scheduled", "email-sent": "Email sent", "documents-requested": "Documents requested", hired: "Marked as hired" } as const;
+const ACTIVITY_TITLE = { sent: "Offer sent", accepted: "Offer accepted", declined: "Offer declined", "reply-by-extended": "Reply-by extended", "document-deadline-extended": "Document deadline extended", forfeited: "Offer forfeited", "email-scheduled": "Email scheduled", "email-sent": "Email sent", "documents-requested": "Documents requested", hired: "Marked as hired" } as const;
 export const OFFER_ACTIVITY_TITLE = ACTIVITY_TITLE;

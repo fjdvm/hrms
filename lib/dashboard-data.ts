@@ -80,7 +80,7 @@ export async function applicantSourcesSummary(range: DashboardRange, db: Databas
  * What Staff should act on now: Applications at New (with the oldest one's date), Applications at Interview with no
  * Interview booked (with the Job Posting holding the most), Interviews that ended with no result recorded, Sent Offers
  * past their reply-by date (Manila), and Sent or Accepted Offers with a requested document not yet submitted. A Withdrawn
- * Application's Offer, and any Draft or Declined Offer, is never counted. None of it depends on the Dashboard Range.
+ * Application's Offer, and any Draft, Declined or Forfeited Offer, is never counted. None of it depends on the Dashboard Range.
  */
 export async function needsAttentionSummary(now: Date, db: Database = database): Promise<NonNullable<DashboardSummary["needsAttention"]>> {
   const [review, schedule, results, pastReply, missing] = await Promise.all([
@@ -111,7 +111,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     db.query<{ count: number }>(
       `SELECT count(*)::int AS count
        FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id
-       WHERE o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn'
+       WHERE o.status IN ('Sent', 'Accepted') AND a.stage <> 'Withdrawn' AND o.forfeited_at IS NULL
          AND EXISTS (SELECT 1 FROM public.hrms_offer_documents d WHERE d.offer_id = o.id AND d.status = 'Requested')`,
     ),
   ]);

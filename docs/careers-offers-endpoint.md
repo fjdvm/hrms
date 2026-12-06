@@ -15,7 +15,7 @@ The routes bypass the Staff sign-in redirect in `proxy.ts` for this reason.
 `type` is one of `resume`, `valid-id`, `nbi`, `health`, `sss`, `philhealth`, `pagibig`.
 
 Errors are `{ error, message }`: `400` invalid body, `401` bad key, `404` no such Offer for this Applicant,
-`409` with `error` of `withdrawn`, `draft`, `already-answered` (replies are final) or `declined` (uploads), `503` HRMS unavailable.
+`409` with `error` of `withdrawn`, `draft`, `already-answered` (replies are final) or `declined` (uploads) or `forfeited` (HR ended the Offer because the documents were not submitted), `503` HRMS unavailable.
 
 - A reply follows the same rules as Staff recording one (one shared function), with the email queued to go out at once.
 - An upload marks the row Submitted and replaces any earlier file. It is allowed while the Offer is Sent or Accepted.
