@@ -150,10 +150,11 @@ export async function extendDocumentDeadline(offerId: number, newDueDate: string
 }
 
 /** Forfeits an Accepted offer whose documents are incomplete. The applicant's email goes out through the outbox. */
-export async function forfeitOffer(offerId: number): Promise<{ error?: string }> {
+export async function forfeitOffer(offerId: number, remark = ""): Promise<{ error?: string }> {
   try {
-    await (await offersForRequest()).forfeit(offerId);
+    await (await offersForRequest()).forfeit(offerId, remark);
   } catch (error) {
+    if (error instanceof OfferError && error.reason === "validation") return { error: "The remark has characters that can't be saved or is too long." };
     if (error instanceof OfferError && error.reason === "conflict") return { error: "This offer can't be forfeited. It must be accepted with documents still missing, and not already forfeited, hired or withdrawn." };
     return { error: fail(error) };
   }

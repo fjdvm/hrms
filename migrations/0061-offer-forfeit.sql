@@ -1,6 +1,8 @@
 -- Offer forfeit and one document-deadline extension (HRMS #660, spec #624). HRMS owns both.
 -- A forfeited Offer keeps its stored status (Accepted); forfeited_at is what marks it, and the Application is Rejected.
 ALTER TABLE public.hrms_offers ADD COLUMN IF NOT EXISTS forfeited_at timestamptz;
+-- HR's optional note on a forfeit. Staff-only: never in the email or an Audit event.
+ALTER TABLE public.hrms_offers ADD COLUMN IF NOT EXISTS forfeit_remark text CHECK (forfeit_remark IS NULL OR length(forfeit_remark) <= 300);
 
 -- One extension per Offer: the primary key settles two Staff extending at once.
 CREATE TABLE IF NOT EXISTS public.hrms_offer_deadline_extensions (

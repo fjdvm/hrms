@@ -13,7 +13,7 @@ import { readDeadline } from "./offer-deadline-read";
 import type { DocumentDeadline, ExtensionInput } from "./offer-deadline";
 import { extendDeadline } from "./offer-extension";
 import { runForfeit } from "./offer-forfeit";
-import { extensionProblem } from "./offer-deadline";
+import { extensionProblem, forfeitRemarkProblem } from "./offer-deadline";
 import type { WorkSchedule } from "./work-schedule";
 import { OFFER_ANSWERS, replyEmail, type OfferAnswer, type OfferReply } from "./offer-reply";
 import {
@@ -441,19 +441,19 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
       if (!changed) throw new OfferError("conflict");
     },
     /**
-     * Ends an Accepted Offer whose documents are incomplete: the Application is Rejected with "Offer forfeited: documents not submitted",
+     * Ends an Accepted Offer whose documents are incomplete (HR's remark is optional and staff-only): the Application is Rejected with "Offer forfeited: documents not submitted",
      * the applicant's email and the Audit event are queued, all in one statement. Never automatic; only Staff with the Offers Module.
      */
-    async forfeit(id: number): Promise<void> {
+    async forfeit(id: number, remark?: string): Promise<void> {
       const staff = await authorise();
-      if (!validId(id)) throw new OfferError("validation");
+      if (!validId(id) || forfeitRemarkProblem(remark)) throw new OfferError("validation");
       const checklist = await readChecklist(db, id);
       const { rows: found } = await db.query<OfferRow>(`${SELECT_OFFERS} WHERE o.id = $1`, [id]);
       const offer = found[0];
       if (!offer) throw new OfferError("not-found");
       if (offer.status !== "Accepted" || checklist.submitted >= checklist.total) throw new OfferError("conflict");
       const changed = await runForfeit(db, staff, id, { applicantName: offer.applicantName, applicantEmail: offer.applicantEmail, role: offer.role,
-        submitted: checklist.submitted, usedExtension: checklist.deadline.extension !== null });
+        submitted: checklist.submitted, usedExtension: checklist.deadline.extension !== null, remark });
       if (!changed) throw new OfferError("conflict");
     },
     /**

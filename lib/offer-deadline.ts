@@ -47,6 +47,13 @@ export function extensionProblem(input: unknown, deadline: Pick<DocumentDeadline
   return undefined;
 }
 
+/** Why an optional forfeit remark cannot be saved, or undefined when it is empty or fine. */
+export function forfeitRemarkProblem(remark: unknown): string | undefined {
+  if (remark === undefined || remark === null || remark === "") return undefined;
+  if (typeof remark !== "string" || hasDisallowedText(remark)) return "The remark has characters that can't be saved.";
+  return cleanRemark(remark).length > REMARK_LIMIT ? `Keep the remark under ${REMARK_LIMIT} characters.` : undefined;
+}
+
 /** The latest date an extension can move the deadline to that has not passed, or null when none is left (the deadline passed over a week ago). */
 export const latestExtension = (dueDate: string, today: string) => {
   const latest = addDays(dueDate, EXTENSION_MAX_DAYS);

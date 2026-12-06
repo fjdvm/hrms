@@ -4,9 +4,10 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { forfeitOffer } from "@/app/(hrms)/offers/actions";
-import { FORFEIT_REASON, plural } from "@/lib/offer-deadline";
+import { FORFEIT_REASON, REMARK_LIMIT, plural } from "@/lib/offer-deadline";
 import { formatOfferDate, formatShortDate } from "@/lib/offer-view";
 
 type Props = {
@@ -18,12 +19,13 @@ type Props = {
 export function ForfeitOffer({ offerId, applicantName, role, startDate, submitted, total, dueDate, daysOverdue, extensionUsed }: Props) {
   const first = applicantName.trim().split(/\s+/)[0] || applicantName;
   const [open, setOpen] = useState(false);
+  const [remark, setRemark] = useState("");
   const [error, setError] = useState<string>();
   const [pending, start] = useTrackedTransition();
   const submit = () => {
     setError(undefined);
     start(async () => {
-      const result = await forfeitOffer(offerId);
+      const result = await forfeitOffer(offerId, remark);
       if (result.error) setError(result.error);
       else setOpen(false);
     });
@@ -54,6 +56,11 @@ export function ForfeitOffer({ offerId, applicantName, role, startDate, submitte
         <div className="flex flex-col gap-[6px]">
           <span className="text-[13px] font-medium text-zinc-800">Reason</span>
           <div className="rounded-lg border border-zinc-200 bg-zinc-100 px-[12px] py-[9px] text-sm text-zinc-500">{FORFEIT_REASON}</div>
+        </div>
+        <div className="flex flex-col gap-[6px]">
+          <label htmlFor="forfeit-remark" className="text-[13px] font-medium text-zinc-800">Remark <span className="font-normal text-zinc-500">(optional)</span></label>
+          <Textarea id="forfeit-remark" value={remark} maxLength={REMARK_LIMIT} onChange={(event) => setRemark(event.target.value)} className="min-h-[64px] rounded-lg shadow-none" />
+          <p className="text-xs text-zinc-500">Kept in the offer history for HR. It is not sent to {first}.</p>
         </div>
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>

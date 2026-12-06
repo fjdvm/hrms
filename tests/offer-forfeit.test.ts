@@ -204,3 +204,19 @@ it("cannot extend a deadline that passed over 7 days ago to a date that has not 
   await expect(offers().extendDocumentDeadline(id, extension(7, due))).rejects.toMatchObject({ reason: "validation" });
   await offers().forfeit(id);
 });
+
+it("keeps an optional forfeit remark for staff only: not in the email or the Audit event", async () => {
+  const { id } = await acceptedOffer(4);
+  await offers().forfeit(id, "  Called twice,   no reply ");
+  expect((await db.query(`SELECT forfeit_remark FROM hrms_offers WHERE id = $1`, [id])).rows[0]).toEqual({ forfeit_remark: "Called twice, no reply" });
+  expect((await offers().detail(id)).activity.find((entry) => entry.kind === "forfeited")?.detail).toBe("Documents not submitted · Called twice, no reply");
+  expect(JSON.stringify(await emails())).not.toContain("Called twice");
+  expect(JSON.stringify(await outbox())).not.toContain("Called twice");
+});
+
+it("forfeits without a remark, and refuses a bad or over-long one", async () => {
+  const { id } = await acceptedOffer(4);
+  for (const remark of ["x".repeat(301), "bad\u0007text"]) await expect(offers().forfeit(id, remark)).rejects.toMatchObject({ reason: "validation" });
+  await offers().forfeit(id);
+  expect((await db.query(`SELECT forfeit_remark FROM hrms_offers WHERE id = $1`, [id])).rows[0]).toEqual({ forfeit_remark: null });
+});

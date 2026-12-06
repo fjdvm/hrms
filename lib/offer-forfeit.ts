@@ -1,9 +1,9 @@
 import type { Database } from "./database";
 import { auditStep, deliverAuditEvents } from "./audit";
-import { FORFEIT_REASON, forfeitEmail } from "./offer-deadline";
+import { FORFEIT_REASON, cleanRemark, forfeitEmail } from "./offer-deadline";
 import type { Staff } from "./portal/client";
 
-type Facts = { applicantName: string; applicantEmail: string; role: string; submitted: number; usedExtension: boolean };
+type Facts = { applicantName: string; applicantEmail: string; role: string; submitted: number; usedExtension: boolean; remark?: string };
 
 /**
  * Forfeits an Accepted Offer whose documents are incomplete, in one statement or not at all: the Offer is marked forfeited, the Application
@@ -12,7 +12,7 @@ type Facts = { applicantName: string; applicantEmail: string; role: string; subm
  */
 export async function runForfeit(db: Database, staff: Pick<Staff, "id" | "username" | "name">, offerId: number, facts: Facts): Promise<boolean> {
   const email = forfeitEmail({ applicantName: facts.applicantName, role: facts.role });
-  const values: unknown[] = [offerId, staff.name, FORFEIT_REASON, JSON.stringify({ to: facts.applicantEmail, app: "careers", title: email.title, body: email.body })];
+  const values: unknown[] = [offerId, staff.name, FORFEIT_REASON, JSON.stringify({ to: facts.applicantEmail, app: "careers", title: email.title, body: email.body }), cleanRemark(facts.remark) || null];
   // Ids, counts and flags only: no name, email, remark or file.
   const audit = auditStep({
     module: "Recruitment and Hiring", action: "offer.forfeited", staff,
@@ -23,7 +23,7 @@ export async function runForfeit(db: Database, staff: Pick<Staff, "id" | "userna
   values.push(...audit.values);
   const { rows } = await db.query<{ done: boolean }>(`
     WITH forfeited AS (
-      UPDATE public.hrms_offers o SET forfeited_at = clock_timestamp(), updated_at = clock_timestamp()
+      UPDATE public.hrms_offers o SET forfeited_at = clock_timestamp(), forfeit_remark = $5, updated_at = clock_timestamp()
       FROM public.hrms_all_applications a
       WHERE o.id = $1 AND o.status = 'Accepted' AND o.forfeited_at IS NULL AND a.id = o.application_id AND a.stage = 'Offer'
       RETURNING o.id, o.application_id
@@ -42,7 +42,7 @@ export async function runForfeit(db: Database, staff: Pick<Staff, "id" | "userna
       SELECT id, 'Offer', 'Rejected', $2, $3, updated_at FROM moved
     ), activity AS (
       INSERT INTO public.hrms_offer_activity (offer_id, kind, actor_name, detail)
-      SELECT id, 'forfeited', $2, 'Documents not submitted' FROM forfeited RETURNING id, offer_id
+      SELECT id, 'forfeited', $2, 'Documents not submitted' || COALESCE(' · ' || $5::text, '') FROM forfeited RETURNING id, offer_id
     ), queued AS (
       INSERT INTO public.hrms_offer_emails (id, offer_id, payload) SELECT 'offer.forfeit:' || offer_id, offer_id, $4::jsonb FROM activity
     ), audited AS (${audit.sql})

@@ -64,6 +64,7 @@ it("shows the forfeit facts and the fixed reason, then forfeits only on confirm"
   expect(dialog.textContent).toContain("Extension used");
   expect(dialog.textContent).toContain("Offer forfeited: documents not submitted");
   expect(forfeitOffer).not.toHaveBeenCalled();
+  await userEvent.type(screen.getByLabelText(/Remark/), "No reply");
   await userEvent.click(submitIn(dialog, "Forfeit offer"));
-  expect(forfeitOffer).toHaveBeenCalledWith(5);
+  expect(forfeitOffer).toHaveBeenCalledWith(5, "No reply");
 });
