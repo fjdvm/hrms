@@ -110,7 +110,7 @@ export default async function Page({ params }: PageProps<"/offers/[id]">) {
       <div className="flex flex-col gap-[16px] lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-[16px]">
         <OfferDetailsCard offer={offer} overdue={overdue} />
-        <OfferDocuments checklist={checklist} today={now} />
+        <OfferDocuments checklist={checklist} today={now} offerId={offer.id} applicantName={offer.applicantName} />
         </div>
         <div className="flex flex-col gap-[16px] lg:w-[380px] lg:shrink-0">
         {offer.status !== "Declined" && (
