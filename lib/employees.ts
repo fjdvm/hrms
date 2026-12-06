@@ -87,7 +87,7 @@ type EmployeeRow = {
   addressStreet: string | null; addressBarangay: string | null; addressCity: string | null; addressProvince: string | null; addressZip: string | null;
   position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
   probationEndDate: string | null; offerId: number; applicationId: number; employmentType: string;
-  schedule: string; reportsTo: string; monthlyPay: number; signed: boolean;
+  schedule: string; reportsTo: string; monthlyPay: number; signed: boolean; startDateChanges: number;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
 };
 export type GovernmentIds = { sss: string | null; philhealth: string | null; pagibigMid: string | null; tin: string | null };
@@ -605,7 +605,9 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         e.probation_end_date::text AS "probationEndDate", e.offer_id AS "offerId", e.application_id AS "applicationId",
         e.employment_type AS "employmentType", e.schedule, e.reports_to AS "reportsTo",
         to_char(e.shift_start,'HH24:MI') AS "shiftStart", to_char(e.shift_end,'HH24:MI') AS "shiftEnd", e.working_days::int[] AS "workingDays", e.monthly_salary AS "monthlyPay",
-        o.status = 'Accepted' AS signed FROM public.hrms_employees e JOIN public.hrms_offers o ON o.id = e.offer_id WHERE e.id = $1`, [id]);
+        o.status = 'Accepted' AS signed,
+        (SELECT count(*)::int FROM public.hrms_employee_start_date_changes c WHERE c.employee_id = e.id) AS "startDateChanges"
+        FROM public.hrms_employees e JOIN public.hrms_offers o ON o.id = e.offer_id WHERE e.id = $1`, [id]);
       const e = rows[0];
       if (!e) throw new EmployeeError("not-found");
       const { rows: contacts } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);

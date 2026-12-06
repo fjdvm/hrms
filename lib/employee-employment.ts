@@ -12,6 +12,8 @@ export type EmploymentRow = {
   probationEndDate: string | null; reportsTo: string; schedule: string;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
   offerId: number; applicationId: number;
+  /** How many times the start date was changed while Onboarding; the Start date history opens only when there are some. */
+  startDateChanges?: number;
 };
 
 /** "Mon–Sat" for a run of three or more days in a row, otherwise the days listed ("Mon, Tue", "Mon–Wed, Fri"), in week order. */
@@ -43,7 +45,7 @@ export function workScheduleOf(row: Pick<EmploymentRow, "schedule" | "shiftStart
 export function employmentOf(row: EmploymentRow) {
   return {
     position: row.position, department: row.department, branch: row.branch, startDate: row.startDate, status: row.status,
-    probationEndDate: row.probationEndDate, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
+    probationEndDate: row.probationEndDate, startDateChanges: row.startDateChanges ?? 0, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
     shiftStart: row.shiftStart, shiftEnd: row.shiftEnd, workingDays: row.workingDays,
     hiredFrom: { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
   };

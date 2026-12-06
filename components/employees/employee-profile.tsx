@@ -6,7 +6,9 @@ import { BackLink, ProfileColumns } from "@/components/hiring/parts";
 import { initialsOf } from "@/lib/hiring-mock";
 import type { EmployeeAudit, EmployeeDetail, EmployeeHistory } from "@/lib/employees";
 import { initialValues } from "@/lib/employee-edit-form";
+import { ChangeStartDate } from "./change-start-date";
 import { EditSectionButton } from "./edit-section";
+import { StartDateHistory } from "./start-date-history";
 import { EmployeeActivity, EmploymentHistory } from "./employee-timeline";
 import { ONBOARDING_ROW_URL, headerSubtitle, submittedCount } from "@/lib/employee-view";
 import { EmployeeTabs } from "./employee-tabs";
@@ -18,6 +20,14 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
+  // Change start date is for an Onboarding Employee only; the history stays once there is any. The server enforces both.
+  const onboarding = employment.status === "Onboarding";
+  const startDateTools = canEdit.employment && (onboarding || employment.startDateChanges > 0) ? (
+    <>
+      {onboarding && <ChangeStartDate employeeId={employee.id} name={personal.name} position={employment.position} startDate={employment.startDate} probationEnd={employment.probationEndDate} changes={employment.startDateChanges} />}
+      {employment.startDateChanges > 0 && <StartDateHistory employeeId={employee.id} name={personal.name} position={employment.position} changes={employment.startDateChanges} />}
+    </>
+  ) : undefined;
   return (
     <>
       <BackLink href="/employee-information">Employee information</BackLink>
@@ -40,7 +50,7 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
         documentCount={submittedCount(documents)}
         details={
           <ProfileColumns
-            main={<><PersonalInformation personal={personal} edit={edit("personal")} /><Employment employment={employment} employmentType={employee.contract.contractType} edit={edit("employment")} /><GovernmentIdsSection ids={employee.governmentIds} employeeId={employee.id} canReveal={canEdit.governmentIds} edit={edit("governmentIds", canEdit.governmentIds)} /><EmergencyContact contact={employee.emergencyContact} edit={edit("emergencyContact")} /></>}
+            main={<><PersonalInformation personal={personal} edit={edit("personal")} /><Employment employment={employment} employmentType={employee.contract.contractType} edit={edit("employment")} startDateTools={startDateTools} /><GovernmentIdsSection ids={employee.governmentIds} employeeId={employee.id} canReveal={canEdit.governmentIds} edit={edit("governmentIds", canEdit.governmentIds)} /><EmergencyContact contact={employee.emergencyContact} edit={edit("emergencyContact")} /></>}
             aside={<><DocumentsCard employeeId={employee.id} documents={documents} /><Contract contract={employee.contract} edit={edit("contract", canEdit.contract)} /></>}
           />
         }
