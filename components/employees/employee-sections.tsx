@@ -50,7 +50,7 @@ export function PersonalInformation({ personal, edit }: { personal: EmployeeDeta
   );
 }
 
-export function Employment({ employment, employmentType, edit }: { employment: EmployeeDetail["employment"]; employmentType: string; edit?: React.ReactNode }) {
+export function Employment({ employment, employmentType, edit, startDateTools }: { employment: EmployeeDetail["employment"]; employmentType: string; edit?: React.ReactNode; startDateTools?: React.ReactNode }) {
   const { hiredFrom } = employment;
   return (
     <Section title="Employment" aside={edit}>
@@ -58,7 +58,10 @@ export function Employment({ employment, employmentType, edit }: { employment: E
       {text("Department", employment.department)}
       {text("Branch", employment.branch)}
       {text("Employment type", employmentType)}
-      {text("Start date", formatEmployeeDate(employment.startDate))}
+      <Field label="Start date">
+        {formatEmployeeDate(employment.startDate)}
+        {startDateTools && <span className="mt-[4px] flex flex-wrap items-center gap-[6px]">{startDateTools}</span>}
+      </Field>
       <Field label="Probation ends" missing={!employment.probationEndDate}>{formatEmployeeDate(employment.probationEndDate)}</Field>
       {text("Reports to", employment.reportsTo)}
       {/* The days and shift hours when the whole shift is set, the stored text otherwise (employees.read decides); the edit form still edits the stored text. */}
