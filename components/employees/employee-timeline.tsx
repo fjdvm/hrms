@@ -1,6 +1,8 @@
 import { Card } from "@/components/ui/card";
 import { CardTitle } from "@/components/hiring/parts";
 import type { EmployeeAudit, EmployeeHistory } from "@/lib/employees";
+import { resignationHistory } from "@/lib/resignation-view";
+import type { ResignationSummary } from "@/lib/resignation-terms";
 import { describeActivity, fieldLabel, formatChangeValue, formatEmployeeDate, hiredTerms } from "@/lib/employee-view";
 
 function Entry({ title, children, meta }: { title: string; children?: React.ReactNode; meta: string }) {
@@ -18,25 +20,27 @@ function Entry({ title, children, meta }: { title: string; children?: React.Reac
 
 const Empty = ({ children }: { children: string }) => <p className="py-[12px] text-sm text-zinc-500">{children}</p>;
 
-/** Hired first, then each change with old and new values and the date it takes effect. The server lists newest first, so this reads it oldest first. */
-export function EmploymentHistory({ history }: { history: EmployeeHistory[] }) {
-  const ordered = [...history].reverse();
+/** Hired first, then each change with old and new values and the date it takes effect, and each resignation and cancellation. The server lists newest first, so this reads it oldest first. */
+export function EmploymentHistory({ history, resignations = [] }: { history: EmployeeHistory[]; resignations?: ResignationSummary[] }) {
+  const entries = [
+    ...history.map(entry => ({ at: entry.occurredAt, node: entry.kind === "Hired" ? (
+      <Entry key={entry.id} title="Hired" meta={`Effective ${formatEmployeeDate(entry.effectiveDate)} · recorded by ${entry.actorName}`}>
+        <p className="text-sm text-zinc-600">{hiredTerms(entry.newValue).join(" · ")}</p>
+      </Entry>
+    ) : (
+      <Entry key={entry.id} title={`${fieldLabel(entry.field)} changed`} meta={`Effective ${formatEmployeeDate(entry.effectiveDate)} · recorded by ${entry.actorName}`}>
+        <p className="text-sm text-zinc-600">{formatChangeValue(entry.field, entry.oldValue)} → {formatChangeValue(entry.field, entry.newValue)}</p>
+      </Entry>
+    ) })),
+    // Resignations stay here for good, cancelled ones too. The reason for leaving is never part of these lines.
+    ...resignationHistory(resignations).map(item => ({ at: item.at, node: (
+      <Entry key={item.key} title={item.title} meta={`${formatEmployeeDate(item.at)} · ${item.meta}`}>{item.detail && <p className="text-sm text-zinc-600">{item.detail}</p>}</Entry>
+    ) })),
+  ].sort((a, b) => Date.parse(a.at.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")) - Date.parse(b.at.replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00")));
   return (
     <Card className="flex flex-col gap-[6px] rounded-xl px-[20px] py-[18px] shadow-none" aria-label="Employment history">
       <CardTitle>Employment history</CardTitle>
-      {ordered.length === 0 ? <Empty>No history yet.</Empty> : (
-        <ol className="flex flex-col">
-          {ordered.map(entry => entry.kind === "Hired" ? (
-            <Entry key={entry.id} title="Hired" meta={`Effective ${formatEmployeeDate(entry.effectiveDate)} · recorded by ${entry.actorName}`}>
-              <p className="text-sm text-zinc-600">{hiredTerms(entry.newValue).join(" · ")}</p>
-            </Entry>
-          ) : (
-            <Entry key={entry.id} title={`${fieldLabel(entry.field)} changed`} meta={`Effective ${formatEmployeeDate(entry.effectiveDate)} · recorded by ${entry.actorName}`}>
-              <p className="text-sm text-zinc-600">{formatChangeValue(entry.field, entry.oldValue)} → {formatChangeValue(entry.field, entry.newValue)}</p>
-            </Entry>
-          ))}
-        </ol>
-      )}
+      {entries.length === 0 ? <Empty>No history yet.</Empty> : <ol className="flex flex-col">{entries.map(entry => entry.node)}</ol>}
     </Card>
   );
 }

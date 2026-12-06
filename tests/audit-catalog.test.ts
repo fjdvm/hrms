@@ -1,0 +1,26 @@
+import { readdir, readFile } from "node:fs/promises";
+import { expect, it } from "vitest";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_LEAVING_ACTIONS } from "@/lib/audit-catalog";
+
+const LIB = new URL("../lib/", import.meta.url);
+const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
+  .map(async (name) => ({ name, text: await readFile(new URL(name, LIB), "utf8") })));
+const LEAVING_PREFIX = /^(resignation|access_cutoff|certificate_of_employment|previous_employee_flag|rehire_record)\./;
+
+it("every leaving or returning Action HRMS sends is in its copy of the audit-logs catalog", async () => {
+  const sent = (await sources()).flatMap(({ text }) => [...text.matchAll(/action: "([a-z_]+\.[a-z_]+)"/g)].map((match) => match[1])).filter((action) => LEAVING_PREFIX.test(action));
+  expect(sent).toEqual(expect.arrayContaining(["resignation.recorded", "resignation.edited", "resignation.cancelled", "access_cutoff.withdrawn"]));
+  for (const action of sent) expect(HRMS_LEAVING_ACTIONS as readonly string[], action).toContain(action);
+});
+
+it("the copy has no duplicates and every Action is a dotted lowercase name", () => {
+  expect(new Set(HRMS_LEAVING_ACTIONS).size).toBe(HRMS_LEAVING_ACTIONS.length);
+  for (const action of HRMS_LEAVING_ACTIONS) expect(action).toMatch(/^[a-z_]+\.[a-z_]+$/);
+});
+
+it("the metadata keys the resignation writes send are counts, ids and flags only", async () => {
+  const keys = (await sources()).filter(({ name }) => name.startsWith("resignation-")).flatMap(({ text }) =>
+    [...text.matchAll(/jsonb_build_object\('metadata', jsonb_build_object\(([\s\S]*?)\)\)`/g)].flatMap((match) => [...match[1].matchAll(/'([a-z_]+)'/g)].map((key) => key[1])));
+  expect(keys.length).toBeGreaterThan(5);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
+});

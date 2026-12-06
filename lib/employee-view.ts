@@ -1,6 +1,7 @@
 import type { EmployeeDetail } from "./employees";
 import { formatOfferDate } from "./offer-view";
 import { PRE_EMPLOYMENT_DOCUMENTS } from "./offer-documents";
+import { describeResignationActivity } from "./resignation-view";
 
 export const NOT_PROVIDED = "Not provided yet";
 
@@ -86,7 +87,7 @@ const FIELD_LABELS: Record<string, string> = {
   probationEndDate: "Probation ends", reportsTo: "Reports to", schedule: "Work schedule", shiftStart: "Shift start", shiftEnd: "Shift end", workingDays: "Working days", relationship: "Relationship", firstName: "First name", middleName: "Middle name", lastName: "Last name",
   sss: "SSS number", philhealth: "PhilHealth number", pagibigMid: "Pag-IBIG MID", tin: "TIN", monthlyPay: "Monthly pay", status: "Status",
   terms: "Terms", addressStreet: "House no. and street", addressBarangay: "Barangay", addressCity: "City / municipality",
-  addressProvince: "Province", addressZip: "ZIP code",
+  addressProvince: "Province", addressZip: "ZIP code", resignation: "Resignation", resignationLetter: "Resignation letter", resignationProof: "Resignation proof",
 };
 /** Document views are audited as "document:<type>"; they read as the document's name. */
 export const fieldLabel = (field: string) => FIELD_LABELS[field]
@@ -113,6 +114,7 @@ export function hiredTerms(value: unknown): string[] {
 export function describeActivity(entry: { kind: string; field: string; oldValue: unknown; newValue: unknown }): string {
   const label = fieldLabel(entry.field);
   if (entry.kind === "reveal") return `Viewed ${label}`;
+  if (entry.field === "resignation" && entry.kind === "edit") return describeResignationActivity(entry.newValue);
   if (entry.kind === "status") return `Status changed from ${formatChangeValue("status", entry.oldValue)} to ${formatChangeValue("status", entry.newValue)}`;
   return `${label} changed from ${formatChangeValue(entry.field, entry.oldValue)} to ${formatChangeValue(entry.field, entry.newValue)}`;
 }

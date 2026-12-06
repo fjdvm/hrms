@@ -7,6 +7,10 @@ import { initialsOf } from "@/lib/hiring-mock";
 import type { EmployeeAudit, EmployeeDetail, EmployeeHistory } from "@/lib/employees";
 import { initialValues } from "@/lib/employee-edit-form";
 import { ChangeStartDate } from "./change-start-date";
+import { RecordResignation } from "./record-resignation";
+import { ResignationBanner } from "./resignation-banner";
+import { RESIGNING_STATUSES, type ResignationSummary } from "@/lib/resignation-terms";
+import { activeResignation, resigningChip } from "@/lib/resignation-view";
 import { EditSectionButton } from "./edit-section";
 import { StartDateHistory } from "./start-date-history";
 import { EmployeeActivity, EmploymentHistory } from "./employee-timeline";
@@ -16,7 +20,7 @@ import { DocumentsTable } from "./employee-documents";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
-export function EmployeeProfile({ employee, history, activity, training }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode }) {
+export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "" }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string }) {
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
@@ -28,6 +32,9 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
       {employment.startDateChanges > 0 && <StartDateHistory employeeId={employee.id} name={personal.name} position={employment.position} changes={employment.startDateChanges} />}
     </>
   ) : undefined;
+  // Recording a resignation is for a Probationary or Regular Employee with none active; the server enforces it. The banner shows the true state.
+  const resigning = activeResignation(resignations);
+  const canRecord = canEdit.employment && !resigning && (RESIGNING_STATUSES as readonly string[]).includes(employment.status);
   return (
     <>
       <BackLink href="/employee-information">Employee information</BackLink>
@@ -38,14 +45,17 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
           <div className="flex min-w-0 flex-col items-start gap-[6px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[10px]">
             <h1 className="min-w-0 break-words text-[22px] font-semibold text-[#1f1a2e] sm:text-2xl">{personal.name}</h1>
             <Badge variant={STATUS_BADGE[employment.status]}>{employment.status}</Badge>
+            {resigning && <span className="rounded-full bg-amber-50 px-[8px] py-[2px] text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">{resigningChip(resigning.lastWorkingDay)}</span>}
           </div>
           <p className="col-span-2 text-[13px] leading-[18px] text-[#6e6680] sm:col-auto sm:text-sm sm:leading-5">{headerSubtitle(employee)}</p>
         </div>
         <Button asChild variant="outline" className="col-span-2 h-auto w-full rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none sm:col-auto sm:w-auto">
           <Link href={ONBOARDING_ROW_URL(employee.id)}><ClipboardCheck /> View onboarding</Link>
         </Button>
+        {canRecord && <RecordResignation employeeId={employee.id} name={personal.name} position={employment.position} status={employment.status} />}
         <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
+      {resigning && <ResignationBanner employeeId={employee.id} name={personal.name} status={employment.status} resignation={resigning} today={today} canEdit={canEdit.employment} />}
       <EmployeeTabs
         documentCount={submittedCount(documents)}
         details={
@@ -55,7 +65,7 @@ export function EmployeeProfile({ employee, history, activity, training }: { emp
           />
         }
         documents={<DocumentsTable employeeId={employee.id} employeeName={personal.name} documents={documents} canReplace={canEdit.documents} history={employee.documentHistory} />}
-        history={<EmploymentHistory history={history} />}
+        history={<EmploymentHistory history={history} resignations={resignations} />}
         activity={<EmployeeActivity activity={activity} />}
         training={training}
       />
