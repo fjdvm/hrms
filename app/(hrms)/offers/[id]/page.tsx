@@ -8,6 +8,7 @@ import { OfferResponse } from "@/components/hiring/offer-response";
 import { HireCard } from "@/components/hiring/hire-card";
 import { OfferDetailsCard, dayTime } from "@/components/hiring/offer-details";
 import { OfferDocuments } from "@/components/hiring/offer-documents";
+import { BirthdayCheckNote } from "@/components/hiring/birthday-check-note";
 import { OfferOverdueBanner } from "@/components/hiring/offer-overdue-banner";
 import { RequestDocuments } from "@/components/hiring/request-documents";
 import { OfferError, type OfferChecklist, type OfferDetail } from "@/lib/offers";
@@ -15,6 +16,9 @@ import { trackerSteps } from "@/lib/application-view";
 import { OFFER_ACTIVITY_TITLE, OFFER_BADGE, formatOfferDate, formatPeso, formatShortDate, isOverdue } from "@/lib/offer-view";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { offersForRequest } from "@/lib/portal/offers";
+import { PreviousEmployeeError } from "@/lib/previous-employee";
+import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
+import type { BirthdayCheck } from "@/lib/previous-employee-birthday";
 import { requireModule } from "@/lib/portal/staff";
 import { cn } from "@/lib/utils";
 
@@ -74,6 +78,13 @@ export default async function Page({ params }: PageProps<"/offers/[id]">) {
   // A Draft has no page of its own: it is the form.
   if (offer.status === "Draft") redirect(`/offers/${offer.id}/edit`);
 
+  // The birthday comparison for a possible previous employee. A failure here never hides the offer.
+  let birthday: BirthdayCheck | null = null;
+  try {
+    birthday = await (await previousEmployeeForRequest()).birthday(offer.applicationId);
+  } catch (error) {
+    if (!(error instanceof PreviousEmployeeError)) throw error;
+  }
   const now = today();
   const overdue = isOverdue(offer.status, offer.replyBy, now);
   const subtitle = [
@@ -107,6 +118,7 @@ export default async function Page({ params }: PageProps<"/offers/[id]">) {
       </PageHeader>
       <Tracker offer={offer} />
       <OfferOverdueBanner offer={offer} checklist={checklist} today={now} />
+      {birthday && <BirthdayCheckNote check={birthday} />}
       <div className="flex flex-col gap-[16px] lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-[16px]">
         <OfferDetailsCard offer={offer} overdue={overdue} />

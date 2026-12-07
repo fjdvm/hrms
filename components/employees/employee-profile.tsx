@@ -15,6 +15,8 @@ import { IssueCoe } from "./issue-coe";
 import { RecordResignation } from "./record-resignation";
 import type { CoeSummary } from "@/lib/coe-read";
 import type { CoeDialog } from "@/lib/employee-coe";
+import { RehireNotice } from "./rehire-links";
+import type { RehireLinks } from "@/lib/employee-rehire-read";
 import { ResignationBanner } from "./resignation-banner";
 import { RESIGNING_STATUSES, type ResignationSummary } from "@/lib/resignation-terms";
 import { activeResignation, resigningChip } from "@/lib/resignation-view";
@@ -27,7 +29,7 @@ import { DocumentsTable } from "./employee-documents";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
-export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null, coe = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null; coe?: { facts: CoeDialog; coes: CoeSummary[]; now: string } | null }) {
+export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null, coe = null, rehire = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null; coe?: { facts: CoeDialog; coes: CoeSummary[]; now: string } | null; rehire?: RehireLinks | null }) {
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
@@ -64,6 +66,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
         {canRecord && <RecordResignation employeeId={employee.id} name={personal.name} position={employment.position} status={employment.status} />}
         <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
+      {rehire && <RehireNotice links={rehire} />}
       {accessPending && <AccessPendingBanner employeeId={employee.id} name={personal.name} pending={accessPending} canRetry={canEdit.employment} />}
       {resigning && <ResignationBanner employeeId={employee.id} name={personal.name} status={employment.status} resignation={resigning} today={today} canEdit={canEdit.employment} />}
       <EmployeeTabs

@@ -16,11 +16,13 @@ import { StageActions } from "@/components/hiring/stage-actions";
 import { ApplicationNotes } from "@/components/hiring/application-notes";
 import { ApplicationInterviews } from "@/components/hiring/application-interviews";
 import { ApplicationDocuments } from "@/components/hiring/application-documents";
+import { BirthdayCheckNote } from "@/components/hiring/birthday-check-note";
 import { PreviousEmployeeBanner } from "@/components/hiring/previous-employee-banner";
 import { LinkFormerEmployee } from "@/components/hiring/link-former-employee";
 import { PreviousEmployeeError } from "@/lib/previous-employee";
 import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
 import type { FlagSummary } from "@/lib/previous-employee-terms";
+import type { BirthdayCheck } from "@/lib/previous-employee-birthday";
 import { ProfileSkeleton } from "./profile-skeleton";
 
 function Tracker({ profile }: { profile: ApplicationProfile }) {
@@ -98,8 +100,11 @@ async function Profile({ id }: { id: number }) {
   }
   // The previous employee banner. A failure here never hides the profile.
   let previous: FlagSummary | null = null;
+  let birthday: BirthdayCheck | null = null;
   try {
-    previous = await (await previousEmployeeForRequest()).flag(id);
+    const people = await previousEmployeeForRequest();
+    previous = await people.flag(id);
+    if (previous) birthday = await people.birthday(id).catch((error) => { if (error instanceof PreviousEmployeeError && error.reason === "denied") return null; throw error; });
   } catch (error) {
     if (!(error instanceof PreviousEmployeeError)) throw error;
   }
@@ -117,6 +122,7 @@ async function Profile({ id }: { id: number }) {
       </PageHeader>
       <Tracker profile={profile} />
       {previous && <PreviousEmployeeBanner applicationId={id} applicantName={profile.applicantName} jobTitle={profile.jobPostingTitle} flag={previous} />}
+      {birthday && <BirthdayCheckNote check={birthday} />}
       <ProfileColumns main={<><ApplicationDetails profile={profile} /><ApplicationInterviews applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} interviews={profile.interviews} /></>} aside={<><ApplicationActivity profile={profile} /><ApplicationNotes applicationId={id} notes={profile.notes} /></>} />
     </ProfileInterviewsProvider>
   );

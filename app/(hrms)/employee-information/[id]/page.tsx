@@ -17,6 +17,9 @@ import { employeeResignationForRequest } from "@/lib/portal/employee-resignation
 import type { ResignationSummary } from "@/lib/resignation-terms";
 import { CoeError, type employeeCoeFor } from "@/lib/employee-coe";
 import { employeeCoeForRequest } from "@/lib/portal/employee-coe";
+import { PreviousEmployeeError } from "@/lib/previous-employee";
+import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
+import type { RehireLinks } from "@/lib/employee-rehire-read";
 import { EmployeeSkeleton } from "./employee-skeleton";
 
 async function Employee({ id }: { id: number }) {
@@ -59,8 +62,15 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof CoeError)) throw error;
   }
+  // The link between a rehired person's records. A failure here never hides the profile.
+  let rehire: RehireLinks | null = null;
+  try {
+    rehire = await (await previousEmployeeForRequest()).rehire(id);
+  } catch (error) {
+    if (!(error instanceof PreviousEmployeeError)) throw error;
+  }
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {
