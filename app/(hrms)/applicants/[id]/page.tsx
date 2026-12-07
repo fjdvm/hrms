@@ -23,6 +23,12 @@ import { PreviousEmployeeError } from "@/lib/previous-employee";
 import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
 import type { FlagSummary } from "@/lib/previous-employee-terms";
 import type { BirthdayCheck } from "@/lib/previous-employee-birthday";
+import { HoldBanner } from "@/components/retention/hold-banner";
+import { HoldDialog } from "@/components/retention/hold-dialog";
+import { HoldError } from "@/lib/retention/holds";
+import { retentionHoldsForRequest } from "@/lib/portal/retention";
+import type { HoldSummary } from "@/lib/retention/holds-terms";
+import { manilaDate } from "@/lib/employee-activation";
 import { ProfileSkeleton } from "./profile-skeleton";
 
 function Tracker({ profile }: { profile: ApplicationProfile }) {
@@ -108,6 +114,14 @@ async function Profile({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof PreviousEmployeeError)) throw error;
   }
+  // The retention hold banner. A failure here never hides the profile.
+  let hold: HoldSummary | null = null;
+  try {
+    hold = await (await retentionHoldsForRequest()).read("applicant", String(id));
+  } catch (error) {
+    if (!(error instanceof HoldError)) throw error;
+  }
+  const today = manilaDate(new Date());
   return (
     <ProfileInterviewsProvider interviews={profile.interviews} stage={profile.stage}>
       <BackLink href="/applicants">Applicants</BackLink>
@@ -116,11 +130,13 @@ async function Profile({ id }: { id: number }) {
         subtitle={formatAppliedFor(profile.jobPostingTitle, profile.location, profile.appliedAt)}
         badge={<StageBadge stage={profile.stage} variants={STAGE_BADGE} />}
       >
+        {!hold && <HoldDialog kind="applicant" subjectId={String(id)} subtitle={`${profile.applicantName} · ${profile.jobPostingTitle} · ${profile.stage}`} today={today} />}
         <LinkFormerEmployee applicationId={id} applicantName={profile.applicantName} />
         {canReject(profile.stage) && <WhileStage stage={profile.stage}><RejectApplication applicationId={id} stage={profile.stage} applicantName={profile.applicantName} /></WhileStage>}
         <WhileStage stage={profile.stage}><StageActions applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} booked={profile.interviews.find((interview) => interview.result === null)} /></WhileStage>
       </PageHeader>
       <Tracker profile={profile} />
+      {hold && <HoldBanner kind="applicant" subjectId={String(id)} hold={hold} />}
       {previous && <PreviousEmployeeBanner applicationId={id} applicantName={profile.applicantName} jobTitle={profile.jobPostingTitle} flag={previous} />}
       {birthday && <BirthdayCheckNote check={birthday} />}
       <ProfileColumns main={<><ApplicationDetails profile={profile} /><ApplicationInterviews applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} interviews={profile.interviews} /></>} aside={<><ApplicationActivity profile={profile} /><ApplicationNotes applicationId={id} notes={profile.notes} /></>} />

@@ -15,3 +15,6 @@ export const HRMS_BULK_ACCOUNT_ACTIONS = ["account_request.bulk_requested", "acc
 
 /** Metadata keys the audit-logs service rejects on these Actions (any key containing one of these words, at any depth). */
 export const FORBIDDEN_LEAVING_METADATA = /reason|name|file|remark|note|comment|message|pay|salary|wage|email|phone|address/i;
+
+/** Retention Actions (`hrmsRetentionActions`, added by fjdvm/brenraphaels-audit-logs#86). Metadata is ids, counts and flags only, never a reason, remark or name. */
+export const HRMS_RETENTION_ACTIONS = ["retention_hold.placed", "retention_hold.lifted", "retention_hold.expired", "retention.run_completed"] as const;
