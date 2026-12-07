@@ -15,7 +15,7 @@ const SIZE: Size = { width: 260, height: 190 };
  * The tour: dims the page, outlines one real element and shows its callout. Skip tour, Done and Escape each end it and record the current version
  * once; it never moves to another page and never touches the network until it ends. Measuring the element listens to the window size only.
  */
-export function Tour({ steps }: { steps: TourStep[] }) {
+export function Tour({ steps, replay = false, onClose }: { steps: TourStep[]; replay?: boolean; onClose?: () => void }) {
   const [open, setOpen] = useState(true);
   const [index, setIndex] = useState(0);
   const [viewport, setViewport] = useState<Size>({ width: 1024, height: 768 });
@@ -50,7 +50,7 @@ export function Tour({ steps }: { steps: TourStep[] }) {
   }, []);
   useEffect(() => { callout.current?.querySelector<HTMLElement>("button:last-of-type")?.focus(); }, [index]);
 
-  const end = (outcome: TourOutcome) => { setOpen(false); void endTour(outcome); };
+  const end = (outcome: TourOutcome) => { setOpen(false); void (replay ? endTour(outcome, true) : endTour(outcome)); onClose?.(); };
   const next = () => (index === steps.length - 1 ? end("completed") : setIndex(index + 1));
   const back = () => setIndex((current) => Math.max(0, current - 1));
 

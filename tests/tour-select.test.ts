@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { MODULES } from "@/lib/modules";
-import { heldModules, isTourEligible, stepsToStart } from "@/lib/tour/select";
+import { heldModules, isTourEligible, stepsForReplay, stepsToStart } from "@/lib/tour/select";
+import { replayLine } from "@/lib/tour/replay";
 import { TOUR_STEPS, TOUR_VERSION } from "@/lib/tour/steps";
 
 const ALL = MODULES.map((m) => m.href);
@@ -63,4 +64,13 @@ it("every one of the 511 combinations of Modules gets only steps it holds, in or
 
 it("a Staff member with no Module at all, or only unknown pages, gets nothing to point at but the three fixed steps", () => {
   expect(stepsToStart({ eligible: true, seenVersions: [], permittedPages: [] }).map((s) => s.id)).toEqual(["welcome", "notifications", "closing"]);
+});
+
+it("replay always gives the full tour for the Modules held now, and the menu line counts it", () => {
+  const pages = MODULES.filter((m) => ["Dashboard", "Offers"].includes(m.name)).map((m) => m.href);
+  const ids = stepsForReplay(pages).map((s) => s.id);
+  expect(ids).toEqual(["welcome", "dashboard", "hiring", "notifications", "closing"]);
+  expect(stepsForReplay(ALL)).toHaveLength(8);
+  expect(replayLine(ids.length)).toBe("5 steps · about 1 minute");
+  expect(replayLine(1)).toBe("1 step · about 1 minute");
 });
