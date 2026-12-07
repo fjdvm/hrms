@@ -10,8 +10,10 @@ vi.mock("@/lib/portal/access", () => ({ accessFor: () => ({ overview: mocks.over
 
 import { endTour } from "@/app/(hrms)/tour-actions";
 import { TourGate } from "@/components/tour/tour-gate";
+import { MODULES } from "@/lib/modules";
 import { recordSeen, seenVersions } from "@/lib/tour/seen";
 
+const pages = MODULES.map((m) => m.href);
 const rows = async () => (await db.query<{ staff_id: string; version: number; outcome: string }>(`SELECT staff_id, version, outcome FROM hrms_tour_seen ORDER BY staff_id, version`)).rows;
 const signedIn = (over: Record<string, unknown> = {}) => mocks.overview.mockResolvedValue({ decision: "allowed", staff: { id: "portal-1", username: "ada", name: "Ada", email: "a@b.c", role: "Admin" }, pages: ["/dashboard"], tourEligible: true, ...over });
 
@@ -44,12 +46,12 @@ it("refuses an outcome the table does not know and holds nothing but ids, a vers
 });
 
 it("the gate starts the tour for a new Staff member and not for one who has seen it", async () => {
-  const fresh = await TourGate({ staffId: "portal-1" });
+  const fresh = await TourGate({ staffId: "portal-1", permittedPages: pages });
   expect(fresh).not.toBeNull();
-  expect((fresh as { props: { steps: { id: string }[] } }).props.steps.map((s) => s.id)).toEqual(["welcome", "notifications", "closing"]);
+  expect((fresh as { props: { steps: { id: string }[] } }).props.steps.map((s) => s.id)).toEqual(["welcome", "dashboard", "hiring", "employee", "training", "performance", "notifications", "closing"]);
   await recordSeen(db, "portal-1", "skipped");
-  expect(await TourGate({ staffId: "portal-1" })).toBeNull();
-  expect(await TourGate({ staffId: "portal-2" })).not.toBeNull();
+  expect(await TourGate({ staffId: "portal-1", permittedPages: pages })).toBeNull();
+  expect(await TourGate({ staffId: "portal-2", permittedPages: pages })).not.toBeNull();
 });
 
 it("Done, Skip tour and Escape each record the current version once through the action, and a second sign-in does not start it", async () => {
@@ -57,7 +59,7 @@ it("Done, Skip tour and Escape each record the current version once through the 
   expect(await endTour("completed")).toEqual({ ok: true });
   expect(await endTour("skipped")).toEqual({ ok: true }); // a second tab: still one row
   expect(await rows()).toEqual([{ staff_id: "portal-1", version: 1, outcome: "completed" }]);
-  expect(await TourGate({ staffId: "portal-1" })).toBeNull();
+  expect(await TourGate({ staffId: "portal-1", permittedPages: pages })).toBeNull();
   signedIn({ staff: { username: "grace", name: "Grace", email: "g@b.c", role: "Admin" } });
   expect(await endTour("skipped")).toEqual({ ok: true });
   expect((await rows()).map((r) => [r.staff_id, r.outcome])).toEqual([["grace", "skipped"], ["portal-1", "completed"]]);

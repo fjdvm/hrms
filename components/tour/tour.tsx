@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { endTour } from "@/app/(hrms)/tour-actions";
-import { placeCallout, spotlight, type Rect, type Size } from "@/lib/tour/geometry";
+import { placeCallout, spotlight, union, type Rect, type Size } from "@/lib/tour/geometry";
 import type { TourOutcome } from "@/lib/tour/seen";
 import type { TourStep } from "@/lib/tour/steps";
 import { Callout } from "./callout";
@@ -29,8 +29,9 @@ export function Tour({ steps }: { steps: TourStep[] }) {
   const measure = useCallback(() => {
     const next = { width: window.innerWidth, height: window.innerHeight };
     setViewport(next);
-    const box = document.querySelector(`[data-tour="${step.target}"]`)?.getBoundingClientRect();
-    setHole(box && box.width > 0 ? spotlight({ x: box.x, y: box.y, width: box.width, height: box.height }, next) : null);
+    const boxes = [...document.querySelectorAll(`[data-tour="${step.target}"]`)].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+    const around = union(boxes.map((box) => ({ x: box.x, y: box.y, width: box.width, height: box.height })));
+    setHole(around ? spotlight(around, next) : null);
     const own = callout.current?.getBoundingClientRect();
     if (own && own.width > 0) setSize({ width: own.width, height: own.height });
   }, [step.target]);

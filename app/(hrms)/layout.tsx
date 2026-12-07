@@ -14,7 +14,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
       {/* Only a Staff member the Portal marked tour-eligible gets anything here; the seen state is read behind its own Suspense, so no page waits for it. */}
       {tourEligible && (
         <Suspense fallback={null}>
-          <TourGate staffId={staff.id ?? staff.username} />
+          <TourGate staffId={staff.id ?? staff.username} permittedPages={permittedPages} />
         </Suspense>
       )}
     </>

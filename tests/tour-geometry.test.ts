@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { dimRects, placeCallout, spotlight } from "@/lib/tour/geometry";
+import { dimRects, placeCallout, spotlight, union } from "@/lib/tour/geometry";
 
 const viewport = { width: 1000, height: 700 };
 const size = { width: 260, height: 180 };
@@ -32,4 +32,10 @@ it("places the callout above the profile card and keeps it inside the viewport a
   const tight = placeCallout({ hole: { x: 990, y: 0, width: 10, height: 10 }, viewport: { width: 300, height: 200 }, size, placement: "right" });
   expect(tight.x).toBeGreaterThanOrEqual(12);
   expect(tight.y).toBeGreaterThanOrEqual(12);
+});
+
+it("the union of several tabs is the smallest rectangle holding them all, and nothing gives none", () => {
+  expect(union([])).toBeNull();
+  expect(union([{ x: 10, y: 100, width: 200, height: 40 }])).toEqual({ x: 10, y: 100, width: 200, height: 40 });
+  expect(union([{ x: 10, y: 100, width: 200, height: 40 }, { x: 10, y: 180, width: 180, height: 40 }, { x: 20, y: 140, width: 150, height: 30 }])).toEqual({ x: 10, y: 100, width: 200, height: 120 });
 });

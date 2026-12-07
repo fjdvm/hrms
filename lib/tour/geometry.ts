@@ -33,3 +33,13 @@ export function placeCallout({ hole, viewport, size, placement, gap = 12, margin
   if (placement === "below") return { x: clamp(hole.x + hole.width - size.width, margin, maxX), y: clamp(hole.y + hole.height + gap, margin, maxY) };
   return { x: clamp(hole.x, margin, maxX), y: clamp(hole.y - size.height - gap, margin, maxY) };
 }
+
+/** The smallest rectangle holding every rectangle, so a step can outline all the tabs of an area at once. */
+export function union(rects: readonly Rect[]): Rect | null {
+  if (rects.length === 0) return null;
+  const left = Math.min(...rects.map((r) => r.x));
+  const top = Math.min(...rects.map((r) => r.y));
+  const right = Math.max(...rects.map((r) => r.x + r.width));
+  const bottom = Math.max(...rects.map((r) => r.y + r.height));
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}

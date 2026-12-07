@@ -1,5 +1,6 @@
 "use client";
 
+import { tourGroupOf } from "@/lib/tour/groups";
 import React from "react";
 import { useMounted } from "@/hooks/use-mounted";
 import Link from "next/link";
@@ -74,7 +75,7 @@ export function Sidebar() {
                         const isActive = href === active;
 
                         return (
-                          <SidebarMenuItem key={item.name}>
+                          <SidebarMenuItem key={item.name} data-tour={tourGroupOf(item.module)}>
                             <SidebarMenuButton
                               asChild
                               isActive={isActive}
