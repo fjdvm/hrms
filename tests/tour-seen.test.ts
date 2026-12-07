@@ -74,3 +74,22 @@ it("an ineligible, unmarked, signed-out or refused account records nothing, and 
   expect(await endTour("dismissed" as never)).toEqual({ ok: false });
   expect(await rows()).toEqual([]);
 });
+
+it("a replay records the current version again with its new outcome and time; a first run never overwrites", async () => {
+  signedIn();
+  await endTour("completed");
+  const [{ seen_at: first }] = (await db.query<{ seen_at: string }>(`SELECT seen_at FROM hrms_tour_seen`)).rows;
+  expect(await endTour("skipped")).toEqual({ ok: true });
+  expect((await rows())[0].outcome).toBe("completed"); // not a replay: the first row stands
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(await endTour("skipped", true)).toEqual({ ok: true });
+  expect(await rows()).toEqual([{ staff_id: "portal-1", version: 1, outcome: "skipped" }]);
+  const [{ seen_at: again }] = (await db.query<{ seen_at: string }>(`SELECT seen_at FROM hrms_tour_seen`)).rows;
+  expect(new Date(again).getTime()).toBeGreaterThan(new Date(first).getTime());
+});
+
+it("an ineligible account cannot record a replay either", async () => {
+  signedIn({ tourEligible: false });
+  expect(await endTour("completed", true)).toEqual({ ok: false });
+  expect(await rows()).toEqual([]);
+});
