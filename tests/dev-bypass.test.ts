@@ -64,6 +64,7 @@ describe("dev bypass", () => {
       decision: "allowed",
       staff: DEV_STAFF,
       pages: MODULES.map((m) => m.href),
+      tourEligible: false,
     });
   });
 

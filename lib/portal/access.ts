@@ -3,7 +3,7 @@ import { DEV_STAFF, devBypassEnabled } from "./dev-bypass";
 import { MODULES } from "@/lib/modules";
 
 export type Overview =
-  | { decision: "allowed"; staff: Staff; pages: string[] }
+  | { decision: "allowed"; staff: Staff; pages: string[]; tourEligible: boolean }
   | { decision: "denied" }
   | { decision: "invalid" }
   | { decision: "unavailable" };
@@ -47,12 +47,12 @@ export function accessFor(
     }
 
     const allowed = results.flatMap((result, i) =>
-      result.decision === "allowed" ? [{ staff: result.staff, href: MODULES[i].href }] : [],
+      result.decision === "allowed" ? [{ staff: result.staff, href: MODULES[i].href, tourEligible: result.tourEligible === true }] : [],
     );
 
     return allowed.length === 0
       ? { decision: "denied" }
-      : { decision: "allowed", staff: allowed[0].staff, pages: allowed.map((a) => a.href) };
+      : { decision: "allowed", staff: allowed[0].staff, pages: allowed.map((a) => a.href), tourEligible: allowed[0].tourEligible };
   }
 
   return { check, overview };

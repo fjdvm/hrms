@@ -10,7 +10,8 @@ export type Staff = {
 };
 
 export type Validation =
-  | { decision: "allowed"; staff: Staff }
+  /** `tourEligible` is the Portal's `tour_eligible` mark: true only when the Portal said so; a Portal that sends nothing means false. */
+  | { decision: "allowed"; staff: Staff; tourEligible?: boolean }
   | { decision: "invalid" }
   | { decision: "denied" }
   | { decision: "unavailable" };
@@ -100,11 +101,11 @@ export async function validateSession(sessionHandle: string, module: string): Pr
   }
 
   const body = response.ok
-    ? ((await response.json().catch(() => null)) as { active?: boolean; staff?: Staff } | null)
+    ? ((await response.json().catch(() => null)) as { active?: boolean; staff?: Staff; tour_eligible?: unknown } | null)
     : null;
 
   return body?.active === true && body.staff
-    ? { decision: "allowed", staff: body.staff }
+    ? { decision: "allowed", staff: body.staff, tourEligible: body.tour_eligible === true }
     : { decision: "unavailable" };
 }
 

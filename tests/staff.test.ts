@@ -42,7 +42,7 @@ describe("a Staff member granted only Attendance", () => {
   });
 
   it("sees only Attendance in the shell, and the root goes to Attendance", async () => {
-    expect(await getShell()).toEqual({ staff: ada, permittedPages: ["/training"] });
+    expect(await getShell()).toEqual({ staff: ada, permittedPages: ["/training"], tourEligible: false });
     expect(await homePage()).toBe("/training");
   });
 

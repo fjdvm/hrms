@@ -158,6 +158,7 @@ export function HeaderNotifications({ navigate = (link: string) => window.locati
           size="icon"
           className="text-muted-foreground hover:text-foreground relative w-8 h-8 cursor-pointer"
           title="Notifications"
+          data-tour="bell"
           aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
         >
           <Bell className="w-4 h-4" />
