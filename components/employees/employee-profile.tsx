@@ -10,7 +10,11 @@ import { ChangeStartDate } from "./change-start-date";
 import { AccessPendingBanner } from "./access-pending-banner";
 import type { PendingCutOff } from "@/lib/access-cutoff-read";
 import { pendingChip } from "@/lib/access-cutoff-view";
+import { CoeHistory } from "./coe-history";
+import { IssueCoe } from "./issue-coe";
 import { RecordResignation } from "./record-resignation";
+import type { CoeSummary } from "@/lib/coe-read";
+import type { CoeDialog } from "@/lib/employee-coe";
 import { ResignationBanner } from "./resignation-banner";
 import { RESIGNING_STATUSES, type ResignationSummary } from "@/lib/resignation-terms";
 import { activeResignation, resigningChip } from "@/lib/resignation-view";
@@ -23,7 +27,7 @@ import { DocumentsTable } from "./employee-documents";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
-export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null }) {
+export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null, coe = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null; coe?: { facts: CoeDialog; coes: CoeSummary[]; now: string } | null }) {
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
@@ -56,6 +60,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
         <Button asChild variant="outline" className="col-span-2 h-auto w-full rounded-lg border-[#e6e1ee] px-[14px] py-[9px] shadow-none sm:col-auto sm:w-auto">
           <Link href={ONBOARDING_ROW_URL(employee.id)}><ClipboardCheck /> View onboarding</Link>
         </Button>
+        {coe && employment.status !== "Onboarding" && <IssueCoe employeeId={employee.id} facts={coe.facts} />}
         {canRecord && <RecordResignation employeeId={employee.id} name={personal.name} position={employment.position} status={employment.status} />}
         <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
@@ -66,7 +71,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
         details={
           <ProfileColumns
             main={<><PersonalInformation personal={personal} edit={edit("personal")} /><Employment employment={employment} employmentType={employee.contract.contractType} edit={edit("employment")} startDateTools={startDateTools} /><GovernmentIdsSection ids={employee.governmentIds} employeeId={employee.id} canReveal={canEdit.governmentIds} edit={edit("governmentIds", canEdit.governmentIds)} /><EmergencyContact contact={employee.emergencyContact} edit={edit("emergencyContact")} /></>}
-            aside={<><DocumentsCard employeeId={employee.id} documents={documents} /><Contract contract={employee.contract} edit={edit("contract", canEdit.contract)} /></>}
+            aside={<><DocumentsCard employeeId={employee.id} documents={documents} /><Contract contract={employee.contract} edit={edit("contract", canEdit.contract)} />{coe && <CoeHistory employeeId={employee.id} coes={coe.coes} canResend now={coe.now} />}</>}
           />
         }
         documents={<DocumentsTable employeeId={employee.id} employeeName={personal.name} documents={documents} canReplace={canEdit.documents} history={employee.documentHistory} />}

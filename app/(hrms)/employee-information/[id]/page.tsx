@@ -15,6 +15,8 @@ import { ResignationError } from "@/lib/employee-resignation";
 import { manilaDate } from "@/lib/employee-activation";
 import { employeeResignationForRequest } from "@/lib/portal/employee-resignation";
 import type { ResignationSummary } from "@/lib/resignation-terms";
+import { CoeError, type employeeCoeFor } from "@/lib/employee-coe";
+import { employeeCoeForRequest } from "@/lib/portal/employee-coe";
 import { EmployeeSkeleton } from "./employee-skeleton";
 
 async function Employee({ id }: { id: number }) {
@@ -49,8 +51,16 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof AccessCutOffError)) throw error;
   }
+  // The certificate of employment button and list. A failure here never hides the profile.
+  let coe: { facts: Awaited<ReturnType<ReturnType<typeof employeeCoeFor>["dialog"]>>; coes: Awaited<ReturnType<ReturnType<typeof employeeCoeFor>["list"]>>; now: string } | null = null;
+  try {
+    const certificates = await employeeCoeForRequest();
+    coe = { facts: await certificates.dialog(id), coes: await certificates.list(id), now: new Date().toISOString() };
+  } catch (error) {
+    if (!(error instanceof CoeError)) throw error;
+  }
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {
