@@ -10,10 +10,13 @@ import { RequestAccountDialog } from "@/components/employees/request-account-dia
 import { NoAccountNeededButton, UndoNoAccountNeededButton } from "@/components/employees/no-account-needed-buttons";
 import { OnboardingLive } from "@/components/employees/onboarding-live";
 import { OnboardingSearch } from "@/components/employees/onboarding-search";
+import { OnboardingPositionFilter } from "@/components/employees/onboarding-position-filter";
+import { HeaderCheckbox, OnboardingSelection, RowCheckbox, SelectionBar } from "@/components/employees/onboarding-selection";
+import { isSelectable } from "@/lib/onboarding-selection";
 import { RequestStatusPanel } from "@/components/employees/request-status-panel";
 import { EmployeeError, type OnboardingRow } from "@/lib/employees";
 import { formatOfferDate } from "@/lib/offer-view";
-import { ONBOARDING_TABS, accountNote, formatOnboardingSubtitle, onboardingFiltersOf, onboardingHref, onboardingSearchFromParam, onboardingTabFromParam, type OnboardingTab } from "@/lib/onboarding-view";
+import { ONBOARDING_TABS, accountNote, formatOnboardingSubtitle, onboardingFiltersOf, onboardingHref, onboardingPositionFromParam, onboardingSearchFromParam, onboardingTabFromParam, type OnboardingTab } from "@/lib/onboarding-view";
 import { employeesForRequest } from "@/lib/portal/employees";
 import { requireModule } from "@/lib/portal/staff";
 import { cn } from "@/lib/utils";
@@ -37,9 +40,10 @@ function Actions({ row, canAct }: { row: OnboardingRow; canAct: boolean }) {
 
 function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean }) {
   return (
-    <Table className="min-w-[1040px]">
+    <Table className={canAct ? "min-w-[1080px]" : "min-w-[1040px]"}>
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
+          {canAct && <TableHead className={`${HEAD} w-[40px]`}><HeaderCheckbox /></TableHead>}
           <TableHead className={`${HEAD}`}>New hire</TableHead>
           <TableHead className={`${HEAD}`}>Position</TableHead>
           <TableHead className={`${HEAD}`}>Start date</TableHead>
@@ -51,6 +55,7 @@ function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id} id={`employee-${row.id}`} className="scroll-mt-[80px] border-border-subtle target:bg-accent">
+            {canAct && <TableCell className={`${CELL} w-[40px]`}>{isSelectable(row) && <RowCheckbox id={row.id} name={row.name} />}</TableCell>}
             <TableCell className={CELL}><PersonCell name={row.name} subtitle={row.employeeNumber} /></TableCell>
             <TableCell className={CELL}>
               <div className="flex flex-col gap-[2px]">
@@ -89,10 +94,10 @@ function SummaryCard({ label, value, tone }: { label: string; value: number; ton
   );
 }
 
-async function Listing({ tab, search }: { tab: OnboardingTab; search?: string }) {
+async function Listing({ tab, search, position }: { tab: OnboardingTab; search?: string; position?: string }) {
   let result: Awaited<ReturnType<Awaited<ReturnType<typeof employeesForRequest>>["onboarding"]>>;
   try {
-    result = await (await employeesForRequest()).onboarding(onboardingFiltersOf({ tab, search }));
+    result = await (await employeesForRequest()).onboarding(onboardingFiltersOf({ tab, search, position }));
   } catch (error) {
     if (!(error instanceof EmployeeError)) throw error;
     return (
@@ -104,11 +109,11 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
       </>
     );
   }
-  const { rows, counts, summary, canAct } = result;
+  const { rows, counts, summary, canAct, positions } = result;
   const count: Record<OnboardingTab, number> = { All: counts.all, "Needs account": counts.needsAccount, Requested: counts.requested, "Account created": counts.accountCreated, "No account needed": counts.noAccountNeeded };
-  const filtered = tab !== "All" || search !== undefined;
+  const filtered = tab !== "All" || search !== undefined || position !== undefined;
   return (
-    <>
+    <OnboardingSelection rows={rows}>
       <PageHeader title={TITLE} subtitle={formatOnboardingSubtitle({ hires: counts.all, needsAccount: summary.needsAccount })} />
       <div className="grid gap-[16px] sm:grid-cols-3">
         <SummaryCard label="Needs account" value={summary.needsAccount} tone="text-[#8a5a00]" />
@@ -116,11 +121,15 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
         <SummaryCard label="Account created" value={summary.accountCreated} tone="text-[#15803d]" />
       </div>
       <StatusTabs label="Account state" active={tab}
-        tabs={ONBOARDING_TABS.map((name) => ({ key: name, label: name, count: count[name], href: onboardingHref({ tab: name, search }) }))}>
+        tabs={ONBOARDING_TABS.map((name) => ({ key: name, label: name, count: count[name], href: onboardingHref({ tab: name, search, position }) }))}>
         <div className="flex flex-wrap items-center gap-3">
-          <OnboardingSearch tab={tab} search={search ?? ""} />
+          <div className="ml-auto flex flex-wrap items-center gap-3">
+            <OnboardingPositionFilter tab={tab} search={search} position={position} positions={positions} />
+            <OnboardingSearch tab={tab} search={search ?? ""} position={position} />
+          </div>
         </div>
       </StatusTabs>
+      {canAct && <SelectionBar />}
       <div className={TABLE_PANEL}>
         {rows.length === 0 ? (
           <div className="flex flex-col items-center gap-sm p-xl text-center text-muted-foreground">
@@ -135,19 +144,19 @@ async function Listing({ tab, search }: { tab: OnboardingTab; search?: string })
           Once their account exists (or no account is needed) and their start date has arrived, they move to Probationary (or Regular) on their own.
         </InfoNote></div>
       </div>
-    </>
+    </OnboardingSelection>
   );
 }
 
 export default async function Page({ searchParams }: PageProps<"/employee-onboarding">) {
   await requireModule("Employee Onboarding");
-  const { status, q } = await searchParams;
+  const { status, q, position } = await searchParams;
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
   return (
     <div className={PAGE}>
       <OnboardingLive />
       <Suspense fallback={<OnboardingSkeleton />}>
-        <Listing tab={onboardingTabFromParam(first(status))} search={onboardingSearchFromParam(first(q))} />
+        <Listing tab={onboardingTabFromParam(first(status))} search={onboardingSearchFromParam(first(q))} position={onboardingPositionFromParam(first(position))} />
       </Suspense>
     </div>
   );

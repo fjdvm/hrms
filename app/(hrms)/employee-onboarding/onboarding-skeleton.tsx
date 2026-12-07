@@ -12,7 +12,8 @@ export function OnboardingSkeleton() {
       </div>
       <div className="flex flex-wrap items-center gap-[12px]">
         <Skeleton className="h-[36px] w-[420px] max-w-full rounded-lg" />
-        <Skeleton className="ml-auto h-[38px] w-[240px] rounded-lg" />
+        <Skeleton className="ml-auto h-[38px] w-[200px] rounded-lg" />
+        <Skeleton className="h-[38px] w-[240px] rounded-lg" />
       </div>
       <TableSkeleton columns={6} showToolbar={false} />
     </>

@@ -10,7 +10,7 @@ import { onboardingHref, type OnboardingTab } from "@/lib/onboarding-view";
 const DEBOUNCE_MS = 300;
 
 /** Search lives in the URL beside the tab; typing waits for a pause. The timer only delays a navigation. */
-export function OnboardingSearch({ tab, search }: { tab: OnboardingTab; search: string }) {
+export function OnboardingSearch({ tab, search, position }: { tab: OnboardingTab; search: string; position?: string }) {
   const router = useRouter();
   const [value, setValue] = useState(search);
   const applied = useRef(search);
@@ -20,10 +20,10 @@ export function OnboardingSearch({ tab, search }: { tab: OnboardingTab; search: 
     if (next === applied.current) return;
     const timer = setTimeout(() => {
       applied.current = next;
-      router.replace(onboardingHref({ tab, search: next }), { scroll: false });
+      router.replace(onboardingHref({ tab, search: next, position }), { scroll: false });
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [value, tab, router]);
+  }, [value, tab, position, router]);
 
   return (
     <form role="search" className={SEARCH_FORM} onSubmit={(event) => event.preventDefault()}>
