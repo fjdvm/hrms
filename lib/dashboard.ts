@@ -529,10 +529,12 @@ export interface NeedsAttentionCounts {
   offersPastReply: { count: number; oldestReplyBy: string | null };
   /** Sent or Accepted Offers with a document Staff requested that is not yet submitted. Counts Offers, not documents. */
   missingDocuments: number;
+  /** Employees whose access cut-off the Portal has not confirmed. Present only when there is at least one, so a quiet day adds nothing. */
+  accessPending?: number;
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -744,6 +746,7 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   results: "/interviews",
   offers: "/offers",
   documents: "/offers",
+  access: "/employee-information",
 };
 
 /**
@@ -798,11 +801,23 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
       href: offersHref("All"),
       muted: missingDocuments === 0,
     },
+    // A problem-only line: it appears while the Portal has not confirmed a cut-off, and goes when it does.
+    ...(data.accessPending ? [{
+      id: "access" as const,
+      title: "Access removal pending",
+      detail: "The Portal has not confirmed. HRMS keeps retrying",
+      count: data.accessPending,
+      href: "/employee-information",
+      muted: false,
+    }] : []),
   ];
   const shown = rows.filter((row) => permittedPages.includes(NEEDS_ATTENTION_PAGE[row.id]));
   const total = shown.reduce((sum, row) => sum + row.count, 0);
   return { headline: total === 0 ? "Nothing needs your attention." : `${plural(total, "thing")} to do today`, rows: shown };
 }
+
+/** The Needs attention data on its own, for tests. */
+export const needsAttentionRows = needsAttention;
 
 /** The Sources in the order that breaks ties; "Unspecified" comes last and never wins a headline. */
 const SOURCE_ORDER: ApplicationSource[] = [...MANUAL_SOURCES, "Careers page"];

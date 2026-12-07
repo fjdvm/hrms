@@ -1,3 +1,4 @@
+import { countPendingCutOffs } from "./access-cutoff-read";
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
 import { formatTrainingTimes } from "./training-terms";
@@ -83,6 +84,7 @@ export async function applicantSourcesSummary(range: DashboardRange, db: Databas
  * Application's Offer, and any Draft, Declined or Forfeited Offer, is never counted. None of it depends on the Dashboard Range.
  */
 export async function needsAttentionSummary(now: Date, db: Database = database): Promise<NonNullable<DashboardSummary["needsAttention"]>> {
+  const pending = await countPendingCutOffs(db);
   const [review, schedule, results, pastReply, missing] = await Promise.all([
     db.query<{ count: number; oldest: string | null }>(
       `SELECT count(*)::int AS count, min(applied_at) AS oldest FROM public.hrms_all_applications WHERE stage = 'New'`,
@@ -124,6 +126,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     resultsToRecord: results.rows[0].count,
     offersPastReply: { count: pastReply.rows[0].count, oldestReplyBy: pastReply.rows[0].oldest },
     missingDocuments: missing.rows[0].count,
+    ...(pending > 0 ? { accessPending: pending } : {}),
   };
 }
 
@@ -268,7 +271,7 @@ export async function dashboardSummaryFor(
     when(holds("/job-postings"), () => openJobsSummary(db)),
     when(holds("/applicants"), () => applicantsSummary(range, db)),
     when(holds("/applicants", "/interviews", "/offers"), () => hiringPipelineSummary(range, db)),
-    when(holds("/applicants", "/interviews", "/offers"), () => needsAttentionSummary(now, db)),
+    when(holds("/applicants", "/interviews", "/offers", "/employee-information"), () => needsAttentionSummary(now, db)),
     when(holds("/applicants"), () => applicantSourcesSummary(range, db)),
     when(holds("/applicants"), () => applicantsByJobSummary(range, db)),
     when(holds("/interviews"), () => interviewsSummary(now, db)),

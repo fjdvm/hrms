@@ -7,6 +7,9 @@ import { initialsOf } from "@/lib/hiring-mock";
 import type { EmployeeAudit, EmployeeDetail, EmployeeHistory } from "@/lib/employees";
 import { initialValues } from "@/lib/employee-edit-form";
 import { ChangeStartDate } from "./change-start-date";
+import { AccessPendingBanner } from "./access-pending-banner";
+import type { PendingCutOff } from "@/lib/access-cutoff-read";
+import { pendingChip } from "@/lib/access-cutoff-view";
 import { RecordResignation } from "./record-resignation";
 import { ResignationBanner } from "./resignation-banner";
 import { RESIGNING_STATUSES, type ResignationSummary } from "@/lib/resignation-terms";
@@ -20,7 +23,7 @@ import { DocumentsTable } from "./employee-documents";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
-export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "" }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string }) {
+export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null }) {
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
@@ -45,6 +48,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
           <div className="flex min-w-0 flex-col items-start gap-[6px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[10px]">
             <h1 className="min-w-0 break-words text-[22px] font-semibold text-[#1f1a2e] sm:text-2xl">{personal.name}</h1>
             <Badge variant={STATUS_BADGE[employment.status]}>{employment.status}</Badge>
+            {accessPending && <span className="rounded-full bg-red-50 px-[8px] py-[2px] text-[11px] font-medium text-red-900 ring-1 ring-red-200">{pendingChip(accessPending)}</span>}
             {resigning && <span className="rounded-full bg-amber-50 px-[8px] py-[2px] text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">{resigningChip(resigning.lastWorkingDay)}</span>}
           </div>
           <p className="col-span-2 text-[13px] leading-[18px] text-[#6e6680] sm:col-auto sm:text-sm sm:leading-5">{headerSubtitle(employee)}</p>
@@ -55,6 +59,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
         {canRecord && <RecordResignation employeeId={employee.id} name={personal.name} position={employment.position} status={employment.status} />}
         <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
+      {accessPending && <AccessPendingBanner employeeId={employee.id} name={personal.name} pending={accessPending} canRetry={canEdit.employment} />}
       {resigning && <ResignationBanner employeeId={employee.id} name={personal.name} status={employment.status} resignation={resigning} today={today} canEdit={canEdit.employment} />}
       <EmployeeTabs
         documentCount={submittedCount(documents)}

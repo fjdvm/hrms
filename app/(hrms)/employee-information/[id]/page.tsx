@@ -8,6 +8,9 @@ import { requireModule, staffWithModule } from "@/lib/portal/staff";
 import { ProfileTrainingHistory } from "@/components/training/training-history";
 import { trainingsForRequest } from "@/lib/portal/trainings";
 import { TrainingError } from "@/lib/trainings";
+import { AccessCutOffError } from "@/lib/employee-access-cutoff";
+import { employeeAccessCutoffForRequest } from "@/lib/portal/employee-access-cutoff";
+import type { PendingCutOff } from "@/lib/access-cutoff-read";
 import { ResignationError } from "@/lib/employee-resignation";
 import { manilaDate } from "@/lib/employee-activation";
 import { employeeResignationForRequest } from "@/lib/portal/employee-resignation";
@@ -39,8 +42,15 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof ResignationError)) throw error;
   }
+  // The access removal notice. A failure here never hides the profile.
+  let accessPending: PendingCutOff | null = null;
+  try {
+    accessPending = await (await employeeAccessCutoffForRequest()).pending(id);
+  } catch (error) {
+    if (!(error instanceof AccessCutOffError)) throw error;
+  }
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {
