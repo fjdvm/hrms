@@ -68,9 +68,13 @@ export function Employment({ employment, employmentType, edit, startDateTools }:
       {text("Work schedule", employment.workSchedule)}
       <Field label="Biometric ID" missing={!employment.biometricId}>{employment.biometricId}</Field>
       <Field label="Hired from">
-        <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
-        {" · "}
-        <Link href={hiredFrom.applicationUrl} className="text-primary hover:underline">Application #{hiredFrom.applicationId}</Link>
+        {hiredFrom ? (
+          <>
+            <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
+            {" · "}
+            <Link href={hiredFrom.applicationUrl} className="text-primary hover:underline">Application #{hiredFrom.applicationId}</Link>
+          </>
+        ) : "Imported from a file"}
       </Field>
     </Section>
   );

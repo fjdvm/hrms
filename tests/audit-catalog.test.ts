@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FORBIDDEN_LEAVING_METADATA, HRMS_ATTENDANCE_ACTIONS, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_ERASURE_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_ATTENDANCE_ACTIONS, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_EMPLOYEE_IMPORT_ACTIONS, HRMS_ERASURE_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
 
 const LIB = new URL("../lib/", import.meta.url);
 const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
@@ -68,4 +68,14 @@ it("every attendance Action HRMS sends is in its copy of the audit-logs catalog,
   expect(sent).toContain("payroll_inputs.exported");
   const exported = files.flatMap(({ text }) => [...text.matchAll(/action: "payroll_inputs\.exported"[\s\S]*?metadata: \{ ([^\n]*?) \},\n/g)].map((match) => match[1].split(/,\s*(?=\w+(?::|,|$))/).map((part) => part.split(":")[0].trim())));
   expect(exported).toEqual([["period", "format", "employee_count"]]);
+});
+
+it("the Employee import Action is in its copy of the audit-logs catalog, and its metadata is three counts", async () => {
+  const folder = new URL("employee-import/", LIB);
+  const files = await Promise.all((await readdir(folder)).filter((name) => name.endsWith(".ts")).map((name) => readFile(new URL(name, folder), "utf8")));
+  const sent = files.flatMap((text) => [...text.matchAll(/action: "(employees\.[a-z_]+)"/g)].map((match) => match[1]));
+  expect([...new Set(sent)]).toEqual([...HRMS_EMPLOYEE_IMPORT_ACTIONS]);
+  const keys = files.flatMap((text) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim()).filter(Boolean)));
+  expect(keys.sort()).toEqual(["created_count", "ready_count", "rejected_count"]);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
 });

@@ -14,6 +14,7 @@ import { formatOfferDate } from "@/lib/offer-view";
 import { cn } from "@/lib/utils";
 import { EmployeeBranchFilter } from "./employee-branch-filter";
 import { EmployeeExport } from "./employee-export";
+import { ImportEmployees } from "./import-employees-dialog";
 import { EmployeeSearch } from "./employee-search";
 import { ViewDropdown } from "./view-dropdown";
 
@@ -52,7 +53,7 @@ function EmployeeTable({ rows }: { rows: EmployeeListRow[] }) {
                 <span className="truncate">{employee.documentsLabel}</span>
               </span>
             </TableCell>
-            <TableCell className={CELL}><Badge variant={STATUS_BADGE[employee.status]}>{employee.status}</Badge></TableCell>
+            <TableCell className={CELL}><span className="flex flex-wrap items-center gap-[4px]"><Badge variant={STATUS_BADGE[employee.status]}>{employee.status}</Badge>{employee.imported && <Badge variant={STATUS_BADGE.Onboarding}>Account not set up</Badge>}</span></TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -84,6 +85,7 @@ export function EmployeeList({ title, subtitle, rows, branches, branch, search, 
     <>
       <PageHeader title={title} subtitle={subtitle}>
         <EmployeeExport status={status} branch={branch} search={search} />
+        <ImportEmployees />
       </PageHeader>
       <StatusTabs label="Filter by status" active={status} onSelect={chooseStatus}
         tabs={STATUS_FILTERS.map((s) => ({ key: s, label: s, count: counts[s] }))}>
