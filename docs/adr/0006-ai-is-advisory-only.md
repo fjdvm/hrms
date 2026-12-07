@@ -11,6 +11,12 @@ We rejected letting AI act on its own (for example publishing a drafted posting,
 - A refusal or failure of an AI feature is a plain message with, on an unexpected error, a Reference ID. It never leaves a posting or an Evaluation half-changed. See `docs/ai-error-codes.md`.
 - Any future AI feature that would decide, score, rank or assign (for example screening Applicants) is outside this decision and needs its own ADR and a fresh look.
 
+## Applicant-facing AI (#647, #648)
+
+The same rule covers AI an Applicant uses. **Suggest from my résumé** (Careers) returns suggested work history, education, skills and certifications; the Applicant edits them and saves them through the usual Careers validators. Nothing is scored, ranked, screened or decided from them. Identity fields (name, email, mobile, birthday) are never suggested. Every suggested value is validated like typed input and an invalid one is dropped, not repaired.
+
+Because Applicants are anonymous visitors, spend is guarded in layers: a per-Applicant daily limit (3 per Manila day), a same-file cache (24 hours, validated suggestions only), a sub-cap of the shared `AI_DAILY_BUDGET` (50 of 200) so Staff features keep their share, a résumé size cap and a reply token cap, and the provider-side monthly limit the owner sets in the provider's billing dashboard. The résumé text and the reply are never logged, audited or stored in the usage row; a usage row for an Applicant holds the Applicant id only (no name or email), the feature, model, tokens, outcome and error code. Any refusal is a plain "not available right now" so the Applicant fills the form by hand.
+
 ## Why 0006
 
 "ADR-0005" already means the no-polling decision (`docs/adr/0005-no-polling-anywhere.md` in the Portal repository), which this repository's AGENTS.md cites. HRMS's own ADRs stop at 0004, so this one is numbered 0006 to keep "ADR-0005" meaning one thing.

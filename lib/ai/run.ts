@@ -1,15 +1,17 @@
 import type { Database } from "@/lib/database";
-import { readAiConfig, type AiConfig } from "./config";
+import { isEnabled, limitFor, readAiConfig, type AiConfig } from "./config";
 import { createOpenAiClient, type AiClient, type AiRequest } from "./openai";
 import { COUNTS_TOWARD_LIMIT, codeFor, describeFailure, showsReferenceId, type AiFailure, type AiFeature, type AiReason } from "./messages";
-import { logRefusal, newReferenceId, reserveUsage, settleUsage, usedToday } from "./usage";
+import { logRefusal, newReferenceId, reserveUsage, settleUsage, usedToday, type AiSubject } from "./usage";
 
 export type AiResult<T> = { ok: true; value: T } | ({ ok: false } & AiFailure);
 
 export type RunAiInput<T> = {
   db: Database;
-  /** The Staff member (their Portal id). The caller has already checked their Module access. */
-  staffId: string;
+  /** The Staff member (their Portal id), whose Module access the caller has checked. Exactly one of staffId and applicantId. */
+  staffId?: string;
+  /** The Applicant (their Careers id, never a name or email). */
+  applicantId?: string;
   feature: AiFeature;
   /** The model is filled in from the config. */
   request: Omit<AiRequest, "model">;
@@ -32,16 +34,17 @@ export async function runAi<T>(input: RunAiInput<T>): Promise<AiResult<T>> {
   const config = input.config ?? readAiConfig();
   const client = input.client ?? createOpenAiClient({ apiKey: config.apiKey });
   const now = input.now ?? (() => new Date());
-  const { db, staffId, feature } = input;
-  const limit = config.limits[feature];
+  const { db, feature } = input;
+  const subject: AiSubject = input.applicantId ? { kind: "applicant", id: input.applicantId } : { kind: "staff", id: input.staffId ?? "" };
+  const limit = limitFor(config, feature);
   const fail = (reason: AiReason, referenceId: string | null = null): AiResult<T> => ({ ok: false, ...describeFailure(reason, feature, limit, referenceId) });
 
-  if (!config.enabled[feature]) {
-    await logRefusal(db, { staffId, feature, model: config.model, reason: "feature-off", now: now() });
+  if (!isEnabled(config, feature)) {
+    await logRefusal(db, { subject, feature, model: config.model, reason: "feature-off", now: now() });
     return fail("feature-off");
   }
 
-  const reservation = await reserveUsage(db, { staffId, feature, model: config.model, limit, budget: config.budget, now: now() });
+  const reservation = await reserveUsage(db, { subject, feature, model: config.model, limit, budget: config.budget, featureBudget: config.featureBudgets?.[feature], now: now() });
   if (reservation.refusal) return fail(reservation.refusal);
 
   let inputTokens = 0;
@@ -89,5 +92,5 @@ export async function runAi<T>(input: RunAiInput<T>): Promise<AiResult<T>> {
 
 /** Drafts left today for a Staff member, for the dialog to show when it opens. */
 export async function draftsLeft(db: Database, staffId: string, feature: AiFeature, config: AiConfig = readAiConfig(), now: Date = new Date()): Promise<number> {
-  return Math.max(0, config.limits[feature] - (await usedToday(db, staffId, feature, now)));
+  return Math.max(0, limitFor(config, feature) - (await usedToday(db, staffId, feature, now)));
 }
