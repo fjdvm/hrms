@@ -13,6 +13,7 @@
     "db:seed-calendar": "node scripts/seed-calendar.mjs"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
     "@fullcalendar/core": "^6.1.22",
     "@fullcalendar/daygrid": "^6.1.22",
     "@fullcalendar/react": "^6.1.22",

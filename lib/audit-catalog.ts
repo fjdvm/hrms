@@ -21,3 +21,6 @@ export const HRMS_RETENTION_ACTIONS = ["retention_hold.placed", "retention_hold.
 
 /** Erasure Actions (`hrmsErasureActions`, added by fjdvm/brenraphaels-audit-logs#88). Ids, counts, the date received and fixed codes only, never a remark, name or file name. */
 export const HRMS_ERASURE_ACTIONS = ["data_erasure.completed", "data_erasure.careers_account_removed"] as const;
+
+/** Attendance Actions (`hrmsAttendanceActions`, added by fjdvm/brenraphaels-audit-logs#75). The Module is "Attendance Biometrics". Metadata is counts, a period and a format only: never a file name, person name, punch time, Biometric ID or pay. */
+export const HRMS_ATTENDANCE_ACTIONS = ["attendance_file.imported", "biometric_id.linked", "payroll_inputs.exported"] as const;
