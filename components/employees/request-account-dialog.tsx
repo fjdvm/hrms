@@ -6,26 +6,21 @@ import { useRouter } from "next/navigation";
 import { Loader2, Mail, Send, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { loadAccountRequestOptions, sendAccountRequest, type FieldProblems } from "@/app/(hrms)/employee-onboarding/actions";
 import type { OnboardingRow } from "@/lib/employees";
-import type { AccountRequestOptions, PortalId } from "@/lib/portal/account-requests";
+import type { AccountRequestOptions } from "@/lib/portal/account-requests";
 import { formatOfferDate } from "@/lib/offer-view";
+import { alreadyStarted, checkRequestForm, chosenModules, key, moduleKeysOfRole, toggleModule } from "@/lib/account-request-form";
+import { FIELD, LABEL, Problem, Required } from "./request-field-parts";
+import { ModuleCheckboxes } from "./module-checkboxes";
+import { RoleSelect } from "./role-select";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-const LABEL = "text-[13px] font-medium text-zinc-800";
-const FIELD = "h-auto rounded-lg border-[#e4e4e7] px-[12px] py-[9px] text-sm shadow-none";
-const key = (id: PortalId) => String(id);
 
 type Employee = Pick<OnboardingRow, "id" | "name" | "initials" | "employeeNumber" | "position" | "branch" | "startDate" | "workEmail">;
-
-function Required() { return <span className="text-[#dc2626]">*</span>; }
-function Problem({ id, text }: { id: string; text?: string }) {
-  return text ? <p id={id} role="alert" className="text-xs text-destructive">{text}</p> : null;
-}
 
 function Form({ employee, options, onDone }: { employee: Employee; options: AccountRequestOptions; onDone: () => void }) {
   const router = useRouter();
@@ -39,31 +34,27 @@ function Form({ employee, options, onDone }: { employee: Employee; options: Acco
   const [pending, start] = useTrackedTransition();
   const clear = (field: keyof FieldProblems) => { setProblems(p => ({ ...p, [field]: undefined })); setFailure(undefined); };
   const firstName = employee.name.split(/\s+/u)[0];
-  const started = neededFrom !== "" && neededFrom <= manilaToday();
+  const started = alreadyStarted(neededFrom, manilaToday());
 
   const chooseRole = (id: string) => {
     setRoleId(id);
     const role = options.roles.find(r => key(r.id) === id);
-    setModuleIds(new Set((role?.moduleIds ?? []).map(key)));
+    setModuleIds(moduleKeysOfRole(role));
     clear("roleId"); clear("moduleIds");
   };
   const toggle = (id: string, on: boolean) => {
-    setModuleIds(current => { const next = new Set(current); if (on) next.add(id); else next.delete(id); return next; });
+    setModuleIds(current => toggleModule(current, id, on));
     clear("moduleIds");
   };
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    const found: FieldProblems = {};
-    if (!workEmail.trim()) found.workEmail = "Enter the work email.";
-    if (!roleId) found.roleId = "Choose a Portal Role.";
-    if (moduleIds.size === 0) found.moduleIds = "Choose at least one Module.";
-    if (!neededFrom) found.neededFrom = "Enter a valid date.";
+    const found = checkRequestForm({ workEmail, roleId, moduleKeys: moduleIds, neededFrom });
     setProblems(found);
     if (Object.keys(found).length) return;
     const role = options.roles.find(r => key(r.id) === roleId)!;
     // Send the Portal's own id values back, not their string forms.
-    const chosen = options.systems.flatMap(s => s.modules).filter(m => moduleIds.has(key(m.id))).map(m => m.id);
+    const chosen = chosenModules(options, moduleIds);
     start(async () => {
       const result = await sendAccountRequest(employee.id, { workEmail: workEmail.trim(), roleId: role.id, moduleIds: chosen, neededFrom, note: note.trim() || undefined });
       if (!result.ok) { setProblems(result.problems); setFailure(result.error); return; }
@@ -96,40 +87,9 @@ function Form({ employee, options, onDone }: { employee: Employee; options: Acco
           <p id="request-work-email-hint" className="text-xs text-zinc-500">The login details will be sent here and to {firstName}’s personal email.</p>
         </div>
 
-        <div className="flex flex-col gap-[6px]">
-          <label htmlFor="request-role" className={LABEL}>Role <Required /></label>
-          <select id="request-role" value={roleId} disabled={pending} onChange={e => chooseRole(e.target.value)}
-            aria-invalid={problems.roleId ? true : undefined} aria-describedby="request-role-error"
-            className="h-auto rounded-lg border border-[#e4e4e7] bg-white px-[12px] py-[9px] text-sm focus:outline-none focus:ring-1 focus:ring-ring disabled:opacity-50">
-            <option value="" disabled>Choose a Role</option>
-            {options.roles.map(role => <option key={key(role.id)} value={key(role.id)}>{role.name}</option>)}
-          </select>
-          <Problem id="request-role-error" text={problems.roleId} />
-        </div>
+        <RoleSelect roles={options.roles} value={roleId} disabled={pending} problem={problems.roleId} onChange={chooseRole} />
 
-        <fieldset className="flex flex-col gap-[8px]" aria-describedby="request-modules-error" disabled={pending}>
-          <legend className={LABEL}>Modules <Required /></legend>
-          <p className="text-xs text-zinc-500">Pre-filled from the Role. Tick or untick to give exactly the access {firstName} needs.</p>
-          <div className="flex flex-col gap-[12px] rounded-[10px] border border-[#e4e4e7] p-[12px]">
-            {options.systems.map(system => (
-              <div key={key(system.id)} role="group" aria-label={system.name} className="flex flex-col gap-[6px]">
-                <p className="text-[12px] font-semibold uppercase tracking-wide text-zinc-500">{system.name}</p>
-                <div className="grid gap-[6px] sm:grid-cols-2">
-                  {system.modules.map(module => {
-                    const id = `request-module-${key(system.id)}-${key(module.id)}`;
-                    return (
-                      <div key={key(module.id)} className="flex items-center gap-[8px]">
-                        <Checkbox id={id} checked={moduleIds.has(key(module.id))} onCheckedChange={on => toggle(key(module.id), on === true)} />
-                        <label htmlFor={id} className="text-sm text-zinc-800">{module.name}</label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-          <Problem id="request-modules-error" text={problems.moduleIds} />
-        </fieldset>
+        <ModuleCheckboxes systems={options.systems} checked={moduleIds} who={firstName} disabled={pending} problem={problems.moduleIds} onToggle={toggle} />
 
         <div className="flex flex-col gap-[6px]">
           <label htmlFor="request-needed-from" className={LABEL}>Needs access from <Required /></label>

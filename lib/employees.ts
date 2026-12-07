@@ -25,7 +25,7 @@ export const ONBOARDING_ACTING_ROLES = MANAGER_ROLES;
 export const canActInOnboarding = (role: string) => ONBOARDING_ACTING_ROLES.some(r => r === role);
 export type AccountState = "Not requested" | "Requested" | "Account created" | "No account needed";
 export type OnboardingAction = "request" | "no-account-needed" | "undo-no-account-needed" | "remind" | "cancel";
-export type OnboardingFilters = { state?: AccountState; search?: string };
+export type OnboardingFilters = { state?: AccountState; search?: string; position?: string };
 export type OnboardingRow = {
   id: number; employeeNumber: string; name: string; initials: string; position: string; branch: string; startDate: string;
   workEmail: string; accountState: AccountState; requestReference: string | null; requestStatus: string | null;
@@ -176,10 +176,11 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       branches: branches.map(b => b.branch),
     };
   }
-  async function readOnboarding({ state, search }: OnboardingFilters) {
+  async function readOnboarding({ state, search, position }: OnboardingFilters) {
     const staff = await authorise("Employee Onboarding");
     const states: string[] = ["Not requested", "Requested", "Account created", "No account needed"];
-    if ((state !== undefined && !states.includes(state)) || (search !== undefined && (typeof search !== "string" || search.length > 100))) throw new EmployeeError("validation");
+    if ((state !== undefined && !states.includes(state)) || (search !== undefined && (typeof search !== "string" || search.length > 100))
+      || (position !== undefined && (typeof position !== "string" || position.length > 100))) throw new EmployeeError("validation");
     const term = search?.trim().replace(/[\\%_]/g, "\\$&");
     const today = now().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
     // The active request (not cancelled or declined) decides the state; otherwise the "No account needed" decision; otherwise none.
@@ -196,7 +197,10 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         ORDER BY (q.status IN ('requested','seen','account_created','login_sent')) DESC, q.id DESC LIMIT 1) r ON true
       WHERE e.status = 'Onboarding'
         AND ($1::text IS NULL OR e.full_name ILIKE '%' || $1 || '%' OR e.employee_number ILIKE '%' || $1 || '%')
-      ORDER BY e.start_date, e.employee_number`, [term || null]);
+        AND ($2::text IS NULL OR e.position = $2)
+      ORDER BY e.start_date, e.employee_number`, [term || null, position || null]);
+    // Every position among the people onboarding, so the filter lists them all whatever is chosen.
+    const positions = (await db.query<{ position: string }>(`SELECT DISTINCT position FROM public.hrms_employees WHERE status = 'Onboarding' ORDER BY position`)).rows.map(r => r.position);
     const acting = canActInOnboarding(staff.role);
     const all = rows.map((r): OnboardingRow => {
       const active = r.requestStatus && ["requested", "seen", "account_created", "login_sent"].includes(r.requestStatus);
@@ -218,7 +222,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       counts: { all: all.length, needsAccount: count("Not requested"), requested: count("Requested"),
         accountCreated: count("Account created"), noAccountNeeded: count("No account needed") },
       summary: { needsAccount: count("Not requested"), requested: count("Requested"), accountCreated: count("Account created") },
-      canAct: acting,
+      canAct: acting, positions,
     };
   }
   /** The active request's details and progress for the status panel. Read-only, so any holder of the Module may read it. */

@@ -19,7 +19,7 @@ const rows = [
   row({ id: 5, employeeNumber: "BR-EMP-0055", name: "Paolo Garcia", accountState: "Account created", becomesActiveOn: "2026-12-01", actions: [] }),
 ];
 const listing = (list: unknown[], canAct = true) => ({ rows: list, counts: { all: 4, needsAccount: 2, requested: 1, accountCreated: 1, noAccountNeeded: 0 },
-  summary: { needsAccount: 2, requested: 1, accountCreated: 1 }, canAct });
+  summary: { needsAccount: 2, requested: 1, accountCreated: 1 }, canAct, positions: ["Branch Cashier", "Production Staff"] });
 
 async function html(params: Record<string, string> = {}) {
   const stream = await renderToReadableStream(await Page({ searchParams: Promise.resolve(params) } as never), { onError: () => {} });
@@ -114,4 +114,33 @@ it("shows a declined request on a Not requested row with a link to it, and Reque
   expect(page).toMatch(/Declined 12 Nov · no account yet/);
   expect(page).toContain("View declined request");
   expect(page).toContain("Request user account");
+});
+
+it("shows a checkbox only on hires who still need an account, with a header checkbox, to Staff who may act", async () => {
+  state.onboarding.mockResolvedValue(listing(rows));
+  const page = await html();
+  expect(page).toContain('aria-label="Select all new hires that need an account"');
+  expect(page).toContain('aria-label="Select Ellaine Torres"');
+  for (const name of ["Rafael Santiago", "Angelica Ramos", "Paolo Garcia"]) expect(page).not.toContain(`aria-label="Select ${name}"`);
+  expect(page).not.toContain("selected</span>"); // the bar only appears once someone is picked
+});
+
+it("shows no checkboxes, header checkbox or selection bar to Staff who cannot act", async () => {
+  state.onboarding.mockResolvedValue(listing(rows.map((r) => ({ ...r, actions: [] })), false));
+  const page = await html();
+  expect(page).not.toContain('type="button" role="checkbox"');
+  expect(page).not.toContain("Select all new hires");
+  expect(page).not.toContain("Selected new hires");
+});
+
+it("passes the Position from the URL, lists every position and keeps it in the links", async () => {
+  state.onboarding.mockResolvedValue(listing([row({})]));
+  const page = await html({ position: "Branch Cashier", status: "needs-account" });
+  expect(state.onboarding).toHaveBeenCalledWith({ state: "Not requested", search: undefined, position: "Branch Cashier" });
+  expect(page).toContain("Position:");
+  expect(page).toContain("Branch Cashier");
+  expect(page).toContain("/employee-onboarding?position=Branch+Cashier");
+  expect(page).toContain("status=needs-account&amp;position=Branch+Cashier");
+  await html({ position: "   " });
+  expect(state.onboarding).toHaveBeenLastCalledWith({ state: undefined, search: undefined, position: undefined });
 });

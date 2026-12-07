@@ -277,6 +277,21 @@ it("lists only Onboarding records with account state, default work email, counts
   expect((await employees(onboardingViewer()).onboarding({ search: "dela cruz" })).rows.map(r => r.name)).toEqual(["María Dela Cruz"]);
 });
 
+it("filters Onboarding by an exact Position and always lists every position", async () => {
+  await db.exec(`DELETE FROM hrms_employee_history; DELETE FROM hrms_employees; DELETE FROM hrms_offers`);
+  await seedEmployees(db);
+  const all = await employees(onboardingViewer()).onboarding();
+  const positions = [...new Set(all.rows.map(r => r.position))].sort();
+  expect(all.positions).toEqual(positions);
+  const target = all.rows[0].position;
+  const filtered = await employees(onboardingViewer()).onboarding({ position: target });
+  expect(filtered.rows.length).toBeGreaterThan(0);
+  expect(filtered.rows.every(r => r.position === target)).toBe(true);
+  expect(filtered.positions).toEqual(positions);
+  expect((await employees(onboardingViewer()).onboarding({ position: "cashier" })).rows).toHaveLength(all.rows.filter(r => r.position === "cashier").length);
+  expect((await employees(onboardingViewer()).onboarding({ position: "No Such Position" })).rows).toEqual([]);
+});
+
 it("ignores cancelled and declined requests, and flags a passed start date without an account", async () => {
   await db.exec(`DELETE FROM hrms_employee_history; DELETE FROM hrms_employees; DELETE FROM hrms_offers`);
   const [first] = await seedEmployees(db);

@@ -14,13 +14,16 @@ const PARAM_OF_TAB: Record<OnboardingTab, string> = {
 export const onboardingTabFromParam = (value: string | undefined): OnboardingTab => ONBOARDING_TABS.find((tab) => tab !== "All" && PARAM_OF_TAB[tab] === value) ?? "All";
 /** Blank search in the URL means none. Over-long values are cut so a hand-edited URL never errors the page. */
 export const onboardingSearchFromParam = (value: string | undefined) => value?.trim().slice(0, 100) || undefined;
-export const onboardingFiltersOf = ({ tab, search }: { tab: OnboardingTab; search?: string }): OnboardingFilters => ({ state: STATE_OF_TAB[tab], search });
+/** A blank Position in the URL means all positions. Over-long values are cut like search. */
+export const onboardingPositionFromParam = (value: string | undefined) => value?.trim().slice(0, 100) || undefined;
+export const onboardingFiltersOf = ({ tab, search, position }: { tab: OnboardingTab; search?: string; position?: string }): OnboardingFilters => ({ state: STATE_OF_TAB[tab], search, position });
 
 /** The page URL for a view; defaults are left out so the plain page keeps its plain link. */
-export function onboardingHref({ tab, search }: { tab?: OnboardingTab; search?: string }) {
+export function onboardingHref({ tab, search, position }: { tab?: OnboardingTab; search?: string; position?: string }) {
   const params = new URLSearchParams();
   if (tab && tab !== "All") params.set("status", PARAM_OF_TAB[tab]);
   if (search) params.set("q", search);
+  if (position) params.set("position", position);
   const query = params.toString();
   return query ? `/employee-onboarding?${query}` : "/employee-onboarding";
 }
