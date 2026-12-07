@@ -176,7 +176,10 @@ A saved, reusable role definition that Staff start Job Postings from. It exists 
 _Avoid_: Saved job, preset
 
 **Attendance**:
-The Module for employee attendance. Biometrics is not a separate Module and is not part of its name.
+The Module for employee attendance, opened at /attendance under Employee in the sidebar. Its page shows the latest period imported, how many working Employees have a Biometric ID, who still needs one, the past imports and the Employees Without Biometric ID. Biometrics is not a separate Module and is not part of its name.
+
+**Biometric ID**:
+The number the biometric scanner knows an Employee by: digits only, at most 12, and one Employee per number ("Already used by another Employee" otherwise). HR saves, changes or clears it in the Employment section of the Employee record, and it is shown there. A scanner row is matched by this number only, never by the name in the file. It never appears in an Audit Event, the Employee activity or a log, only as set, changed or cleared. Erasing an Employee's data clears it.
 _Avoid_: Attendance Biometrics, Biometrics
 
 **Widget**:
@@ -230,7 +233,7 @@ A kind of Widget, owned by Employee Information, that shows how the company's cu
 A kind of Widget, owned by Employee Information, that lists the latest employee-record events such as hires, transfers and status changes. It does not draw on other Modules.
 
 **Upcoming Events**:
-A Detail Widget fed by more than one Module, shown to Staff who hold Attendance or Training, each seeing only the items of the Modules they hold: approved leave and holidays from Attendance, and Upcoming Trainings from Training (title, date and time, a "Training" tag, linked to the Training). Cancelled Trainings are left out. It lists the next 30 days (Manila time), at most 10 items, and shows "Nothing to show yet" when there are none. Attendance has no HRMS page yet, so today only Training holders see it. Unrelated to Upcoming interviews.
+A Detail Widget fed by more than one Module, shown to Staff who hold Attendance or Training, each seeing only the items of the Modules they hold: approved leave and holidays from Attendance, and Upcoming Trainings from Training (title, date and time, a "Training" tag, linked to the Training). Cancelled Trainings are left out. It lists the next 30 days (Manila time), at most 10 items, and shows "Nothing to show yet" when there are none. Attendance holders see its holidays and leave; today the Attendance page has the import records only (#635), so those items come from the Company calendar. Unrelated to Upcoming interviews.
 
 **Hiring pipeline**:
 A Detail Widget, cross-cutting, shown to a holder of Applications, Interviews or Offers with each line gated by its own Module (Applied and Screening by Applications, Interview by Interviews, Offer and Hired by Offers), that shows how many Applications received in the Dashboard Range have ever reached each Stage (Applied, Screening, Interview, Offer, Hired), each as a percent of all Applications received. Rejected and Withdrawn are not bars. Its headline names how many applicants it takes to get one hire and the Stage where most drop off.

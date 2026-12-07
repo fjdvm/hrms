@@ -39,6 +39,8 @@ export async function clearEmployeeData(db: Database, employeeId: string): Promi
   await db.query(`UPDATE public.hrms_employee_start_date_changes SET remark = $2, proof_file_id = NULL, proof_file_name = NULL WHERE employee_id = $1::int`, [employeeId, RETENTION_PLACEHOLDER]);
   await db.query(`DELETE FROM public.hrms_coe_links WHERE coe_id IN (SELECT id FROM public.hrms_coe WHERE employee_id = $1::int)`, id);
   await db.query(`UPDATE public.hrms_coe SET file_id = NULL, snapshot = '{}'::jsonb WHERE employee_id = $1::int`, id);
+  // The scanner number is personal data too; clearing it also frees it for another Employee.
+  await db.query(`UPDATE public.hrms_employees SET biometric_id = NULL WHERE id = $1::int`, id);
   await db.query(`UPDATE public.hrms_employee_history SET old_value = NULL, new_value = NULL WHERE employee_id = $1::int`, id);
   await db.query(`UPDATE public.hrms_employee_audit SET old_value = NULL, new_value = NULL WHERE employee_id = $1::int`, id);
   const { rows } = await db.query<{ application: string }>(`SELECT application_id::text AS application FROM public.hrms_employees WHERE id = $1::int`, id);
