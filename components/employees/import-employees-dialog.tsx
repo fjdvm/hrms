@@ -76,6 +76,7 @@ export function ImportEmployees() {
         {step === "checking" && <p role="status" className="text-xs text-zinc-500">Checking the file for safety, then reading it…</p>}
         {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         <DialogFooter>
+          {(step === "file" || step === "checking") && <a href="/api/employees/import-template" download className="mr-auto self-center text-xs font-medium text-[#5b2a86] underline underline-offset-2">Download template</a>}
           {step === "preview" || step === "saving" ? <span className="mr-auto self-center text-xs text-zinc-500">Nothing is created until you confirm</span> : null}
           {step === "done" ? <Button type="button" onClick={() => setOpen(false)} className="shadow-none">Done</Button> : (
             <>

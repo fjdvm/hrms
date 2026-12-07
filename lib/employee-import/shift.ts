@@ -27,3 +27,17 @@ export function parseShift(text: string): WorkSchedule | null {
   const schedule = { days: [...new Set(parts.flat() as number[])].sort((a, b) => a - b), start: pad(match[2]), end: pad(match[3]) };
   return Object.keys(scheduleProblems(schedule)).length === 0 ? schedule : null;
 }
+
+/** A schedule as the import writes it, like "Mon-Fri 08:00-17:00" or "Mon, Wed 06:00-14:00"; what parseShift reads back to the same schedule. */
+export function shiftText({ days, start, end }: WorkSchedule): string {
+  const sorted = [...new Set(days)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length;) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    const name = (day: number) => WEEKDAYS.find((weekday) => weekday.day === day)?.short ?? "";
+    parts.push(j - i >= 2 ? `${name(sorted[i])}-${name(sorted[j])}` : sorted.slice(i, j + 1).map(name).join(", "));
+    i = j + 1;
+  }
+  return `${parts.join(", ")} ${start.slice(0, 5)}-${end.slice(0, 5)}`;
+}

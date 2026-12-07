@@ -101,3 +101,15 @@ it("goes back from the preview without losing the file, and keeps a failed confi
   await user.click(screen.getByRole("button", { name: "Back" }));
   expect(screen.getByText("Employee template detected")).toBeTruthy();
 });
+
+it("offers the template as a download on the first step only", async () => {
+  render(<ImportEmployees />);
+  await user.click(screen.getByRole("button", { name: "Import employees" }));
+  const link = screen.getByRole("link", { name: "Download template" });
+  expect(link.getAttribute("href")).toBe("/api/employees/import-template");
+  expect(link.hasAttribute("download")).toBe(true);
+  await user.upload(document.getElementById("employee-import-file") as HTMLInputElement, sheet());
+  await screen.findByText("Employee template detected");
+  await user.click(screen.getByRole("button", { name: "Continue" }));
+  expect(screen.queryByRole("link", { name: "Download template" })).toBeNull();
+});

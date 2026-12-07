@@ -6,6 +6,10 @@ HR imports existing staff from the template with **Import employees** on Employe
 
 Employee number, First name, Middle name, Last name, Email, Phone, Branch, Position, Status (Probationary or Regular), Start date (YYYY-MM-DD), Probation end date, Biometric ID, Shift (days then times on the 24-hour clock, like `Mon-Fri 08:00-17:00`). Other headings are ignored; a different spelling of these needs column mapping (ticket #645).
 
+## Template download
+
+`GET /api/employees/import-template` (Employee Information checked on the server) builds the template on demand and sends it; nothing is stored. The Employees sheet has the exact headings and one fake example row (employee number `EXAMPLE-DELETE-ME`, rejected with "This is the example row"). The Notes sheet lists the statuses, the branches and positions HRMS allows at that moment, and the shifts Employees have now.
+
 ## Flow
 
 1. `start`: upload address from file-storage (type and 25 MB checked); the browser PUTs the file straight to it.

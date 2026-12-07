@@ -10,6 +10,13 @@ export const IMPORT_COLUMNS = [
 export type ImportKey = (typeof IMPORT_COLUMNS)[number]["key"];
 export type RawRow = Record<ImportKey, string>;
 
+/** The template's one example row. Its number is reserved: a file that still has this row is told to delete it, so it can never be created. */
+export const EXAMPLE_NUMBER = "EXAMPLE-DELETE-ME";
+export const EXAMPLE_ROW: RawRow = {
+  employeeNumber: EXAMPLE_NUMBER, firstName: "Example", middleName: "", lastName: "Person", email: "example@example.com", phone: "09170000000", branch: "Example branch",
+  position: "Example position", status: "Probationary", startDate: "2024-01-15", probationEndDate: "2024-07-15", biometricId: "", shift: "Mon-Fri 08:00-17:00",
+};
+
 /** The most rows one import reads; larger than any real staff list. */
 export const MAX_IMPORT_ROWS = 2000;
 
