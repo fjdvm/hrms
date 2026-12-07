@@ -163,7 +163,7 @@ it("the nightly job ends expired holds, needs the cron secret and reports counts
   const run = (headers: Record<string, string> = {}) => retentionJob(db, clock, async () => true, [])(new Request("http://hrms.test/api/cron/retention", { headers }));
   expect((await run()).status).toBe(401);
   const response = await run({ authorization: "Bearer cron-secret" });
-  expect(await response.json()).toEqual({ ok: true, expiredHolds: 1, reportOnly: false, runs: {} });
+  expect(await response.json()).toEqual({ ok: true, expiredHolds: 1, careersAccountsRemoved: 0, reportOnly: false, runs: {} });
   expect((await rows())[0]).toMatchObject({ end_kind: "expired" });
 });
 
