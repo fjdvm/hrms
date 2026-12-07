@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { retryAccessCutoff } from "@/app/(hrms)/employee-information/[id]/access-cutoff-actions";
@@ -10,14 +11,14 @@ import { pendingBody, pendingTitle } from "@/lib/access-cutoff-view";
 /** The banner while the Portal has not confirmed a cut-off. It clears when the Portal confirms; Retry now resends at once (a delivery retry, never a read). */
 export function AccessPendingBanner({ employeeId, name, pending, canRetry }: { employeeId: number; name: string; pending: PendingCutOff; canRetry: boolean }) {
   const first = name.trim().split(/\s+/)[0] || name;
-  const [busy, startRetry] = useTransition();
+  const [busy, startRetry] = useTrackedTransition();
   const [message, setMessage] = useState<string>();
   const retry = () => startRetry(async () => {
     const result = await retryAccessCutoff(employeeId);
     setMessage(result.error ?? (result.confirmed ? undefined : "The Portal still did not confirm. HRMS keeps retrying."));
   });
   return (
-    <section aria-label="Access removal" className="flex flex-col gap-[12px] rounded-xl border border-red-200 bg-red-50 px-[16px] py-[14px] sm:flex-row sm:items-center sm:gap-[16px]">
+    <section aria-label="Access removal" className="flex flex-col gap-[12px] border border-red-200 bg-red-50 px-[16px] py-[14px] sm:flex-row sm:items-center sm:gap-[16px]">
       <TriangleAlert aria-hidden className="size-5 shrink-0 text-red-800" />
       <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
         <div className="flex flex-wrap items-center gap-[8px]">
