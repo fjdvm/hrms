@@ -1,3 +1,5 @@
+import { syncAccessCutoff } from "./access-cutoff-sync";
+import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cutoff";
 import { database, type Database } from "./database";
 import { cleanFileName, replacementFileProblem, type ReplacementFile } from "./employee-document-terms";
 import { manilaDate } from "./employee-activation";
@@ -35,7 +37,9 @@ type ActiveResignation = { status: string; receivedOn: string; lastWorkingDay: s
  * The letter and the cancellation proof are uploaded in two steps, then used by the write itself. `now` is injectable so tests control the Manila date.
  */
 export function employeeResignationFor(sessionHandle: string | undefined, db: Database = database, files: ResignationFiles = gatewayMaterialFiles(),
-  now: () => Date = () => new Date()) {
+  now: () => Date = () => new Date(), portal: AccessCutOffPortal = portalAccessCutOff) {
+  // The cut-off is queued in the same statement as the change; this sends it right after the commit. A Portal failure never undoes or blocks the change: the cron retries it.
+  const sync = (employeeId: number) => syncAccessCutoff(db, employeeId, portal, now()).then(() => undefined, () => undefined);
   async function authorise() {
     const access = await accessFor(sessionHandle).check("Employee Information");
     if (access.decision !== "allowed") throw new ResignationError(access.decision);
@@ -91,7 +95,7 @@ export function employeeResignationFor(sessionHandle: string | undefined, db: Da
         if ((error as { code?: string }).code === "23505") throw new ResignationError("exists");
         throw error;
       }
-      if (recorded) return;
+      if (recorded) return sync(employeeId);
       throw new ResignationError((await active(employeeId)) ? "exists" : "locked");
     },
     /** Moves the last working day while it has not arrived. */
@@ -102,7 +106,7 @@ export function employeeResignationFor(sessionHandle: string | undefined, db: Da
       if (!current) throw new ResignationError("none");
       const problem = lastDayProblem(input, current, today());
       if (problem) throw new ResignationError("validation", problem);
-      if (await changeLastWorkingDay(db, staff, employeeId, current.lastWorkingDay, input.lastWorkingDay, today())) return;
+      if (await changeLastWorkingDay(db, staff, employeeId, current.lastWorkingDay, input.lastWorkingDay, today())) return sync(employeeId);
       const after = await active(employeeId);
       throw new ResignationError(!after ? "none" : after.lastWorkingDay !== current.lastWorkingDay ? "stale" : "validation");
     },
@@ -116,7 +120,7 @@ export function employeeResignationFor(sessionHandle: string | undefined, db: Da
       if (problem) throw new ResignationError("validation", problem);
       if (input.proofFileId !== undefined) await pendingFile(input.proofFileId, employeeId, staff.username, "proof");
       const cancelled = await cancelResignation(db, staff, input, { employeeId, name: current.name, email: current.email, expectedLastWorkingDay: resignation.lastWorkingDay }, today());
-      if (cancelled) return;
+      if (cancelled) return sync(employeeId);
       const after = await active(employeeId);
       throw new ResignationError(!after ? "none" : after.lastWorkingDay !== resignation.lastWorkingDay ? "stale" : "proof");
     },

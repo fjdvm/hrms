@@ -29,7 +29,8 @@ const cancel = (over: Record<string, unknown> = {}, ...session: [session?: strin
 const refused = async (run: Promise<unknown>) => run.then(() => "ok", (error) => (error instanceof ResignationError ? error.reason : error));
 const employee = async () => (await db.query<{ status: string }>(`SELECT status FROM hrms_employees WHERE id = 1`)).rows[0].status;
 const rows = async (table: string) => (await db.query<Record<string, any>>(`SELECT * FROM ${table} ORDER BY 1`)).rows; // eslint-disable-line @typescript-eslint/no-explicit-any
-const events = async () => (await db.query<{ payload: Record<string, any> }>(`SELECT payload FROM hrms_audit_outbox ORDER BY payload->>'action'`)).rows.map((row) => row.payload); // eslint-disable-line @typescript-eslint/no-explicit-any
+// The Portal sync's own events (requested, confirmed) are covered in access-cutoff.test.ts.
+const events = async () => (await db.query<{ payload: Record<string, any> }>(`SELECT payload FROM hrms_audit_outbox WHERE payload->>'action' NOT IN ('access_cutoff.requested', 'access_cutoff.confirmed') ORDER BY payload->>'action'`)).rows.map((row) => row.payload); // eslint-disable-line @typescript-eslint/no-explicit-any
 const trail = async () => (await db.query<{ kind: string; field: string; actor_name: string; new_value: any }>( // eslint-disable-line @typescript-eslint/no-explicit-any
   `SELECT kind, field, actor_name, new_value FROM hrms_employee_audit WHERE field IN ('resignation', 'status') ORDER BY id`)).rows;
 const nightly = (when: string) => employeeActivationJob(db, () => new Date(when), async () => {})(new Request("http://hrms.test/api/cron/employee-activation", { headers: { authorization: "Bearer cron-secret" } }));

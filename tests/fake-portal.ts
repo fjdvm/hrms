@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Staff } from "@/lib/portal/client";
+import { FakeCutOffs } from "./fake-portal-cutoff";
 
 /**
  * A small stand-in for the Portal's validate contract: one handle per signed-in Staff
@@ -37,6 +38,10 @@ export class FakePortal {
       { id: "sys-pos", name: "POS", modules: [{ id: "m-pos", name: "Point of sale" }] },
     ],
   };
+  /** The access cut-off endpoints: what the Portal holds, and every call. */
+  cutOffs = new FakeCutOffs();
+  /** The Portal's clock for cut-offs, so a test can place "now". */
+  now: () => Date = () => new Date();
   /** Work emails already used by a Portal User. */
   portalUserEmails: string[] = [];
   /** Account requests the Portal accepted, one per reference. */
@@ -128,6 +133,14 @@ export class FakePortal {
       this.receivedRequests.push(body);
       return Response.json({ reference: body.reference });
     });
+  }
+
+  private async cutOff(request: Request, path: string): Promise<Response> {
+    const expected = `Basic ${Buffer.from(`${FAKE_SYSTEM}:${FAKE_SECRET}`).toString("base64")}`;
+    if (request.headers.get("authorization") !== expected) return Response.json({ error: "invalid_client" }, { status: 401 });
+    if (this.unavailable) return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
+    if (request.method !== "POST") return new Response("method not allowed", { status: 405 });
+    return this.cutOffs.handle(await request.json().catch(() => null), path.endsWith("/withdraw") ? "withdraw" : "cut", this.portalUserEmails, this.now());
   }
 
   private async accountRequestAction(reference: string, action: "remind" | "cancel"): Promise<Response> {
@@ -225,6 +238,7 @@ export class FakePortal {
     if (url.pathname === "/api/integrations/recipients") return this.recipients(request);
     if (url.pathname === "/api/integrations/validate") return this.validate(request);
     if (url.pathname.startsWith("/api/integrations/account-requests")) return this.accountRequests(request, url.pathname);
+    if (url.pathname === "/api/integrations/users/cut-off" || url.pathname === "/api/integrations/users/cut-off/withdraw") return this.cutOff(request, url.pathname);
 
     return new Response("not found", { status: 404 });
   };

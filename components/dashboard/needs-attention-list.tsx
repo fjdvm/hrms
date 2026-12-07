@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronRight, ClipboardCheck, FileWarning, MailQuestion, UserSearch, type LucideIcon } from "lucide-react";
+import { CalendarPlus, ChevronRight, ClipboardCheck, FileWarning, MailQuestion, ShieldAlert, UserSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { NeedsAttentionData, NeedsAttentionRow } from "@/lib/dashboard";
 
@@ -8,6 +8,7 @@ const ICON: Record<NeedsAttentionRow["id"], LucideIcon> = {
   results: ClipboardCheck,
   offers: MailQuestion,
   documents: FileWarning,
+  access: ShieldAlert,
 };
 
 /** The Figma's count colours, one per row. */
@@ -17,6 +18,7 @@ const COUNT_COLOR: Record<NeedsAttentionRow["id"], string> = {
   results: "text-[#1d4f91]",
   offers: "text-[#9a3412]",
   documents: "text-[#8a5a00]",
+  access: "text-destructive",
 };
 
 export function NeedsAttentionList({ data }: { data: NeedsAttentionData }) {

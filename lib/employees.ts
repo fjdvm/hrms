@@ -1,3 +1,5 @@
+import { syncAccessCutoff } from "./access-cutoff-sync";
+import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cutoff";
 import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
 import { employmentOf } from "./employee-employment";
@@ -120,7 +122,7 @@ async function requireEmployee(id: number, db: Database) {
 
 /** Session-scoped Employee Information boundary. Every operation validates the Module with the Portal. */
 export function employeesFor(sessionHandle: string | undefined, db: Database = database,
-  files: DocumentFiles = gatewayDocumentFiles(), now: () => Date = () => new Date()) {
+  files: DocumentFiles = gatewayDocumentFiles(), now: () => Date = () => new Date(), cutoffPortal: AccessCutOffPortal = portalAccessCutOff) {
   async function authorise(module: "Employee Information" | "Employee Onboarding" = "Employee Information") {
     const access = await accessFor(sessionHandle).check(module);
     if (access.decision !== "allowed") throw new EmployeeError(access.decision);
@@ -550,6 +552,8 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
           if ('status' in input) await requireEmployee(id, db);
           throw new EmployeeError('status' in input ? 'validation' : 'not-found');
         }
+        // Terminated and AWOL cut access at once and a correction withdraws it. Queued by the status change itself; a Portal failure never blocks it.
+        if ('status' in input) await syncAccessCutoff(db, id, cutoffPortal, now()).then(() => undefined, () => undefined);
       } catch (error) {
         if (error && typeof error === 'object' && 'code' in error && error.code === '23514') {
           throw new EmployeeError('validation', 'constraint' in error && typeof error.constraint === 'string' ? SHIFT_PROBLEMS[error.constraint] : undefined);
