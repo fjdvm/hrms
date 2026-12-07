@@ -7,22 +7,27 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { placeRetentionHold } from "@/app/(hrms)/retention-actions";
+import type { EraseOffer, EraseResult } from "@/lib/retention/erase";
+import { EraseForm } from "./erase-form";
+import { EraseResultView } from "./erase-result";
 import { REASON_MAX, REMARK_MAX, holdProblem, type HoldKind } from "@/lib/retention/holds-terms";
 
 const LABEL = "text-[13px] font-medium text-zinc-800";
 
 /**
- * The Data request dialog. This slice builds the hold; "Erase personal data now" is shown but not available yet. The reason is HR-only and a
- * hold never blocks normal work on the record.
+ * The Data request dialog: hold the record from deletion (#629) or erase its personal data now (#633). Erasing is offered only when the server says it can
+ * be (`erase`); otherwise the choice is off with the reason. The hold's reason is HR-only and a hold never blocks normal work on the record.
  */
-export function HoldDialog({ kind, subjectId, subtitle, today, primary = false }: { kind: HoldKind; subjectId: string; subtitle: string; today: string; primary?: boolean }) {
+export function HoldDialog({ kind, subjectId, subtitle, today, erase, primary = false }: { kind: HoldKind; subjectId: string; subtitle: string; today: string; erase: EraseOffer; primary?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"hold" | "erase">("hold");
+  const [result, setResult] = useState<EraseResult>();
   const [reason, setReason] = useState("");
   const [endsOn, setEndsOn] = useState("");
   const [remark, setRemark] = useState("");
   const [error, setError] = useState<string>();
   const [busy, startPlace] = useTrackedTransition();
-  const reset = () => { setReason(""); setEndsOn(""); setRemark(""); setError(undefined); };
+  const reset = () => { setMode("hold"); setResult(undefined); setReason(""); setEndsOn(""); setRemark(""); setError(undefined); };
   const submit = () => {
     const checked = holdProblem({ reason, remark, endsOn }, today);
     if ("problem" in checked) return setError(checked.problem);
@@ -39,15 +44,21 @@ export function HoldDialog({ kind, subjectId, subtitle, today, primary = false }
       </DialogTrigger>
       <DialogContent className="max-h-[calc(100dvh-32px)] overflow-y-auto sm:max-w-[620px]">
         <DialogHeader>
-          <DialogTitle>Data request</DialogTitle>
+          <DialogTitle>{result ? "Data request completed" : "Data request"}</DialogTitle>
           <DialogDescription>{subtitle}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={(event) => { event.preventDefault(); submit(); }} className="flex flex-col gap-[16px]">
-          <fieldset className="flex flex-col gap-[8px]">
-            <legend className={LABEL}>What do you want to do? <span className="text-destructive">*</span></legend>
-            <label className="flex items-center gap-[8px] text-sm text-zinc-400"><input type="radio" name="request" disabled className="size-4" /> Erase personal data now <span className="text-xs">(not available yet)</span></label>
-            <label className="flex items-center gap-[8px] text-sm text-zinc-900"><input type="radio" name="request" checked readOnly className="size-4 accent-[#5b2a86]" /> Hold from deletion</label>
-          </fieldset>
+        {result ? <EraseResultView result={result} onDone={() => setOpen(false)} /> : (
+          <div className="flex flex-col gap-[16px]">
+            <fieldset className="flex flex-col gap-[8px]">
+              <legend className={LABEL}>What do you want to do? <span className="text-destructive">*</span></legend>
+              <label className={`flex items-center gap-[8px] text-sm ${erase.ok ? "text-zinc-900" : "text-zinc-400"}`}>
+                <input type="radio" name="request" disabled={!erase.ok} checked={mode === "erase"} onChange={() => setMode("erase")} className="size-4 accent-[#5b2a86]" /> Erase personal data now
+                {!erase.ok && <span className="text-xs">({erase.hint})</span>}
+              </label>
+              <label className="flex items-center gap-[8px] text-sm text-zinc-900"><input type="radio" name="request" checked={mode === "hold"} onChange={() => setMode("hold")} className="size-4 accent-[#5b2a86]" /> Hold from deletion</label>
+            </fieldset>
+            {mode === "erase" && erase.ok ? <EraseForm kind={kind} subjectId={subjectId} note={erase.note} today={today} onDone={setResult} onCancel={() => setOpen(false)} /> : (
+          <form onSubmit={(event) => { event.preventDefault(); submit(); }} className="flex flex-col gap-[16px]">
           <div className="flex flex-col gap-[6px]">
             <label htmlFor="hold-reason" className={LABEL}>Reason <span className="text-destructive">*</span></label>
             <Input id="hold-reason" value={reason} maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} className="shadow-none" />
@@ -71,7 +82,10 @@ export function HoldDialog({ kind, subjectId, subtitle, today, primary = false }
               <Button type="submit" disabled={busy} className="shadow-none">{busy ? "Placing…" : "Place hold"}</Button>
             </div>
           </DialogFooter>
-        </form>
+          </form>
+            )}
+          </div>
+        )}
       </DialogContent>
     </Dialog>
   );

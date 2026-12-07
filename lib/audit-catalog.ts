@@ -18,3 +18,6 @@ export const FORBIDDEN_LEAVING_METADATA = /reason|name|file|remark|note|comment|
 
 /** Retention Actions (`hrmsRetentionActions`, added by fjdvm/brenraphaels-audit-logs#86). Metadata is ids, counts and flags only, never a reason, remark or name. */
 export const HRMS_RETENTION_ACTIONS = ["retention_hold.placed", "retention_hold.lifted", "retention_hold.expired", "retention.run_completed"] as const;
+
+/** Erasure Actions (`hrmsErasureActions`, added by fjdvm/brenraphaels-audit-logs#88). Ids, counts, the date received and fixed codes only, never a remark, name or file name. */
+export const HRMS_ERASURE_ACTIONS = ["data_erasure.completed", "data_erasure.careers_account_removed"] as const;

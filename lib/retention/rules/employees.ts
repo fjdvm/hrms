@@ -13,9 +13,9 @@ export const employeesRule: RetentionRule = {
     const columns = placeholderColumns(["email", "mobile", "home_address", "address_street", "address_barangay", "address_city", "address_province", "address_zip"]);
     return { set: `${columns.set}, birthday = NULL, sex = NULL, civil_status = NULL`, pending: "email IS DISTINCT FROM $2" };
   })(),
-  async findDue(db, cutoff) {
+  async findDue(db, cutoff, onlyId) {
     const { rows } = await db.query<{ id: string }>(`SELECT e.id::text AS id FROM public.hrms_employees e
-      WHERE e.status IN ('Resigned', 'Terminated', 'AWOL') AND e.email <> '[removed]' AND (${EMPLOYMENT_END_SQL})::date <= $1::date ORDER BY e.id`, [cutoff.toISOString().slice(0, 10)]);
+      WHERE e.status IN ('Resigned', 'Terminated', 'AWOL') AND e.email <> '[removed]' AND (${EMPLOYMENT_END_SQL})::date <= $1::date AND ($2::text IS NULL OR e.id::text = $2) ORDER BY e.id`, [cutoff.toISOString().slice(0, 10), onlyId ?? null]);
     const due = [];
     for (const row of rows) due.push({ id: row.id, fileIds: await employeeFileIds(db, row.id) });
     return due;

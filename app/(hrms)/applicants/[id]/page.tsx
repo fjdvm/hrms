@@ -25,8 +25,9 @@ import type { FlagSummary } from "@/lib/previous-employee-terms";
 import type { BirthdayCheck } from "@/lib/previous-employee-birthday";
 import { HoldBanner } from "@/components/retention/hold-banner";
 import { HoldDialog } from "@/components/retention/hold-dialog";
+import type { EraseOffer } from "@/lib/retention/erase";
 import { HoldError } from "@/lib/retention/holds";
-import { retentionHoldsForRequest } from "@/lib/portal/retention";
+import { retentionErasureForRequest, retentionHoldsForRequest } from "@/lib/portal/retention";
 import type { HoldSummary } from "@/lib/retention/holds-terms";
 import { manilaDate } from "@/lib/employee-activation";
 import { ProfileSkeleton } from "./profile-skeleton";
@@ -122,6 +123,7 @@ async function Profile({ id }: { id: number }) {
     if (!(error instanceof HoldError)) throw error;
   }
   const today = manilaDate(new Date());
+  const erase: EraseOffer = await (await retentionErasureForRequest()).offer("applicant", String(id)).catch(() => ({ ok: false, hint: "Not available right now." }));
   return (
     <ProfileInterviewsProvider interviews={profile.interviews} stage={profile.stage}>
       <BackLink href="/applicants">Applicants</BackLink>
@@ -130,7 +132,7 @@ async function Profile({ id }: { id: number }) {
         subtitle={formatAppliedFor(profile.jobPostingTitle, profile.location, profile.appliedAt)}
         badge={<StageBadge stage={profile.stage} variants={STAGE_BADGE} />}
       >
-        {!hold && <HoldDialog kind="applicant" subjectId={String(id)} subtitle={`${profile.applicantName} · ${profile.jobPostingTitle} · ${profile.stage}`} today={today} />}
+        {!hold && <HoldDialog kind="applicant" subjectId={String(id)} subtitle={`${profile.applicantName} · ${profile.jobPostingTitle} · ${profile.stage}`} today={today} erase={erase} />}
         <LinkFormerEmployee applicationId={id} applicantName={profile.applicantName} />
         {canReject(profile.stage) && <WhileStage stage={profile.stage}><RejectApplication applicationId={id} stage={profile.stage} applicantName={profile.applicantName} /></WhileStage>}
         <WhileStage stage={profile.stage}><StageActions applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} booked={profile.interviews.find((interview) => interview.result === null)} /></WhileStage>

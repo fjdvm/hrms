@@ -15,7 +15,7 @@ export type CleanHold = { reason: string; remark: string | null; endsOn: string 
 /** A run of 7 or more digits, or 9 or more digits split by spaces or dashes: an ID, mobile or account number, never part of a reason. */
 export const hasLongDigitRun = (text: string) => /\d{7}/.test(text) || /\d(?:[\s-]?\d){8}/.test(text);
 
-const textProblem = (label: string, text: string, max: number) => {
+export const textProblem = (label: string, text: string, max: number) => {
   if (hasDisallowedText(text)) return `${label} has characters that are not allowed.`;
   if (text.length > max) return `${label} must be ${max} characters or fewer.`;
   if (hasLongDigitRun(text)) return `${label} cannot hold ID, phone or account numbers. Leave personal details out.`;

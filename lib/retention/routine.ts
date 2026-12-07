@@ -28,7 +28,8 @@ export type RetentionRule = {
   set: string;
   pending: string;
   holdKind?: "employee" | "applicant";
-  findDue(db: Database, cutoff: Date): Promise<DueRecord[]>;
+  /** `onlyId` narrows it to one record (an erasure on request); the other conditions still apply. */
+  findDue(db: Database, cutoff: Date, onlyId?: string): Promise<DueRecord[]>;
   related?(db: Database, id: string): Promise<void>;
 };
 
@@ -63,22 +64,44 @@ export async function runRetention(rule: RetentionRule, context: RetentionContex
   for (const record of due) {
     counts.due += 1;
     try {
-      if (rule.holdKind && (await context.isHeld(rule.holdKind, record.id))) { counts.held += 1; continue; }
-      if (context.config.reportOnly) { counts.filesDeleted += record.fileIds.length; counts.anonymized += 1; continue; }
-      let deleted = 0;
-      let allGone = true;
-      for (const fileId of record.fileIds) {
-        if (await context.deleteFile(fileId)) deleted += 1; else allGone = false;
-      }
-      counts.filesDeleted += deleted;
-      if (!allGone) { counts.failed += 1; continue; }
-      await rule.related?.(context.db, record.id);
-      if (await anonymize(context.db, rule, record.id)) counts.anonymized += 1;
+      await processRecord(rule, record, context, counts);
     } catch {
       counts.failed += 1;
     }
   }
   return counts;
+}
+
+/** One record through the rule: the hold check, its files, then its personal fields. Adds to `counts`; a record with an undeleted file counts as failed. */
+async function processRecord(rule: RetentionRule, record: DueRecord, context: RetentionContext, counts: RetentionCounts): Promise<void> {
+  if (rule.holdKind && (await context.isHeld(rule.holdKind, record.id))) { counts.held += 1; return; }
+  if (context.config.reportOnly) { counts.filesDeleted += record.fileIds.length; counts.anonymized += 1; return; }
+  let deleted = 0;
+  let allGone = true;
+  for (const fileId of record.fileIds) {
+    if (await context.deleteFile(fileId)) deleted += 1; else allGone = false;
+  }
+  counts.filesDeleted += deleted;
+  if (!allGone) { counts.failed += 1; return; }
+  await rule.related?.(context.db, record.id);
+  if (await anonymize(context.db, rule, record.id)) counts.anonymized += 1;
+}
+
+/** A cutoff no anchor date passes: an erasure on request does not wait for the retention period. */
+const NO_WAIT = new Date("9999-12-31T00:00:00Z");
+
+/**
+ * Erases one record now, with the same steps as the retention jobs and whatever the period. `found` is false when no such record is still waiting to be
+ * erased (already erased, or not covered by this rule). The counts are those of a normal run: `held` when a hold stopped it, `failed` when a file could
+ * not be deleted and the record is untouched. Always runs for real, whatever report-only says.
+ */
+export async function eraseRetentionRecord(rule: RetentionRule, id: string, context: RetentionContext): Promise<{ found: boolean; counts: RetentionCounts }> {
+  const counts = emptyCounts();
+  const [record] = await rule.findDue(context.db, NO_WAIT, id);
+  if (!record) return { found: false, counts };
+  counts.due = 1;
+  await processRecord(rule, record, { ...context, config: { ...context.config, reportOnly: false } }, counts);
+  return { found: true, counts };
 }
 
 /** Runs every rule and returns the counts per data type; rules of one data type (two sources of Applications) add up. */

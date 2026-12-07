@@ -20,6 +20,9 @@ import type { RehireLinks } from "@/lib/employee-rehire-read";
 import { ResignationBanner } from "./resignation-banner";
 import { HoldBadge, HoldBanner } from "@/components/retention/hold-banner";
 import { HoldDialog } from "@/components/retention/hold-dialog";
+import type { EraseOffer } from "@/lib/retention/erase";
+
+const NO_ERASE: EraseOffer = { ok: false, hint: "Not available right now." };
 import type { HoldSummary } from "@/lib/retention/holds-terms";
 import { RESIGNING_STATUSES, type ResignationSummary } from "@/lib/resignation-terms";
 import { activeResignation, resigningChip } from "@/lib/resignation-view";
@@ -32,7 +35,7 @@ import { DocumentsTable } from "./employee-documents";
 import { STATUS_BADGE } from "@/lib/employee-list-view";
 import { Contract, DocumentsCard, EmergencyContact, Employment, GovernmentIdsSection, PersonalInformation } from "./employee-sections";
 
-export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null, coe = null, rehire = null, hold = null }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null; coe?: { facts: CoeDialog; coes: CoeSummary[]; now: string } | null; rehire?: RehireLinks | null; hold?: HoldSummary | null }) {
+export function EmployeeProfile({ employee, history, activity, training, resignations = [], today = "", accessPending = null, coe = null, rehire = null, hold = null, erase = NO_ERASE }: { employee: EmployeeDetail; history: EmployeeHistory[]; activity: EmployeeAudit[]; training?: React.ReactNode; resignations?: ResignationSummary[]; today?: string; accessPending?: PendingCutOff | null; coe?: { facts: CoeDialog; coes: CoeSummary[]; now: string } | null; rehire?: RehireLinks | null; hold?: HoldSummary | null; erase?: EraseOffer }) {
   const { personal, employment, documents, canEdit } = employee;
   const edit = (section: Parameters<typeof initialValues>[0], allowed = true) => allowed
     ? <EditSectionButton employeeId={employee.id} section={section} initial={initialValues(section, employee)} subject={`${personal.name} · ${employee.employeeNumber}`} /> : undefined;
@@ -68,7 +71,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
         </Button>
         {coe && employment.status !== "Onboarding" && <IssueCoe employeeId={employee.id} facts={coe.facts} />}
         {canRecord && <RecordResignation employeeId={employee.id} name={personal.name} position={employment.position} status={employment.status} />}
-        {!hold && <HoldDialog kind="employee" subjectId={String(employee.id)} subtitle={`${personal.name} · ${employment.position} · ${employment.status}`} today={today} />}
+        {!hold && <HoldDialog kind="employee" subjectId={String(employee.id)} subtitle={`${personal.name} · ${employment.position} · ${employment.status}`} today={today} erase={erase} />}
         <EditSectionButton primary className="col-span-2 w-full sm:col-auto sm:w-auto" label="Edit details" employeeId={employee.id} section="personal" initial={initialValues("personal", employee)} />
       </div>
       {rehire && <RehireNotice links={rehire} />}

@@ -32,3 +32,18 @@ A daily protected job keeps personal data only as long as it is needed. Nothing 
   The record keeps the name (the returning-applicant check still matches it), position, branch, dates, pay terms and the rehire answer. Contact details, address,
   birthday, sex, civil status, Government IDs, the emergency contact, the reason for leaving, remarks, certificates and every file are removed.
 - A record with an active **retention hold** is skipped by both.
+
+## Erase personal data now (#633)
+
+The Data request dialog on an Employee or Applicant page offers "Erase personal data now" next to "Hold from deletion". It runs the retention routine for that one
+record straight away, whatever the period (`eraseRetentionRecord` in `lib/retention/routine.ts`, orchestrated by `lib/retention/erase.ts`), and always for real, even in
+report-only mode.
+
+- **Who:** Super Admin, HRMS Manager and Admin who also hold the record's Module (Employee Information or Applications). Checked with the Portal on every call, not only in the page.
+- **What:** a separated Employee (Resigned, Terminated, AWOL) or a Rejected or Withdrawn Applicant. An active record, or one under a retention hold, is refused (lift the hold first). A second erase is refused: nothing is left.
+- **Dialog:** who asked (the person, their representative, or a government agency or court), the date received (today or earlier), what is erased and what stays (payroll and statutory records until the last working day plus `RETENTION_EMPLOYEES_YEARS`; the minimal rehire record), the identity check (required before the button enables) and an optional remark. The remark is stored in `hrms_data_erasures` for HR only and is never in an Audit Event or log.
+- **Careers:** for an Applicant from Careers, HRMS then calls Careers' signed `POST /api/hr-ats/accounts/erase` (needs `CAREERS_URL` and `HR_ATS_WEBHOOK_SECRET`; the Careers side is fjdvm/brenraphaels-ecommerce#468). If Careers cannot be reached, or holds the account, the erasure row stays `pending` and the daily retention job retries it (`retryPendingCareersErasures`); the result dialog says it is pending.
+- **Audit:** one `data_erasure.completed` event with the Staff member, the record kind and id, who asked (a fixed code), the date received, and counts. `data_erasure.careers_account_removed` follows when a pending account is finally removed.
+- **Cannot be undone.** Files are deleted in file-storage and the personal fields are replaced; a failure on a file leaves the record whole and nothing is saved.
+
+Migration `0075-data-erasures.sql` adds `hrms_data_erasures`. The audit-logs Actions were added by fjdvm/brenraphaels-audit-logs#88.
