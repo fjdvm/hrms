@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mocks = vi.hoisted(() => ({ end: vi.fn(async () => ({ ok: true })) }));
@@ -39,7 +39,6 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); setWidth(1024, 768); });
 
-const tick = () => new Promise((resolve) => setTimeout(resolve, 5));
 const next = () => user.click(screen.getByRole("button", { name: /^(Next|Done)$/ }));
 
 it("a phone is the sidebar's own drawer breakpoint, and the callout goes to the top only when the element would be under it", () => {
@@ -57,8 +56,8 @@ it("on a phone the callout is fixed along the bottom, full width, with no pointe
   setWidth(375);
   render(<Tour steps={steps} />);
   await user.click(screen.getByRole("button", { name: "Next" })); // welcome -> notifications
-  await tick();
   const dialog = screen.getByRole("dialog", { name: "Notifications" });
+  await waitFor(() => expect(dialog.style.bottom).toBe("12px"));
   expect(dialog.dataset.tourLayout).toBe("bottom");
   expect(dialog.style.left).toBe("12px");
   expect(dialog.style.right).toBe("12px");
@@ -71,17 +70,15 @@ it("on a phone the callout is fixed along the bottom, full width, with no pointe
 it("a sidebar step on a phone puts the callout at the top so it never covers the element", async () => {
   setWidth(375);
   render(<Tour steps={steps} />);
-  await tick();
-  expect(screen.getByRole("dialog", { name: "Welcome to HRMS" }).dataset.tourLayout).toBe("top");
+  await waitFor(() => expect(screen.getByRole("dialog", { name: "Welcome to HRMS" }).dataset.tourLayout).toBe("top"));
 });
 
 it("the desktop layout is unchanged: a floating callout beside its element, never fixed to an edge", async () => {
   setWidth(1024, 768);
   render(<Tour steps={steps} />);
-  await tick();
   const dialog = screen.getByRole("dialog", { name: "Welcome to HRMS" });
+  await waitFor(() => expect(dialog.style.left).toMatch(/^\d+px$/)); // placed beside the sidebar once measured
   expect(dialog.dataset.tourLayout).toBe("floating");
-  expect(dialog.style.left).toMatch(/^\d+px$/);
   expect(dialog.style.right).toBe("");
   expect(dialog.className).toMatch(/w-\[min\(260px/);
 });
@@ -90,14 +87,11 @@ it("on a phone a sidebar step opens the drawer, the bell step closes it, and the
   setWidth(375);
   const { store, setOpenMobile } = drawer(true);
   render(withDrawer(store, <Tour steps={steps} />));
-  await tick();
-  expect(setOpenMobile.mock.calls).toEqual([[true]]); // welcome
+  await waitFor(() => expect(setOpenMobile.mock.calls).toEqual([[true]])); // welcome
   await next();
-  await tick();
-  expect(setOpenMobile.mock.calls).toEqual([[true], [false]]); // notifications is in the header
+  await waitFor(() => expect(setOpenMobile.mock.calls).toEqual([[true], [false]])); // notifications is in the header
   await next();
-  await tick();
-  expect(setOpenMobile.mock.calls).toEqual([[true], [false], [true]]); // the profile card is in the drawer
+  await waitFor(() => expect(setOpenMobile.mock.calls).toEqual([[true], [false], [true]])); // the profile card is in the drawer
   await next(); // Done
   expect(setOpenMobile.mock.calls.at(-1)).toEqual([false]); // the tour closes what it opened
 });
@@ -106,7 +100,7 @@ it("skipping or Escape on a sidebar step closes the drawer the tour opened", asy
   setWidth(375);
   const { store, setOpenMobile } = drawer(true);
   render(withDrawer(store, <Tour steps={steps} />));
-  await tick();
+  await waitFor(() => expect(setOpenMobile.mock.calls).toEqual([[true]]));
   await user.keyboard("{Escape}");
   expect(setOpenMobile.mock.calls).toEqual([[true], [false]]);
 });
@@ -115,7 +109,7 @@ it("a drawer the person already had open is left open, and a desktop never touch
   setWidth(375);
   const open = drawer(true, true);
   render(withDrawer(open.store, <Tour steps={steps} />));
-  await tick();
+  await waitFor(() => expect(screen.getByRole("dialog").style.left).toMatch(/px$/)); // measured and placed before anything is checked
   await next();
   await user.keyboard("{Escape}");
   expect(open.setOpenMobile).not.toHaveBeenCalled();
@@ -123,7 +117,7 @@ it("a drawer the person already had open is left open, and a desktop never touch
   setWidth(1024);
   const desk = drawer(false);
   render(withDrawer(desk.store, <Tour steps={steps} />));
-  await tick();
+  await waitFor(() => expect(screen.getByRole("dialog").style.left).toMatch(/px$/)); // measured and placed before anything is checked
   await next();
   await next();
   expect(desk.setOpenMobile).not.toHaveBeenCalled();
