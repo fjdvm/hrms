@@ -1,6 +1,7 @@
 import type { Database } from "./database";
 import { encryptEmployeeId, decryptEmployeeId } from "./employee-encryption";
 import { OfferError } from "./offers";
+import { idDigits } from "./government-ids";
 import { readContact, validateContact, type ContactAnswer, type StoredContact } from "./offer-contact-details";
 
 const ID_FIELDS = ["sss", "philhealth", "pagibigMid", "tin"] as const;
@@ -59,6 +60,9 @@ export async function readApplicantDetails(db: Database, offerId: number) {
 export function employeeIdsFromDetails(details: Partial<ApplicantDetails>, offerId: number, employeeId: number) {
   return ID_FIELDS.map(field => {
     const envelope = details.governmentIds?.[field];
-    return envelope ? encryptEmployeeId(decryptEmployeeId(envelope, -offerId, field), employeeId, field) : null;
+    if (!envelope) return null;
+    const value = decryptEmployeeId(envelope, -offerId, field);
+    // The Careers contract takes any text; the Employee record keeps digits only, so a number typed with dashes or spaces is stored without them.
+    return encryptEmployeeId(/^[\d\s-]+$/.test(value) ? idDigits(value) : value, employeeId, field);
   });
 }

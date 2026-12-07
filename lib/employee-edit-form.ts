@@ -4,6 +4,7 @@ import { parseWorkingDays } from "./validators/weekdays";
 import { scheduleSummary } from "./work-schedule";
 import { CONTACT_NAME_KEYS } from "./employee-contact";
 import { PERSON_NAME_MESSAGE, personNameProblem } from "./validators/person-name";
+import { idDigits, idExample, idProblem, type IdKind } from "./government-ids";
 import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
 
 export type FieldSpec = {
@@ -21,6 +22,7 @@ export type FieldSpec = {
   /** Takes the whole row of the form's grid. */
   wide?: boolean;
 };
+const ID_HELP = "Digits only. The dashes are added for you.";
 export type EditSection = EmployeeSection | "governmentIds";
 export type FormValues = Record<string, string>;
 export type FormErrors = Record<string, string>;
@@ -76,8 +78,8 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
     { name: "mobile", label: "Mobile", wide: true },
   ] },
   governmentIds: { title: "Government IDs", fields: [
-    { name: "sss", label: "SSS number" }, { name: "philhealth", label: "PhilHealth number" },
-    { name: "pagibigMid", label: "Pag-IBIG MID" }, { name: "tin", label: "TIN" },
+    { name: "sss", label: "SSS number", placeholder: idExample("sss"), help: ID_HELP }, { name: "philhealth", label: "PhilHealth number", placeholder: idExample("philhealth"), help: ID_HELP },
+    { name: "pagibigMid", label: "Pag-IBIG MID", placeholder: idExample("pagibigMid"), help: ID_HELP }, { name: "tin", label: "TIN", placeholder: idExample("tin"), help: ID_HELP },
   ] },
   contract: { title: "Contract", effectiveDate: true, fields: [{ name: "monthlyPay", label: "Monthly pay (₱)", kind: "number", required: true }] },
 };
@@ -103,6 +105,7 @@ export function validateSection(section: EditSection, values: FormValues, today:
     const value = (values[field.name] ?? "").trim();
     if (!value) { if (field.required && !field.optionalWhen?.(initial)) errors[field.name] = `${field.label.replace(" (₱)", "")} is required.`; continue; }
     if (value.length > (section === "governmentIds" ? 100 : 1000)) errors[field.name] = "Too long.";
+    else if (section === "governmentIds") { const problem = idProblem(field.name as IdKind, value); if (problem) errors[field.name] = problem; }
     if (field.kind === "date" && !validDate(value)) errors[field.name] = "Enter a valid date.";
     else if (field.name === "birthday" && value > today) errors[field.name] = "Birthday can't be in the future.";
     if (section === "emergencyContact" && (CONTACT_NAME_KEYS as readonly string[]).includes(field.name)) {
@@ -153,7 +156,7 @@ export function sectionPayload(section: EditSection, values: FormValues, initial
   for (const field of visibleFields(section, initial)) {
     const value = (values[field.name] ?? "").trim();
     if (section !== "governmentIds" && !changed(field.name) && !(addressChanged && ADDRESS_FIELDS.includes(field.name))) continue;
-    payload[field.name] = field.kind === "number" ? Number(value) : value || null;
+    payload[field.name] = field.kind === "number" ? Number(value) : section === "governmentIds" && value && !idProblem(field.name as IdKind, value) ? idDigits(value) : value || null;
   }
   // The shift travels whole: if any part changed, all three are sent, and three empty values clear it.
   if (section === "employment" && SHIFT_FIELDS.some((name) => (values[name] ?? "").trim() !== (initial[name] ?? "").trim())) {

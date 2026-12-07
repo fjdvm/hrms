@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
 import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
+import { formatIdAsTyped, isIdKind } from "@/lib/government-ids";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
@@ -22,7 +23,8 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
   const [failure, setFailure] = useState<string>();
   const [pending, start] = useTrackedTransition();
   // A new province empties the city, whose choices belong to the old one.
-  const set = (name: string, value: string) => {
+  const set = (name: string, raw: string) => {
+    const value = section === "governmentIds" && isIdKind(name) ? formatIdAsTyped(name, raw) : raw; // dashes appear as the digits are typed
     setValues(v => ({ ...v, [name]: value, ...(name === "addressProvince" && value !== v.addressProvince ? { addressCity: "" } : {}) }));
     setErrors(e => ({ ...e, [name]: "" })); setFailure(undefined);
   };
@@ -61,7 +63,7 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
                   {selectOptions(f, values, initial).map(option => <option key={option} value={option}>{option}</option>)}
                 </select>
               : <Input {...common} type={f.kind === "date" ? "date" : f.kind === "number" ? "number" : "text"}
-                  inputMode={f.kind === "number" || f.name === "addressZip" ? "numeric" : undefined} maxLength={f.name === "addressZip" ? 4 : undefined}
+                  inputMode={f.kind === "number" || f.name === "addressZip" || (section === "governmentIds" && isIdKind(f.name)) ? "numeric" : undefined} maxLength={f.name === "addressZip" ? 4 : undefined}
                   placeholder={f.placeholder} className={`${INPUT_BOX} ${border}`} onChange={e => set(f.name, e.target.value)} />}
         {hasError && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{errors[f.name]}</p>}
         {help && <p id={`${id}-help`} className="text-xs text-zinc-500">{help}</p>}

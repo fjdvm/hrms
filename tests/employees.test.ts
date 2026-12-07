@@ -1,3 +1,4 @@
+import { decryptEmployeeId, encryptEmployeeId } from "@/lib/employee-encryption";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -131,10 +132,13 @@ it("seeds four Onboarding scenarios and three started records with one missing d
   expect(detail.documents.filter(d => d.status === 'Not provided yet').map(d => d.type)).toEqual(['nbi']);
 });
 
-it("masks full-width government ID digits for an unauthorised role", async () => {
+it("refuses full-width digits on entry, and a number saved earlier in any form still displays as saved, masked", async () => {
   const manager = portal.signIn({ ...staff, role: 'HRMS Manager' }, ['Employee Information']);
-  await employees(manager).replaceGovernmentIds(1, { sss: '１２３４５６７８９' });
+  await expect(employees(manager).replaceGovernmentIds(1, { sss: '１２３４５６７８９０' })).rejects.toMatchObject({ reason: 'validation' });
+  // A value saved before the digits-only rule is not rewritten: it displays exactly as it was saved.
+  await db.query(`INSERT INTO hrms_employee_government_ids (employee_id, sss) VALUES (1, $1)`, [encryptEmployeeId('１２３４５６７８９', 1, 'sss')]);
   expect((await employees().read(1)).governmentIds).toMatchObject({ sss: '１２••••••９' });
+  expect(await employees(manager).revealGovernmentIds(1, ['sss'])).toEqual({ sss: '１２３４５６７８９' });
 });
 
 it("lists every Employee record with counts, summary, Branch filter and search, and an unauthorised Staff member is refused", async () => {
@@ -464,4 +468,30 @@ it("views one document through HRMS: a fresh storage link on each view, recorded
   files.viewUrl.mockClear();
   await expect(employeesFor(denied, db, files).viewDocument(1, 'nbi')).rejects.toMatchObject({ reason: 'denied' });
   expect(files.viewUrl).not.toHaveBeenCalled();
+});
+
+it("stores government IDs as digits only, however they were typed, and shows them dashed, masked on read and in full on reveal", async () => {
+  const manager = portal.signIn({ ...staff, role: 'HRMS Manager' }, ['Employee Information']);
+  await employees(manager).replaceGovernmentIds(1, { sss: '34-1234567-8', philhealth: '123456789012', pagibigMid: '1234 5678 9012', tin: '123456789' });
+  const stored = (await db.query<{ sss: string; philhealth: string; pagibig_mid: string; tin: string }>(`SELECT * FROM hrms_employee_government_ids`)).rows[0];
+  expect([decryptEmployeeId(stored.sss, 1, 'sss'), decryptEmployeeId(stored.philhealth, 1, 'philhealth'), decryptEmployeeId(stored.pagibig_mid, 1, 'pagibigMid'), decryptEmployeeId(stored.tin, 1, 'tin')])
+    .toEqual(['3412345678', '123456789012', '123456789012', '123456789']);
+  expect((await employees(manager).read(1)).governmentIds).toEqual({ sss: '34-•••••••-8', philhealth: '12-•••••••••-2', pagibigMid: '12••-••••-•••2', tin: '12•-•••-••9' });
+  expect(await employees(manager).revealGovernmentIds(1)).toEqual({ sss: '34-1234567-8', philhealth: '12-345678901-2', pagibigMid: '1234-5678-9012', tin: '123-456-789' });
+});
+
+it("refuses letters, symbols and wrong lengths on the server too, and changes nothing", async () => {
+  const manager = portal.signIn({ ...staff, role: 'HRMS Manager' }, ['Employee Information']);
+  for (const bad of [{ sss: '34-123456A-8' }, { sss: '123' }, { philhealth: '12345678901' }, { pagibigMid: '1234-5678' }, { tin: '1234567890' }, { tin: '123.456.789' }]) {
+    await expect(employees(manager).replaceGovernmentIds(1, bad), JSON.stringify(bad)).rejects.toMatchObject({ reason: 'validation' });
+  }
+  expect((await db.query(`SELECT count(*)::int AS n FROM hrms_employee_government_ids`)).rows[0]).toEqual({ n: 0 });
+});
+
+it("a number saved before this rule can be replaced by a clean one, and blank clears it", async () => {
+  const manager = portal.signIn({ ...staff, role: 'HRMS Manager' }, ['Employee Information']);
+  await db.query(`INSERT INTO hrms_employee_government_ids (employee_id, sss, tin) VALUES (1, $1, $2)`, [encryptEmployeeId('SSS 34-1234567-8', 1, 'sss'), encryptEmployeeId('n/a', 1, 'tin')]);
+  expect(await employees(manager).revealGovernmentIds(1, ['sss', 'tin'])).toEqual({ sss: 'SSS 34-1234567-8', tin: 'n/a' });
+  await employees(manager).replaceGovernmentIds(1, { sss: '3412345678' });
+  expect(await employees(manager).revealGovernmentIds(1, ['sss', 'tin'])).toEqual({ sss: '34-1234567-8', tin: null });
 });

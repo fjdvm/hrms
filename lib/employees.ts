@@ -8,6 +8,7 @@ import { CONTACT_COLUMNS, CONTACT_NAME_KEYS, READ_CONTACT_SQL, contactEditAllowe
 import { isClockTime } from "./validators/time";
 import { isWorkingDays } from "./validators/weekdays";
 import { encryptEmployeeId, decryptEmployeeId } from "./employee-encryption";
+import { formatId, idDigits, idProblem } from "./government-ids";
 import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
 import { DOCUMENT_COUNT, PRE_EMPLOYMENT_DOCUMENTS } from "./offer-documents";
@@ -496,8 +497,9 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       const staff = await authorise();
       if (!canSeeEmployeeSensitiveFields(staff.role)) throw new EmployeeError("denied");
       if (!validId(id) || !input || typeof input !== "object" || Array.isArray(input) || Object.keys(input).some(f => !ID_FIELDS.includes(f as typeof ID_FIELDS[number])) ||
-        ID_FIELDS.some(f => input[f] != null && (typeof input[f] !== "string" || !input[f]!.trim() || input[f]!.length > 100))) throw new EmployeeError("validation");
-      const values = ID_FIELDS.map(f => input[f] == null ? null : encryptEmployeeId(input[f]!.trim(), id, f));
+        ID_FIELDS.some(f => input[f] != null && (typeof input[f] !== "string" || !input[f]!.trim() || input[f]!.length > 100 || idProblem(f, input[f]!)))) throw new EmployeeError("validation");
+      // Digits only are stored; the dashes are display.
+      const values = ID_FIELDS.map(f => input[f] == null ? null : encryptEmployeeId(idDigits(input[f]!.trim()), id, f));
       const { rows } = await db.query<{ employee_id: number }>(`WITH actor AS MATERIALIZED (
         SELECT set_config('hrms.actor_id',$6,true),set_config('hrms.actor_name',$7,true)
       ) INSERT INTO public.hrms_employee_government_ids (employee_id,sss,philhealth,pagibig_mid,tin)
@@ -608,7 +610,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       const { rows } = await db.query<GovernmentIds>(`SELECT sss,philhealth,pagibig_mid AS "pagibigMid",tin FROM public.hrms_employee_government_ids WHERE employee_id = $1`, [id]);
       const stored = rows[0];
       const revealed: Partial<GovernmentIds> = {};
-      for (const field of fields) revealed[field] = stored?.[field] ? decryptEmployeeId(stored[field], id, field) : null;
+      for (const field of fields) revealed[field] = stored?.[field] ? formatId(field, decryptEmployeeId(stored[field], id, field)) : null;
       const present = fields.filter(f => revealed[f]);
       if (present.length) await db.query(`INSERT INTO public.hrms_employee_audit (employee_id,actor_id,actor_name,kind,field)
         SELECT $1,$2,$3,'reveal',field FROM unnest($4::text[]) AS field`, [id,staff.id ?? staff.username,staff.name,present]);
@@ -640,7 +642,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       const governmentIds: GovernmentIds | typeof EMPTY_EMPLOYEE_SECTION = ids && Object.values(ids).some(Boolean)
         ? Object.fromEntries(ID_FIELDS.map(field => {
           const value = ids[field] ? decryptEmployeeId(ids[field], id, field) : null;
-          return [field, value ? maskId(value) : null];
+          return [field, value ? maskId(formatId(field, value)) : null];
         })) as GovernmentIds : EMPTY_EMPLOYEE_SECTION;
       // Pay is disclosed on read, so its disclosure is logged here. Fail closed: no response if the audit write fails.
       if (sensitive) await db.query(`INSERT INTO public.hrms_employee_audit (employee_id,actor_id,actor_name,kind,field)
