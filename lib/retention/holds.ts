@@ -15,7 +15,7 @@ const SUBJECT_EXISTS = {
   applicant: `EXISTS (SELECT 1 FROM public.hrms_all_applications WHERE id = ($2::text)::bigint)`,
 } as const;
 const validKind = (kind: unknown): kind is HoldKind => HOLD_KINDS.includes(kind as HoldKind);
-const validId = (id: unknown): id is string => typeof id === "string" && /^[0-9]{1,10}$/.test(id) && Number(id) <= 2_147_483_647;
+const validId = (id: unknown): id is string => typeof id === "string" && /^-?[0-9]{1,10}$/.test(id) && Math.abs(Number(id)) <= 2_147_483_648;
 
 /** The audit target: the kind and id only. Never the person's name. */
 const target = (kind: HoldKind, id: string) => ({ type: kind === "employee" ? "employee" : "applicant", id, display_name: `${kind === "employee" ? "Employee" : "Applicant"} ${id}` });
