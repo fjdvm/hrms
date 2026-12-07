@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FORBIDDEN_LEAVING_METADATA, HRMS_LEAVING_ACTIONS } from "@/lib/audit-catalog";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_LEAVING_ACTIONS } from "@/lib/audit-catalog";
 
 const LIB = new URL("../lib/", import.meta.url);
 const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
@@ -22,5 +22,15 @@ it("the metadata keys the resignation writes send are counts, ids and flags only
   const keys = (await sources()).filter(({ name }) => name.startsWith("resignation-")).flatMap(({ text }) =>
     [...text.matchAll(/jsonb_build_object\('metadata', jsonb_build_object\(([\s\S]*?)\)\)`/g)].flatMap((match) => [...match[1].matchAll(/'([a-z_]+)'/g)].map((key) => key[1])));
   expect(keys.length).toBeGreaterThan(5);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
+});
+
+it("every bulk Account request Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is counts only", async () => {
+  const files = (await sources()).filter(({ text }) => /action: "account_request\./.test(text));
+  const sent = files.flatMap(({ text }) => [...text.matchAll(/action: "(account_request\.[a-z_]+)"/g)].map((match) => match[1]));
+  expect(sent).toContain("account_request.bulk_requested");
+  for (const action of sent) expect(HRMS_BULK_ACCOUNT_ACTIONS as readonly string[], action).toContain(action);
+  const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => [...match[1].matchAll(/([a-z_]+):/g)].map((key) => key[1])));
+  expect(keys.sort()).toEqual(["not_sent_count", "requested_count"]);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
 });
