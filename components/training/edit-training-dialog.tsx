@@ -1,5 +1,7 @@
 "use client";
 
+import { DurationField } from "@/components/schedule/duration-field";
+import { DEFAULT_TRAINING_MINUTES, endAfterChange, initialChoice, type DurationChoice } from "@/lib/session-duration";
 import { useActionState, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, ArrowRight, Calendar, Clock, Link2, Lock, Mail, MapPin, Pencil, Video, X } from "lucide-react";
@@ -47,6 +49,8 @@ export function EditTrainingDialog({ trainingId, training, assigned, lockedResul
   }, {} as EditTrainingState);
   const [values, setValues] = useState<TrainingTerms>(training);
   const [notify, setNotify] = useState(true);
+  // The saved start and end open as the matching duration, or "Custom end time" when it is not a listed one.
+  const [choice, setChoice] = useState<DurationChoice>(() => initialChoice(training.startTime, training.endTime, DEFAULT_TRAINING_MINUTES));
   // Only while the dialog is open and the date can change: a closed dialog looks nothing up, and a locked date is not being chosen.
   const nonWorkingDay = useNonWorkingDay(open && !locked ? values.date : "");
   const errors = state.fieldErrors ?? {};
@@ -110,11 +114,15 @@ export function EditTrainingDialog({ trainingId, training, assigned, lockedResul
                 <div className={box("date")}><input id="edit-date" name={named("date")} type="date" min={values.date < manilaToday() ? values.date : manilaToday()} value={values.date} onChange={set("date")} disabled={locked} className={INPUT} />{lock || <Calendar className="size-4 text-zinc-500" aria-hidden />}</div>
               </Field>
               <Field label="Start time" htmlFor="edit-start" required error={errors.startTime}>
-                <div className={box("startTime")}><input id="edit-start" name={named("startTime")} type="time" value={values.startTime} onChange={set("startTime")} disabled={locked} className={INPUT} />{lock || <Clock className="size-4 text-zinc-500" aria-hidden />}</div>
+                <div className={box("startTime")}><input id="edit-start" name={named("startTime")} type="time" value={values.startTime} onChange={(event) => setValues((current) => ({ ...current, startTime: event.target.value, endTime: endAfterChange(choice, event.target.value, current.endTime) }))} disabled={locked} className={INPUT} />{lock || <Clock className="size-4 text-zinc-500" aria-hidden />}</div>
               </Field>
-              <Field label="End time" htmlFor="edit-end" required error={errors.endTime}>
-                <div className={box("endTime")}><input id="edit-end" name={named("endTime")} type="time" value={values.endTime} onChange={set("endTime")} disabled={locked} className={INPUT} />{lock || <Clock className="size-4 text-zinc-500" aria-hidden />}</div>
-              </Field>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <DurationField
+                  id="edit-duration" start={values.startTime} end={values.endTime} choice={choice} error={errors.endTime} disabled={locked}
+                  onChange={(next, end) => { setChoice(next); setValues((current) => ({ ...current, endTime: end })); }}
+                />
+                <input type="hidden" name={named("endTime")} value={values.endTime} />
+              </div>
             </div>
             <NonWorkingNote day={nonWorkingDay} />
             <fieldset className="flex flex-col gap-[8px]">

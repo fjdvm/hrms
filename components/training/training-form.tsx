@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { Bell, Calendar, Clock, MapPin, Printer, UserPlus, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { DurationField } from "@/components/schedule/duration-field";
 import { Card } from "@/components/ui/card";
 import { MaterialsDropzone, useMaterials } from "@/components/training/materials";
 import { NonWorkingNote, useNonWorkingDay } from "@/components/training/non-working-note";
 import { saveTraining, type SaveTrainingState } from "@/app/(hrms)/training/actions";
+import { DEFAULT_TRAINING_MINUTES, endAfterChange, type DurationChoice } from "@/lib/session-duration";
 import { TRAINING_MODES, type TrainingMode } from "@/lib/training-terms";
 import { cn } from "@/lib/utils";
 
@@ -46,6 +48,10 @@ export function TrainingForm({ today }: { today: string }) {
   const [values, setValues] = useState<Record<string, string>>({ mode: "In person" });
   const value = (name: string) => values[name] ?? state.values?.[name] ?? "";
   const set = (name: string) => (event: { target: { value: string } }) => setValues((current) => ({ ...current, [name]: event.target.value }));
+  const [choice, setChoice] = useState<DurationChoice>(DEFAULT_TRAINING_MINUTES);
+  // The start time moves the end with it, unless the end is a custom one.
+  const setStart = (event: { target: { value: string } }) =>
+    setValues((current) => ({ ...current, startTime: event.target.value, endTime: endAfterChange(choice, event.target.value, current.endTime ?? "") }));
   const mode = (value("mode") || "In person") as TrainingMode;
   const ready = REQUIRED.every((name) => value(name).trim() !== "");
   const nonWorkingDay = useNonWorkingDay(value("date"));
@@ -77,11 +83,15 @@ export function TrainingForm({ today }: { today: string }) {
                 <div className={box("date")}><input id="training-date" name="date" type="date" min={today} value={value("date")} onChange={set("date")} className={INPUT} /><Calendar className="size-4 text-zinc-500" aria-hidden /></div>
               </Field>
               <Field label="Start time" htmlFor="training-start" required error={errors.startTime}>
-                <div className={box("startTime")}><input id="training-start" name="startTime" type="time" value={value("startTime")} onChange={set("startTime")} className={INPUT} /><Clock className="size-4 text-zinc-500" aria-hidden /></div>
+                <div className={box("startTime")}><input id="training-start" name="startTime" type="time" value={value("startTime")} onChange={setStart} className={INPUT} /><Clock className="size-4 text-zinc-500" aria-hidden /></div>
               </Field>
-              <Field label="End time" htmlFor="training-end" required error={errors.endTime}>
-                <div className={box("endTime")}><input id="training-end" name="endTime" type="time" value={value("endTime")} onChange={set("endTime")} className={INPUT} /><Clock className="size-4 text-zinc-500" aria-hidden /></div>
-              </Field>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <DurationField
+                  id="training-duration" start={value("startTime")} end={value("endTime")} choice={choice} error={errors.endTime}
+                  onChange={(next, end) => { setChoice(next); setValues((current) => ({ ...current, endTime: end })); }}
+                />
+                <input type="hidden" name="endTime" value={value("endTime")} />
+              </div>
             </div>
             <NonWorkingNote day={nonWorkingDay} />
             <fieldset className="flex flex-col gap-[8px]">
