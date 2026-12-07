@@ -4,8 +4,9 @@ import { JobPostingForm } from "@/components/job-postings/job-posting-form";
 import { JobTemplateError } from "@/lib/job-postings";
 import { readAiConfig } from "@/lib/ai/config";
 import { requireModule } from "@/lib/portal/staff";
+import { rolesForRequest } from "@/lib/portal/roles";
 import { templatesForRequest } from "@/lib/portal/templates";
-import { createDraft } from "../actions";
+import { addJobRole, createDraft } from "../actions";
 
 export default async function Page() {
   await requireModule("Job Postings");
@@ -14,6 +15,8 @@ export default async function Page() {
     if (!(error instanceof JobTemplateError)) throw error;
     return [];
   });
+
+  const roles = await (await rolesForRequest()).list();
 
   return (
     <div className="flex flex-col gap-md px-md pt-[20px] sm:px-xl">
@@ -35,6 +38,8 @@ export default async function Page() {
         isNew
         canSaveTemplate
         templates={templates}
+        roles={roles}
+        addRole={addJobRole}
         canDraftWithAi={readAiConfig().enabled["job-draft"]}
       />
     </div>
