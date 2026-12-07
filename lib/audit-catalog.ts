@@ -24,3 +24,6 @@ export const HRMS_ERASURE_ACTIONS = ["data_erasure.completed", "data_erasure.car
 
 /** Attendance Actions (`hrmsAttendanceActions`, added by fjdvm/brenraphaels-audit-logs#75). The Module is "Attendance Biometrics". Metadata is counts, a period and a format only: never a file name, person name, punch time, Biometric ID or pay. */
 export const HRMS_ATTENDANCE_ACTIONS = ["attendance_file.imported", "biometric_id.linked", "payroll_inputs.exported"] as const;
+
+/** The Employee import Action (`hrmsEmployeeImportActions`, added by fjdvm/brenraphaels-audit-logs#76). One event per import, Module "Employee Information". Metadata is `ready_count`, `created_count` and `rejected_count` only: never a name, number, contact detail, Biometric ID or file name. Each person created also has the ordinary Employee-creation entry. */
+export const HRMS_EMPLOYEE_IMPORT_ACTIONS = ["employees.imported"] as const;

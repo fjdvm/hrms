@@ -11,9 +11,12 @@ export type EmploymentRow = {
   position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
   probationEndDate: string | null; reportsTo: string; schedule: string;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
-  offerId: number; applicationId: number;
+  /** Null for an Employee created by import: there is no Offer or Application behind them. */
+  offerId: number | null; applicationId: number | null;
   /** The number the biometric scanner knows this Employee by; null until HR saves one. */
   biometricId?: string | null;
+  /** When the Employee was created by import (they have no Portal account until HR links one); null otherwise. */
+  importedAt?: string | null;
   /** How many times the start date was changed while Onboarding; the Start date history opens only when there are some. */
   startDateChanges?: number;
 };
@@ -49,6 +52,7 @@ export function employmentOf(row: EmploymentRow) {
     position: row.position, department: row.department, branch: row.branch, startDate: row.startDate, status: row.status,
     biometricId: row.biometricId ?? null, probationEndDate: row.probationEndDate, startDateChanges: row.startDateChanges ?? 0, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
     shiftStart: row.shiftStart, shiftEnd: row.shiftEnd, workingDays: row.workingDays,
-    hiredFrom: { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
+    hiredFrom: row.offerId === null || row.applicationId === null ? null : { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
+    imported: row.importedAt != null,
   };
 }

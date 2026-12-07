@@ -72,6 +72,8 @@ export type EmployeeListRow = {
   id: number; employeeNumber: string; name: string; initials: string; email: string; position: string; department: string | null;
   branch: string; manager: string; startDate: string; documentsSubmitted: number; documentsTotal: number; documentsMissing: number;
   documentsLabel: string; status: EmployeeStatus;
+  /** Created by import: shown as "Account not set up" until HR links a Portal account. */
+  imported?: boolean;
 };
 const initialsOf = (name: string) => name.split(/\s+/u).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
 const documentsLabel = (submitted: number, total: number) => submitted >= total ? `${total}/${total} complete` : `${submitted}/${total} · ${total - submitted} missing`;
@@ -96,8 +98,8 @@ type EmployeeRow = {
   civilStatus: string | null; mobile: string | null; homeAddress: string | null;
   addressStreet: string | null; addressBarangay: string | null; addressCity: string | null; addressProvince: string | null; addressZip: string | null;
   position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
-  probationEndDate: string | null; offerId: number; applicationId: number; employmentType: string; biometricId: string | null;
-  schedule: string; reportsTo: string; monthlyPay: number; signed: boolean; startDateChanges: number;
+  probationEndDate: string | null; offerId: number | null; applicationId: number | null; employmentType: string; biometricId: string | null; importedAt: string | null;
+  schedule: string; reportsTo: string; monthlyPay: number | null; signed: boolean; startDateChanges: number;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
 };
 export type GovernmentIds = { sss: string | null; philhealth: string | null; pagibigMid: string | null; tin: string | null };
@@ -136,7 +138,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
     if (access.decision !== "allowed") throw new EmployeeError(access.decision);
     return access.staff;
   }
-  async function employeeDocuments(id: number, offerId: number, applicationId: number) {
+  async function employeeDocuments(id: number, offerId: number | null, applicationId: number | null) {
     const { rows: documents } = await db.query<StoredDocument>(`SELECT document_type AS type, source, file_id AS "fileId", file_name AS "fileName",
       COALESCE(uploaded_at, (SELECT od.submitted_at FROM public.hrms_offer_documents od
         WHERE od.offer_id = $2 AND od.document_type = hrms_employee_documents.document_type
@@ -167,7 +169,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
     // Counts and summary describe the Branch and search narrowing, so the tabs always add up to All.
     const { rows } = await db.query<Omit<EmployeeListRow, "initials" | "documentsTotal" | "documentsMissing" | "documentsLabel">>(`
       SELECT e.id, e.employee_number AS "employeeNumber", e.full_name AS name, e.email, e.position, e.department, e.branch,
-        e.reports_to AS manager, e.start_date::text AS "startDate", e.status,
+        COALESCE(e.reports_to, '') AS manager, e.start_date::text AS "startDate", e.status, e.imported_at IS NOT NULL AS imported,
         (SELECT count(*)::int FROM public.hrms_employee_documents d WHERE d.employee_id = e.id
           AND (d.file_id IS NOT NULL OR (d.file_name IS NOT NULL AND d.uploaded_at IS NOT NULL))) AS "documentsSubmitted"
       FROM public.hrms_employees e
@@ -632,11 +634,11 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         e.address_province AS "addressProvince", e.address_zip AS "addressZip",
         e.position, e.department, e.branch, e.start_date::text AS "startDate", e.status,
         e.probation_end_date::text AS "probationEndDate", e.offer_id AS "offerId", e.application_id AS "applicationId",
-        e.employment_type AS "employmentType", e.biometric_id AS "biometricId", e.schedule, e.reports_to AS "reportsTo",
+        COALESCE(e.employment_type, '') AS "employmentType", e.biometric_id AS "biometricId", e.imported_at::text AS "importedAt", COALESCE(e.schedule, '') AS schedule, COALESCE(e.reports_to, '') AS "reportsTo",
         to_char(e.shift_start,'HH24:MI') AS "shiftStart", to_char(e.shift_end,'HH24:MI') AS "shiftEnd", e.working_days::int[] AS "workingDays", e.monthly_salary AS "monthlyPay",
-        o.status = 'Accepted' AS signed,
+        COALESCE(o.status = 'Accepted', false) AS signed,
         (SELECT count(*)::int FROM public.hrms_employee_start_date_changes c WHERE c.employee_id = e.id) AS "startDateChanges"
-        FROM public.hrms_employees e JOIN public.hrms_offers o ON o.id = e.offer_id WHERE e.id = $1`, [id]);
+        FROM public.hrms_employees e LEFT JOIN public.hrms_offers o ON o.id = e.offer_id WHERE e.id = $1`, [id]);
       const e = rows[0];
       if (!e) throw new EmployeeError("not-found");
       const { rows: contacts } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);
@@ -666,7 +668,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         employment: employmentOf(e),
         governmentIds,
         canEdit: { personal: true, employment: true, emergencyContact: true, governmentIds: sensitive, contract: sensitive, documents: true },
-        documentHistory: await readReplacedFiles(db, e.offerId),
+        documentHistory: e.offerId === null ? [] : await readReplacedFiles(db, e.offerId),
         emergencyContact: contacts[0] && Object.values(contacts[0]).some(Boolean) ? contacts[0] : EMPTY_EMPLOYEE_SECTION,
         documents: PRE_EMPLOYMENT_DOCUMENTS.map(document => {
           const stored = documents.find(d => d.type === document.type);

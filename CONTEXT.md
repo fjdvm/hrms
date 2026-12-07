@@ -186,6 +186,13 @@ _Avoid_: Attendance Biometrics, Biometrics
 The attendance counts payroll needs for one pay period (a company Evaluation period), downloaded from the Attendance page's Export payroll inputs button as Excel or CSV, one row per Employee: days present, absences, lates (count and minutes), undertime minutes, approved leave (HR's Excused days), holidays and overtime hours, worked out with the same rules as the Performance score. A day after the last imported date is **no data**, never an absence, and an Employee with no attendance or no shift is listed at the end as No data. The file holds counts only: no pay rate, deduction, tax or ID number. Each export is an Audit Event with the period, format and Employee count.
 _Avoid_: Payroll export file, Payslip
 
+**Employee import**:
+HR's way to bring existing staff into Employee Information from the template (.xls, .xlsx or .csv, up to 25 MB), from the Import employees button. The file is safety-checked, read, and previewed (rows in the file, ready, rejected with each reason, without a Biometric ID); nothing is created until HR confirms, then each ready row becomes an **Imported Employee** in its own transaction. Only Staff holding Employee Information may import. An employee number that already exists is rejected as "Already exists", never overwritten. Government numbers, bank details, addresses and emergency contacts are never read. Each person gets the ordinary Employee-creation entry, and the import itself is one Audit Event (`employees.imported`) with counts only.
+_Avoid_: Bulk upload, Mass hire
+
+**Imported Employee**:
+An Employee created by an Employee import: no Offer, Application or Portal account behind them, shown as "Account not set up" until HR links an account. Their Offer terms (monthly pay, employment type, schedule text, probation, reports to) are empty and read "Not provided yet" until HR fills them in.
+
 **Widget**:
 A summary block on the Dashboard that belongs to exactly one Module (Upcoming Events is the one exception) and is shown only to Staff who hold that Module. Until its Module has data, a Widget shows "Nothing to show yet". The Dashboard has no Widget of its own.
 _Avoid_: Tile, panel
