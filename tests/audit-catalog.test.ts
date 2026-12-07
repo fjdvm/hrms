@@ -55,7 +55,8 @@ it("every erasure Action HRMS sends is in its copy of the audit-logs catalog, an
 });
 
 it("every attendance Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is counts only", async () => {
-  const nested = await Promise.all((await readdir(new URL("attendance-import/", LIB))).filter((name) => name.endsWith(".ts")).map(async (name) => ({ name, text: await readFile(new URL(`attendance-import/${name}`, LIB), "utf8") })));
+  const inFolder = async (folder: string) => Promise.all((await readdir(new URL(`${folder}/`, LIB))).filter((name) => name.endsWith(".ts")).map(async (name) => ({ name, text: await readFile(new URL(`${folder}/${name}`, LIB), "utf8") })));
+  const nested = [...(await inFolder("attendance-import")), ...(await inFolder("payroll-export"))];
   const files = [...(await sources()), ...nested].filter(({ text }) => /action: "(attendance_file|biometric_id|payroll_inputs)\./.test(text));
   const sent = files.flatMap(({ text }) => [...text.matchAll(/action: "((?:attendance_file|biometric_id|payroll_inputs)\.[a-z_]+)"/g)].map((match) => match[1]));
   expect(sent).toEqual(expect.arrayContaining(["attendance_file.imported", "biometric_id.linked"]));
@@ -63,4 +64,8 @@ it("every attendance Action HRMS sends is in its copy of the audit-logs catalog,
   const keys = files.flatMap(({ text }) => [...text.matchAll(/'metadata', jsonb_build_object\(([\s\S]*?)\)\)`/g)].flatMap((match) => [...match[1].matchAll(/'([a-z_]+)'/g)].map((key) => key[1])));
   expect(keys.sort()).toEqual(["linked_count", "rejected_count", "replaced_count", "usable_count"]);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
+  // The payroll export queues its event through queueAuditedChange, so its metadata is an object literal: period, format and Employee count only.
+  expect(sent).toContain("payroll_inputs.exported");
+  const exported = files.flatMap(({ text }) => [...text.matchAll(/action: "payroll_inputs\.exported"[\s\S]*?metadata: \{ ([^\n]*?) \},\n/g)].map((match) => match[1].split(/,\s*(?=\w+(?::|,|$))/).map((part) => part.split(":")[0].trim())));
+  expect(exported).toEqual([["period", "format", "employee_count"]]);
 });

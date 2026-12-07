@@ -182,6 +182,10 @@ The Module for employee attendance, opened at /attendance under Employee in the 
 The number the biometric scanner knows an Employee by: digits only, at most 12, and one Employee per number ("Already used by another Employee" otherwise). HR saves, changes or clears it in the Employment section of the Employee record, and it is shown there. A scanner row is matched by this number only, never by the name in the file. It never appears in an Audit Event, the Employee activity or a log, only as set, changed or cleared. Erasing an Employee's data clears it.
 _Avoid_: Attendance Biometrics, Biometrics
 
+**Payroll inputs**:
+The attendance counts payroll needs for one pay period (a company Evaluation period), downloaded from the Attendance page's Export payroll inputs button as Excel or CSV, one row per Employee: days present, absences, lates (count and minutes), undertime minutes, approved leave (HR's Excused days), holidays and overtime hours, worked out with the same rules as the Performance score. A day after the last imported date is **no data**, never an absence, and an Employee with no attendance or no shift is listed at the end as No data. The file holds counts only: no pay rate, deduction, tax or ID number. Each export is an Audit Event with the period, format and Employee count.
+_Avoid_: Payroll export file, Payslip
+
 **Widget**:
 A summary block on the Dashboard that belongs to exactly one Module (Upcoming Events is the one exception) and is shown only to Staff who hold that Module. Until its Module has data, a Widget shows "Nothing to show yet". The Dashboard has no Widget of its own.
 _Avoid_: Tile, panel

@@ -6,7 +6,7 @@
 - **Imports tab:** one row per past import: file, period and people (from the rows it still holds; a dash when a later import replaced them all), rows, rejected, who imported and when (Manila time).
 - **Without Biometric ID tab:** working Employees with no ID, each linking to the record. `?tab=without`.
 - **Search** filters the rows already on the page in the browser; it makes no request.
-- **Header buttons:** Import attendance opens the dialog below. Export payroll inputs stays disabled until its ticket lands (spec #634).
+- **Header buttons:** Import attendance opens the dialog below. Export payroll inputs opens the export dialog below (ticket #640).
 
 ## Biometric ID
 
@@ -36,3 +36,14 @@ A file with no Attendance Logs layout but a plain table (a heading row of three 
 - The rows then go through the same linking, preview and save as a scanner export.
 - **Remember this mapping for files with the same columns** (ticked by default) stores the column positions in `hrms_attendance_column_mappings`, keyed by the file's normalised headings. The next file with the same headings skips the step and the mapping is applied automatically. Nothing else is stored: no heading text, file name, value or person. Saving a mapping is not an Audit Event (no new Action): the import itself is audited with counts only.
 - Migration `0078-attendance-column-mappings.sql` adds that table. It is forward-only and additive.
+
+## Export payroll inputs (ticket #640)
+
+Export payroll inputs (`components/attendance/export-dialog.tsx`) gives payroll one row per Employee for a **pay period** in **Excel (.xlsx)** or **CSV**. The pay periods are the company Evaluation periods from Performance (an Employee-only period is not offered). It needs the Attendance Module, checked with the Portal on the server for the dialog's reads and for the download (`GET /api/attendance/payroll-inputs?period=<id>&format=xlsx|csv`). The file is built on demand and never stored.
+
+- **Employees:** Probationary and Regular Employees whose start date is on or before the period's end. Those with counts come first by name; those with no attendance, or no shift set, are listed at the end with **No data** in every count column and the reason in *Note*. They are never shown as absent.
+- **Columns:** Employee number, Name, Branch, Days present, Absences, Lates, Late minutes, Undertime minutes, Approved leave days, Holidays, Overtime hours, Days with no data, Note. No pay rate, deduction, tax or ID number is ever in the file. A text cell that starts with `=`, `+`, `-` or `@` is written with a leading apostrophe so it stays plain text; Excel and CSV carry the same cells.
+- **Rules** (`lib/payroll-export/counts.ts`, the same as scoring's): a counted day is a scheduled day (the Employee's working days from their start date, minus company holidays and closures) that is not excused. *Present* has a time-in and a time-out. *Late* is a time-in after the shift start plus the period's grace minutes (exactly at that time is on time); *Late minutes* are measured from the shift start. *Undertime minutes* are minutes before the shift end; *Overtime hours* are minutes after it on present days, in hours to two decimals. *Approved leave* is HR's Excused days for the period (leave is not in HRMS). *Holidays* are the company's days off on a day the Employee works. *Absences* are counted days up to the last imported date with no time-in, with a time-in and no time-out, or marked Absent by HR.
+- **No data, not absence:** a counted day after the last imported date in the period is *Days with no data*. An Employee HR confirmed had no attendance counts as absent through the covered days, as in scoring.
+- **Warning:** when attendance stops before the period ends or an Employee has none, the dialog says how far attendance covers, how many days have no import yet, and how many Employees are listed at the end.
+- **Audit:** `payroll_inputs.exported` (Module *Attendance Biometrics*) with the period (`YYYY-MM-DD/YYYY-MM-DD`), the format and the Employee count, queued before the file is returned; the Staff member's name is the Actor. Never a file name, person name, punch time, Biometric ID or pay.
