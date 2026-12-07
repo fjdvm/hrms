@@ -6,6 +6,7 @@ import { activateDue } from "@/lib/employee-activation";
 import { deliverOfferEmails } from "@/lib/offer-emails";
 import { employeesFor } from "@/lib/employees";
 import { performanceFor } from "@/lib/performance";
+import { UploadRefused, refusalFor, scannerBusyMessage } from "@/lib/upload-rejection";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 let db: PGlite;
@@ -208,4 +209,16 @@ it("puts the Employee on the Performance roster by the new start date", async ()
   await db.exec(`UPDATE hrms_employees SET status = 'Probationary'`);
   expect((await performance().roster(november.id)).rows.map((row) => row.employeeId)).toEqual([]);
   expect((await performance().roster(december.id)).rows.map((row) => row.employeeId)).toEqual([1]);
+});
+
+it("shows the plain message when file-storage refuses the proof, leaves the start date alone, and finishes on a retry", async () => {
+  const requested = await startDates().requestProof(1, pdf());
+  files.confirm.mockRejectedValueOnce(refusalFor(422, "encrypted-pdf"));
+  expect(await change({ proofFileId: requested.fileId }).catch((e) => e)).toMatchObject({ reason: "unavailable", problem: refusalFor(422, "encrypted-pdf")!.message });
+  expect((await employee()).start_date).toBe("2026-11-20");
+  expect(await rows("hrms_employee_start_date_changes")).toEqual([]);
+  files.confirm.mockRejectedValueOnce(new UploadRefused(scannerBusyMessage, true));
+  expect(await change({ proofFileId: requested.fileId }).catch((e) => e)).toMatchObject({ reason: "unavailable", problem: scannerBusyMessage });
+  await change({ proofFileId: requested.fileId });
+  expect((await employee()).start_date).toBe("2026-11-27");
 });

@@ -11,6 +11,7 @@ import {
   scheduleDiffers, type LogEvent, type LogRow, type LogTab, type NotificationLog, type ScheduleChange, type UpdateResult,
   type AssignableEmployee, type AssignedEmployee, type AssignRequest, type AssignResult, type CancelRequest, type CancelResult, type MarkResultsResult, type ReminderResult, type TrainingFeedback, type ResultMark, type MaterialRequest, type TrainingMaterial, type TrainingMode, type TrainingStatus, type TrainingCompletion, type TrainingTab, type TrainingTerms,
 } from "./training-terms";
+import { refusalMessage } from "./upload-rejection";
 
 export type TrainingListItem = {
   id: number;
@@ -73,7 +74,8 @@ export type TrainingDetail = TrainingTerms & {
 };
 
 export class TrainingError extends Error {
-  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict" | "locked" | "early") {
+  /** `problem` is a sentence already written for Staff (an upload file-storage refused). */
+  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found" | "conflict" | "locked" | "early", public readonly problem?: string) {
     super(`Training: ${reason}`);
   }
 }
@@ -114,7 +116,7 @@ export function trainingsFor(sessionHandle: string | undefined, db: Database = d
   }
 
   const validId = (id: unknown) => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 2_147_483_647;
-  const unavailable = (error: unknown): never => { throw error instanceof TrainingError ? error : new TrainingError("unavailable"); };
+  const unavailable = (error: unknown): never => { throw error instanceof TrainingError ? error : new TrainingError("unavailable", refusalMessage(error)); };
 
   async function buildSchedule(trainingIds: number[], includeNames: boolean, printedBy: string): Promise<ScheduleSheet> {
     const ids = [...new Set(trainingIds)];

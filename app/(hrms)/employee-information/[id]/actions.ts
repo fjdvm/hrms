@@ -30,6 +30,7 @@ const PROBLEM_MESSAGES: Record<FieldProblem, string> = {
 
 function fail(error: unknown): string {
   if (!(error instanceof EmployeeError)) throw error;
+  if (error.problem) return error.problem;
   if (error.detail) return PROBLEM_MESSAGES[error.detail];
   if (error.reason === "denied") redirect(NO_ACCESS_PATH);
   if (error.reason === "invalid") redirect(LOGIN_PATH);

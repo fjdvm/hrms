@@ -5,6 +5,7 @@ import { changeStartDate } from "./start-date-change-write";
 import { readStartDateHistory } from "./start-date-change-read";
 import { startDateChangeProblem, type StartDateChangeInput, type StartDateHistoryEntry } from "./start-date-change";
 import { gatewayMaterialFiles, type MaterialFiles } from "./training-material-files";
+import { refusalMessage } from "./upload-rejection";
 
 /** The file-storage operations this needs; the Training materials boundary already does exactly these (Private, Permanent Files). */
 export type StartDateFiles = Pick<MaterialFiles, "requestUpload" | "confirm" | "viewUrl">;
@@ -20,7 +21,7 @@ export class StartDateError extends Error {
 }
 
 const validId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 2_147_483_647;
-const unavailable = (): never => { throw new StartDateError("unavailable"); };
+const unavailable = (error?: unknown): never => { throw new StartDateError("unavailable", refusalMessage(error)); };
 type EmployeeFacts = { status: string; startDate: string; applicantName: string | null; applicantEmail: string | null; role: string | null };
 
 /**

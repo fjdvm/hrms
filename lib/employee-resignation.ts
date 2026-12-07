@@ -10,6 +10,7 @@ import { readResignations } from "./resignation-read";
 import { cancelProblem, lastDayProblem, recordProblem, RESIGNING_STATUSES, type CancelResignationInput, type ChangeLastDayInput, type RecordResignationInput, type ResignationSummary } from "./resignation-terms";
 import { changeLastWorkingDay, recordResignation } from "./resignation-write";
 import { gatewayMaterialFiles, type MaterialFiles } from "./training-material-files";
+import { refusalMessage } from "./upload-rejection";
 
 /** The file-storage operations this needs; the Training materials boundary already does exactly these (Private, Permanent Files). */
 export type ResignationFiles = Pick<MaterialFiles, "requestUpload" | "confirm" | "viewUrl">;
@@ -27,7 +28,7 @@ export class ResignationError extends Error {
 }
 
 const validId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 2_147_483_647;
-const unavailable = (): never => { throw new ResignationError("unavailable"); };
+const unavailable = (error?: unknown): never => { throw new ResignationError("unavailable", refusalMessage(error)); };
 type EmployeeFacts = { status: string; name: string | null; email: string | null };
 type ActiveResignation = { status: string; receivedOn: string; lastWorkingDay: string };
 

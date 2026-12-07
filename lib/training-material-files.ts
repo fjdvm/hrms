@@ -1,3 +1,5 @@
+import { refusalFor } from "./upload-rejection";
+
 /** One-operation-each boundary to file-storage through the api-gateway; replace with a fake in tests. */
 export type MaterialFiles = {
   /** Asks for an upload address for a new Private, Permanent File. */
@@ -30,7 +32,11 @@ export function gatewayMaterialFiles(): MaterialFiles {
       return { fileId: body.id, uploadUrl: body.uploadUrl };
     },
     async confirm(fileId) {
-      if (!(await call(`/files/${id(fileId)}/confirm`, { method: "POST" })).ok) throw new Error("File upload could not be confirmed");
+      const response = await call(`/files/${id(fileId)}/confirm`, { method: "POST" });
+      if (response.ok) return;
+      // A refused file (422 with a reason, or 503 while the scanner is down) says why, in Staff's words.
+      const reason = await response.json().then((answer: { reason?: unknown }) => answer?.reason, () => undefined);
+      throw refusalFor(response.status, reason) ?? new Error("File upload could not be confirmed");
     },
     async remove(fileId) {
       // file-storage answers 204 for a File that is already deleted, so a retry is harmless.

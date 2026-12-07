@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ResignationError, employeeResignationFor, type ResignationFiles } from "@/lib/employee-resignation";
 import { employeeActivationJob } from "@/lib/employee-activation";
 import { deliverOfferEmails } from "@/lib/offer-emails";
+import { UploadRefused, refusalFor, scannerBusyMessage } from "@/lib/upload-rejection";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 let db: PGlite;
@@ -274,4 +275,17 @@ it("refuses without Employee Information", async () => {
   expect(await refused(record({}, outsider))).toBe("denied");
   expect(await refused(resignations(outsider).requestFile(1, "letter", pdf()))).toBe("denied");
   expect(await refused(resignations(undefined).cancel(1, { remark: "x" }))).toBe("invalid");
+});
+
+it("shows the plain message when file-storage refuses the letter, records nothing, and finishes on a retry of the same letter", async () => {
+  const letter = await resignations().requestFile(1, "letter", pdf());
+  const input = { letterFileId: letter.fileId, receivedOn: "2026-12-01", lastWorkingDay: "2026-12-31", reason: "Health", rehireEligible: false, rehireRemark: "", emailEmployee: false };
+  files.confirm.mockRejectedValueOnce(refusalFor(422, "malware"));
+  const refusal = await resignations().record(1, input as never).catch((e) => e);
+  expect(refusal).toMatchObject({ reason: "unavailable", problem: refusalFor(422, "malware")!.message });
+  expect((await db.query(`SELECT 1 FROM hrms_resignations`)).rows).toHaveLength(0);
+  files.confirm.mockRejectedValueOnce(new UploadRefused(scannerBusyMessage, true));
+  expect(await resignations().record(1, input as never).catch((e) => e)).toMatchObject({ reason: "unavailable", problem: scannerBusyMessage });
+  await resignations().record(1, input as never);
+  expect((await db.query(`SELECT 1 FROM hrms_resignations`)).rows).toHaveLength(1);
 });

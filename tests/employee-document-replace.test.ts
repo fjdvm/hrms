@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { employeeDocumentsFor, type EmployeeDocumentFiles } from "@/lib/employee-document-replace";
 import { employeesFor } from "@/lib/employees";
+import { UploadRefused, refusalFor, scannerBusyMessage } from "@/lib/upload-rejection";
 import { FakePortal, portalFetch, FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM } from "./fake-portal";
 
 let db: PGlite;
@@ -139,4 +140,32 @@ it("leaves everything as it was when file-storage is unavailable, and lets a ret
   expect(await history()).toEqual([]);
   expect(await replace().confirmReplacement(1, "nbi", requested.fileId)).toBe(true);
   expect((await current()).file_id).toBe(requested.fileId);
+});
+
+it.each(["type-mismatch", "malware", "unsafe-pdf", "encrypted-pdf", "unsafe-office-file", "not-text", "unreadable-image", "image-too-large"])(
+  "shows the plain message when file-storage refuses the file for %s, and leaves the document and its history as they were", async (reason) => {
+    const requested = await replace().requestReplacement(1, "nbi", pdf());
+    files.confirm.mockRejectedValueOnce(refusalFor(422, reason));
+    const error = await replace().confirmReplacement(1, "nbi", requested.fileId).catch((e) => e);
+    expect(error).toMatchObject({ reason: "unavailable", problem: refusalFor(422, reason)!.message });
+    expect(error.problem).not.toContain(reason);
+    expect((await current()).file_id).toBe("old-file");
+    expect(await history()).toEqual([]);
+  });
+
+it("asks for a retry while the scanner is down, keeps the upload pending and finishes on the same file", async () => {
+  const requested = await replace().requestReplacement(1, "nbi", pdf());
+  files.confirm.mockRejectedValueOnce(new UploadRefused(scannerBusyMessage, true));
+  await expect(replace().confirmReplacement(1, "nbi", requested.fileId)).rejects.toMatchObject({ reason: "unavailable", problem: scannerBusyMessage });
+  expect((await current()).file_id).toBe("old-file");
+  expect(await replace().confirmReplacement(1, "nbi", requested.fileId)).toBe(true);
+  expect((await current()).file_id).toBe(requested.fileId);
+});
+
+it("gives no message for an ordinary outage, so no raw error text reaches Staff", async () => {
+  const requested = await replace().requestReplacement(1, "nbi", pdf());
+  files.confirm.mockRejectedValueOnce(new Error("connect ECONNREFUSED 10.0.0.4:8080"));
+  const error = await replace().confirmReplacement(1, "nbi", requested.fileId).catch((e) => e);
+  expect(error).toMatchObject({ reason: "unavailable" });
+  expect(error.problem).toBeUndefined();
 });
