@@ -11,6 +11,9 @@ import { TrainingError } from "@/lib/trainings";
 import { AccessCutOffError } from "@/lib/employee-access-cutoff";
 import { employeeAccessCutoffForRequest } from "@/lib/portal/employee-access-cutoff";
 import type { PendingCutOff } from "@/lib/access-cutoff-read";
+import { PortalNoticeError, type ActiveNotice } from "@/lib/portal-access-notice";
+import { employeePortalNoticeForRequest } from "@/lib/portal/employee-portal-notice";
+import { portalConfig } from "@/lib/portal/config";
 import { ResignationError } from "@/lib/employee-resignation";
 import { manilaDate } from "@/lib/employee-activation";
 import { employeeResignationForRequest } from "@/lib/portal/employee-resignation";
@@ -58,6 +61,14 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof AccessCutOffError)) throw error;
   }
+  // The Portal's "access suspended" notice. A failure here never hides the profile.
+  let portalNotice: ActiveNotice | null = null;
+  try {
+    portalNotice = await (await employeePortalNoticeForRequest()).active(id);
+  } catch (error) {
+    if (!(error instanceof PortalNoticeError)) throw error;
+  }
+  const portalUsersUrl = portalNotice ? `${portalConfig().portalUrl}/admin/users` : null;
   // The certificate of employment button and list. A failure here never hides the profile.
   let coe: { facts: Awaited<ReturnType<ReturnType<typeof employeeCoeFor>["dialog"]>>; coes: Awaited<ReturnType<ReturnType<typeof employeeCoeFor>["list"]>>; now: string } | null = null;
   try {
@@ -82,7 +93,7 @@ async function Employee({ id }: { id: number }) {
   }
   const erase: EraseOffer = await (await retentionErasureForRequest()).offer("employee", String(id)).catch(() => ({ ok: false, hint: "Not available right now." }));
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} hold={hold} erase={erase} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} portalNotice={portalNotice} portalUsersUrl={portalUsersUrl} coe={coe} rehire={rehire} hold={hold} erase={erase} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {

@@ -1,4 +1,5 @@
 import { countPendingCutOffs } from "./access-cutoff-read";
+import { countActiveNotices } from "./portal-access-notice";
 import { countHoldsEnding } from "./retention/holds-read";
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
@@ -86,6 +87,7 @@ export async function applicantSourcesSummary(range: DashboardRange, db: Databas
  */
 export async function needsAttentionSummary(now: Date, db: Database = database): Promise<NonNullable<DashboardSummary["needsAttention"]>> {
   const pending = await countPendingCutOffs(db);
+  const suspended = await countActiveNotices(db);
   const holdsEnding = await countHoldsEnding(db, manilaToday(now));
   const [review, schedule, results, pastReply, missing] = await Promise.all([
     db.query<{ count: number; oldest: string | null }>(
@@ -129,6 +131,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     offersPastReply: { count: pastReply.rows[0].count, oldestReplyBy: pastReply.rows[0].oldest },
     missingDocuments: missing.rows[0].count,
     ...(pending > 0 ? { accessPending: pending } : {}),
+    ...(suspended > 0 ? { portalSuspended: suspended } : {}),
     ...(holdsEnding.employee + holdsEnding.applicant > 0 ? { holdsEnding } : {}),
   };
 }

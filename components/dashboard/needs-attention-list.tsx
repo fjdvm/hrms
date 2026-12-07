@@ -9,6 +9,7 @@ const ICON: Record<NeedsAttentionRow["id"], LucideIcon> = {
   offers: MailQuestion,
   documents: FileWarning,
   access: ShieldAlert,
+  "portal-suspended": ShieldAlert,
   "holds-employee": Clock,
   "holds-applicant": Clock,
 };
@@ -21,6 +22,7 @@ const COUNT_COLOR: Record<NeedsAttentionRow["id"], string> = {
   offers: "text-[#9a3412]",
   documents: "text-[#8a5a00]",
   access: "text-destructive",
+  "portal-suspended": "text-[#8a5a00]",
   "holds-employee": "text-[#8a5a00]",
   "holds-applicant": "text-[#8a5a00]",
 };
