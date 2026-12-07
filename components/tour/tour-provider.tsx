@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useMemo, useState } from "react";
 import { stepsForReplay } from "@/lib/tour/select";
+import { createSidebarStore, SidebarStoreContext } from "./sidebar-control";
 import { Tour } from "./tour";
 
 type TourControl = { eligible: boolean; stepCount: number; replay: () => void };
@@ -17,12 +18,15 @@ export const useTour = () => useContext(TourContext);
  */
 export function TourProvider({ permittedPages, children }: { permittedPages: string[]; children: React.ReactNode }) {
   const [run, setRun] = useState(0);
+  const [sidebarStore] = useState(createSidebarStore);
   const steps = useMemo(() => stepsForReplay(permittedPages), [permittedPages]);
   const control = useMemo<TourControl>(() => ({ eligible: true, stepCount: steps.length, replay: () => setRun((n) => n + 1) }), [steps.length]);
   return (
     <TourContext.Provider value={control}>
-      {children}
-      {run > 0 && <Tour key={run} steps={steps} replay onClose={() => setRun(0)} />}
+      <SidebarStoreContext.Provider value={sidebarStore}>
+        {children}
+        {run > 0 && <Tour key={run} steps={steps} replay onClose={() => setRun(0)} />}
+      </SidebarStoreContext.Provider>
     </TourContext.Provider>
   );
 }

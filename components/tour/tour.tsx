@@ -1,15 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { endTour } from "@/app/(hrms)/tour-actions";
-import { placeCallout, spotlight, union, type Rect, type Size } from "@/lib/tour/geometry";
+import { isNarrow, narrowLayout, placeCallout, spotlight, union, type Rect, type Size } from "@/lib/tour/geometry";
 import type { TourOutcome } from "@/lib/tour/seen";
 import type { TourStep } from "@/lib/tour/steps";
 import { Callout } from "./callout";
+import { useSidebarStore } from "./sidebar-control";
 import { Spotlight } from "./spotlight";
 
 const FOCUSABLE = "button:not([disabled])";
 const SIZE: Size = { width: 260, height: 190 };
+const NO_STORE = { get: () => null, subscribe: () => () => {} };
+/** The steps whose element lives in the sidebar, which on a phone is a drawer that has to be open to show it. */
+const IN_SIDEBAR = new Set(["sidebar", "dashboard", "hiring", "employee", "training", "performance", "profile"]);
 
 /**
  * The tour: dims the page, outlines one real element and shows its callout. Skip tour, Done and Escape each end it and record the current version
@@ -24,6 +28,10 @@ export function Tour({ steps, replay = false, whatsNew = false, onClose }: { ste
   const callout = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
   const step = steps[index];
+  const store = useSidebarStore() ?? NO_STORE;
+  const sidebar = useSyncExternalStore(store.subscribe, store.get, () => null);
+  const narrow = isNarrow(viewport);
+  const openedByTour = useRef(false);
 
   // Reads the real element and the callout's own size. Runs from a frame callback and the window's resize event, never synchronously in an effect.
   const measure = useCallback(() => {
@@ -40,7 +48,22 @@ export function Tour({ steps, replay = false, whatsNew = false, onClose }: { ste
     const frame = requestAnimationFrame(measure);
     window.addEventListener("resize", measure);
     return () => { cancelAnimationFrame(frame); window.removeEventListener("resize", measure); };
-  }, [measure, index]);
+  }, [measure, index, sidebar?.openMobile]);
+
+  // Animations that end after the frame we measured in (the drawer sliding in) re-measure when they end; nothing runs on a timer.
+  useEffect(() => {
+    document.addEventListener("animationend", measure);
+    document.addEventListener("transitionend", measure);
+    return () => { document.removeEventListener("animationend", measure); document.removeEventListener("transitionend", measure); };
+  }, [measure]);
+
+  // On a phone a sidebar step opens the drawer first and the next step that is not in the sidebar closes it; a drawer the person opened is left alone.
+  const wantDrawer = open && narrow && IN_SIDEBAR.has(step.target);
+  useEffect(() => {
+    if (!sidebar?.isMobile) return;
+    if (wantDrawer && !sidebar.openMobile) { sidebar.setOpenMobile(true); openedByTour.current = true; }
+    else if (!wantDrawer && openedByTour.current) { sidebar.setOpenMobile(false); openedByTour.current = false; }
+  }, [wantDrawer, sidebar]);
 
   // Focus moves into the callout when the tour opens and returns to where it was when it ends.
   useEffect(() => {
@@ -50,7 +73,10 @@ export function Tour({ steps, replay = false, whatsNew = false, onClose }: { ste
   }, []);
   useEffect(() => { callout.current?.querySelector<HTMLElement>("button:last-of-type")?.focus(); }, [index]);
 
-  const end = (outcome: TourOutcome) => { setOpen(false); void (replay ? endTour(outcome, true) : endTour(outcome)); onClose?.(); };
+  const end = (outcome: TourOutcome) => {
+    if (openedByTour.current) { sidebar?.setOpenMobile(false); openedByTour.current = false; }
+    setOpen(false); void (replay ? endTour(outcome, true) : endTour(outcome)); onClose?.();
+  };
   const next = () => (index === steps.length - 1 ? end("completed") : setIndex(index + 1));
   const back = () => setIndex((current) => Math.max(0, current - 1));
 
@@ -68,11 +94,12 @@ export function Tour({ steps, replay = false, whatsNew = false, onClose }: { ste
   };
 
   if (!open) return null;
-  const position = hole ? placeCallout({ hole, viewport, size, placement: step.placement }) : null;
+  const layout = narrow ? narrowLayout({ hole, viewport, size }) : "floating";
+  const position = hole && !narrow ? placeCallout({ hole, viewport, size, placement: step.placement }) : null;
   return (
     <div onKeyDown={onKeyDown}>
       <Spotlight viewport={viewport} hole={hole} />
-      <Callout ref={callout} whatsNew={whatsNew} step={step} index={index} total={steps.length} position={position} onNext={next} onBack={back} onSkip={() => end("skipped")} />
+      <Callout ref={callout} layout={layout} whatsNew={whatsNew} step={step} index={index} total={steps.length} position={position} onNext={next} onBack={back} onSkip={() => end("skipped")} />
     </div>
   );
 }

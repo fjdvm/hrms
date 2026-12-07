@@ -43,3 +43,17 @@ export function union(rects: readonly Rect[]): Rect | null {
   const bottom = Math.max(...rects.map((r) => r.y + r.height));
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
+
+/** The widest viewport that counts as a phone: the same breakpoint the sidebar turns into a drawer at. */
+export const NARROW_MAX_WIDTH = 767;
+export const isNarrow = (viewport: Size) => viewport.width <= NARROW_MAX_WIDTH;
+
+/**
+ * On a narrow screen the callout is fixed along the bottom with no pointer. If the outlined element would sit under it (the profile card at the
+ * foot of the drawer), the callout goes along the top instead so the element is never covered.
+ */
+export function narrowLayout({ hole, viewport, size, margin = 12, gap = 12 }: { hole: Rect | null; viewport: Size; size: Size; margin?: number; gap?: number }): "bottom" | "top" {
+  if (!hole) return "bottom";
+  const calloutTop = viewport.height - margin - size.height;
+  return hole.y + hole.height + gap > calloutTop && hole.y < viewport.height ? "top" : "bottom";
+}
