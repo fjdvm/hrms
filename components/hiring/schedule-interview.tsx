@@ -6,6 +6,8 @@ import Link from "next/link";
 import { AlertCircle, Calendar as CalendarIcon, Clock, Link2, Mail, Map as MapIcon, MapPin, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { DurationField } from "@/components/schedule/duration-field";
+import { CUSTOM, DEFAULT_INTERVIEW_MINUTES, choiceFor, endAfterChange, initialChoice, type DurationChoice } from "@/lib/session-duration";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -51,13 +53,14 @@ function useDraft(interview: ApplicationInterview | undefined) {
   const [form, setForm] = useState(() => initialValues(interview));
   const [shown, setShown] = useState(false);
   const [conflict, setConflict] = useState<Conflict>();
+  const [choice, setChoice] = useState<DurationChoice>(() => initialChoice(form.start, form.end, DEFAULT_INTERVIEW_MINUTES));
   const [failure, setFailure] = useState<string>();
-  return { form, setForm, shown, setShown, conflict, setConflict, failure, setFailure };
+  return { form, setForm, shown, setShown, conflict, setConflict, failure, setFailure, choice, setChoice };
 }
 type Draft = ReturnType<typeof useDraft>;
 
 function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, location, interviewers, today, draft, onSubmit }: Pick<Props, "interview" | "applicantName" | "applicantEmail" | "jobTitle" | "location" | "interviewers"> & { today: string; draft: Draft; onSubmit: (form: InterviewFormValues, interviewer: Interviewer) => void }) {
-  const { form, setForm, shown, setShown, conflict, setConflict, failure, setFailure } = draft;
+  const { form, setForm, shown, setShown, conflict, setConflict, failure, setFailure, choice, setChoice } = draft;
   const [pickingDate, setPickingDate] = useState(false);
   const errors = shown ? interviewFormErrors(form) : {};
   const interviewer = interviewers.find((item) => item.id === form.interviewerId);
@@ -71,7 +74,9 @@ function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, loca
     setFailure(undefined);
   };
   const border = (field: InterviewField) => (errors[field] ? "border-destructive" : "border-zinc-200");
-  const timeError = errors.start ?? errors.end;
+  const timeError = errors.start;
+  // Picking a start time moves the end with it, unless the end is a custom one.
+  const changeStart = (start: string) => change({ start, end: endAfterChange(choice, start, form.end) });
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -82,6 +87,7 @@ function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, loca
   const pickSlot = (slot: FreeInterviewSlot) => {
     const [from, to] = [manilaParts(slot.startsAt), manilaParts(slot.endsAt)];
     setForm((current) => ({ ...current, date: from.date, start: from.time, end: to.time }));
+    setChoice(choiceFor(from.time, to.time) ?? CUSTOM);
     setConflict(undefined);
     setFailure(undefined);
   };
@@ -132,17 +138,19 @@ function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, loca
             </Labelled>
           </div>
           <div className="min-w-0 flex-1">
-            <Labelled label="Time" htmlFor="interview-start" required error={timeError}>
+            <Labelled label="Start time" htmlFor="interview-start" required error={timeError}>
               <div className={cn(BOX, hasConflict || timeError ? "border-[1.5px] border-[#dc2626]" : "border-zinc-200")}>
-                <input id="interview-start" type="time" aria-label="Start time" value={form.start} onChange={(event) => change({ start: event.target.value })} className={INPUT} />
-                <span className="text-zinc-400">–</span>
-                <input type="time" aria-label="End time" value={form.end} onChange={(event) => change({ end: event.target.value })} className={INPUT} />
+                <input id="interview-start" type="time" aria-label="Start time" value={form.start} onChange={(event) => changeStart(event.target.value)} className={INPUT} />
                 <Clock className="size-4 shrink-0 text-zinc-500" />
               </div>
             </Labelled>
             {form.start && form.end && !timeError && <span className="sr-only">{formatTimeRange(form.start, form.end)}</span>}
           </div>
         </div>
+        <DurationField
+          id="interview-duration" start={form.start} end={form.end} choice={choice} error={errors.end}
+          onChange={(next, end) => { setChoice(next); change({ end }); }}
+        />
         <Labelled label="Interviewer" required error={errors.interviewerId}>
           <Select value={form.interviewerId} onValueChange={(interviewerId) => change({ interviewerId })}>
             <SelectTrigger aria-label="Interviewer" className={cn("h-auto rounded-lg bg-white px-[12px] py-[9px] shadow-none", border("interviewerId"))}><SelectValue placeholder="Choose from Staff" /></SelectTrigger>

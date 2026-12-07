@@ -81,7 +81,7 @@ describe("the New training form", () => {
     await userEvent.type(screen.getByLabelText(/^Description/), "Safe handling");
     pick(date(), "2026-11-30");
     pick(screen.getByLabelText(/^Start time/), "09:00");
-    pick(screen.getByLabelText(/^End time/), "11:00");
+    // The 2-hour default makes the end 11:00 AM.
     await userEvent.type(screen.getByLabelText(/^Venue/), "Main kitchen");
     await screen.findByRole("note");
 

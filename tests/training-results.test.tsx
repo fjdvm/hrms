@@ -134,7 +134,7 @@ it("locks the date, time and venue in the Edit dialog once results are recorded,
   await screen.findByLabelText(/^Title/);
   expect(screen.getByText(/The date is locked because results are recorded for 5 employees\. To run it on another date, create a new training\./)).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create new training" }).getAttribute("href")).toBe("/training/new");
-  for (const label of [/^Date/, /^Start time/, /^End time/, /^Venue/]) expect((screen.getByLabelText(label) as HTMLInputElement).disabled).toBe(true);
+  for (const label of [/^Date/, /^Start time/, /^Duration/, /^Venue/]) expect((screen.getByLabelText(label) as HTMLInputElement | HTMLButtonElement).disabled).toBe(true);
   expect(screen.getByText("Date, time and venue can’t change after results are recorded.")).toBeTruthy();
   expect(screen.getByText(/Only the title, trainer, description, objectives and materials can change\./)).toBeTruthy();
   // The title stays editable and the locked schedule still travels with the form so the server sees it unchanged.
