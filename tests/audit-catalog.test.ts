@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FORBIDDEN_LEAVING_METADATA, HRMS_ATTENDANCE_ACTIONS, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_ERASURE_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_ATTENDANCE_ACTIONS, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_EMPLOYEE_IMPORT_ACTIONS, HRMS_ERASURE_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
 
 const LIB = new URL("../lib/", import.meta.url);
 const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
@@ -62,5 +62,15 @@ it("every attendance Action HRMS sends is in its copy of the audit-logs catalog,
   for (const action of sent) expect(HRMS_ATTENDANCE_ACTIONS as readonly string[], action).toContain(action);
   const keys = files.flatMap(({ text }) => [...text.matchAll(/'metadata', jsonb_build_object\(([\s\S]*?)\)\)`/g)].flatMap((match) => [...match[1].matchAll(/'([a-z_]+)'/g)].map((key) => key[1])));
   expect(keys.sort()).toEqual(["linked_count", "rejected_count", "replaced_count", "usable_count"]);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
+});
+
+it("the employee import Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is three counts only", async () => {
+  const text = await readFile(new URL("employee-import/summary-audit.ts", LIB), "utf8");
+  const sent = [...text.matchAll(/action: "(employees\.[a-z_]+)"/g)].map((match) => match[1]);
+  expect(sent).toEqual(["employees.imported"]);
+  for (const action of sent) expect(HRMS_EMPLOYEE_IMPORT_ACTIONS as readonly string[], action).toContain(action);
+  const keys = [...text.matchAll(/'metadata', jsonb_build_object\(([\s\S]*?)\)\)/g)].flatMap((match) => [...match[1].matchAll(/'([a-z_]+)'/g)].map((key) => key[1]));
+  expect(keys.sort()).toEqual(["created_count", "ready_count", "rejected_count"]);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
 });

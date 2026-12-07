@@ -36,7 +36,7 @@ export async function issueCoe(db: Database, staff: Actor, employeeId: number, s
       INSERT INTO public.hrms_employee_audit (employee_id, actor_id, actor_name, kind, field, new_value)
       SELECT c.employee_id, $5::text, $6::text, 'edit', 'certificateOfEmployment', jsonb_build_object('event', 'issued', 'withCompensation', c.with_compensation) FROM created c
     ), queued AS (
-      INSERT INTO public.hrms_offer_emails (id, offer_id, payload) SELECT 'coe.link:' || l.id, t.offer_id, $9::jsonb FROM link l CROSS JOIN target t
+      INSERT INTO public.hrms_offer_emails (id, offer_id, payload) SELECT 'coe.link:' || l.id, t.offer_id, $9::jsonb FROM link l CROSS JOIN target t WHERE t.offer_id IS NOT NULL
     ), audited AS (${audit.sql})
     SELECT (SELECT id FROM created) AS id`, values);
   if (rows[0].id === null) return null;
@@ -67,7 +67,7 @@ export async function resendCoe(db: Database, staff: Actor, employeeId: number, 
       INSERT INTO public.hrms_employee_audit (employee_id, actor_id, actor_name, kind, field, new_value)
       SELECT t.employee_id, $3::text, $4::text, 'edit', 'certificateOfEmployment', jsonb_build_object('event', 'resent') FROM target t
     ), queued AS (
-      INSERT INTO public.hrms_offer_emails (id, offer_id, payload) SELECT 'coe.link:' || l.id, t.offer_id, $7::jsonb FROM link l CROSS JOIN target t
+      INSERT INTO public.hrms_offer_emails (id, offer_id, payload) SELECT 'coe.link:' || l.id, t.offer_id, $7::jsonb FROM link l CROSS JOIN target t WHERE t.offer_id IS NOT NULL
     ), audited AS (${audit.sql})
     SELECT EXISTS (SELECT 1 FROM link) AS done`, values);
   if (!rows[0].done) return false;

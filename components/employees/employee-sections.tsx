@@ -50,7 +50,7 @@ export function PersonalInformation({ personal, edit }: { personal: EmployeeDeta
   );
 }
 
-export function Employment({ employment, employmentType, edit, startDateTools }: { employment: EmployeeDetail["employment"]; employmentType: string; edit?: React.ReactNode; startDateTools?: React.ReactNode }) {
+export function Employment({ employment, employmentType, edit, startDateTools }: { employment: EmployeeDetail["employment"]; employmentType: string | null; edit?: React.ReactNode; startDateTools?: React.ReactNode }) {
   const { hiredFrom } = employment;
   return (
     <Section title="Employment" aside={edit}>
@@ -67,11 +67,13 @@ export function Employment({ employment, employmentType, edit, startDateTools }:
       {/* The days and shift hours when the whole shift is set, the stored text otherwise (employees.read decides); the edit form still edits the stored text. */}
       {text("Work schedule", employment.workSchedule)}
       <Field label="Biometric ID" missing={!employment.biometricId}>{employment.biometricId}</Field>
-      <Field label="Hired from">
-        <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
-        {" · "}
-        <Link href={hiredFrom.applicationUrl} className="text-primary hover:underline">Application #{hiredFrom.applicationId}</Link>
-      </Field>
+      {hiredFrom ? (
+        <Field label="Hired from">
+          <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
+          {" · "}
+          <Link href={hiredFrom.applicationUrl} className="text-primary hover:underline">Application #{hiredFrom.applicationId}</Link>
+        </Field>
+      ) : <Field label="Created from">Imported from a spreadsheet · no Offer or Application</Field>}
     </Section>
   );
 }
@@ -136,7 +138,7 @@ export function DocumentsCard({ employeeId, documents }: { employeeId: number; d
 export function Contract({ contract, edit }: { contract: EmployeeDetail["contract"]; edit?: React.ReactNode }) {
   return (
     <Section title="Contract" cols="grid-cols-1" aside={edit}>
-      <Field label="Offer letter">{contract.offerLetterSigned ? "Signed" : "Not signed"}</Field>
+      <Field label="Offer letter" missing={contract.offerLetterSigned === null}>{contract.offerLetterSigned === null ? "None (imported)" : contract.offerLetterSigned ? "Signed" : "Not signed"}</Field>
       {text("Contract type", contract.contractType)}
       {"monthlyPay" in contract && typeof contract.monthlyPay === "number" && <Field label="Monthly pay">{formatMonthlyPay(contract.monthlyPay)}</Field>}
     </Section>

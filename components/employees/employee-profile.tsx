@@ -63,6 +63,7 @@ export function EmployeeProfile({ employee, history, activity, training, resigna
           <div className="flex min-w-0 flex-col items-start gap-[6px] sm:flex-row sm:flex-wrap sm:items-center sm:gap-[10px]">
             <h1 className="min-w-0 break-words text-[22px] font-semibold text-[#1f1a2e] sm:text-2xl">{personal.name}</h1>
             <Badge variant={STATUS_BADGE[employment.status]}>{employment.status}</Badge>
+            {employee.accountNotSetUp && <span className="rounded-full bg-amber-50 px-[8px] py-[2px] text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">Account not set up</span>}
             {accessPending && <span className="rounded-full bg-red-50 px-[8px] py-[2px] text-[11px] font-medium text-red-900 ring-1 ring-red-200">{pendingChip(accessPending)}</span>}
             {portalNotice && <span className="rounded-full bg-amber-50 px-[8px] py-[2px] text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">{noticeChip(portalNotice)}</span>}
             {hold && <HoldBadge />}

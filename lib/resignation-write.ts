@@ -49,7 +49,7 @@ export async function recordResignation(db: Database, staff: Actor, input: Recor
       SELECT c.employee_id, $10::text, $11::text, 'edit', 'resignation', jsonb_build_object('event', 'recorded', 'lastWorkingDay', c.last_working_day) FROM created c
     ), queued AS (
       INSERT INTO public.hrms_offer_emails (id, offer_id, payload)
-      SELECT 'resignation:' || c.id, t.offer_id, $9::jsonb FROM created c JOIN target t ON t.id = c.employee_id WHERE $9::jsonb IS NOT NULL
+      SELECT 'resignation:' || c.id, t.offer_id, $9::jsonb FROM created c JOIN target t ON t.id = c.employee_id WHERE $9::jsonb IS NOT NULL AND t.offer_id IS NOT NULL
     ), audited AS (${audit.sql})
     SELECT (SELECT id::text FROM created) AS id`, values);
   if (!rows[0].id) return null;

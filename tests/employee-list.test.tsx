@@ -111,7 +111,7 @@ it("exports the current view and says so when the download fails", async () => {
 it("filters by status and sorts without a request, mirroring the choice into the URL", async () => {
   const user = userEvent.setup();
   const replaceState = vi.spyOn(window.history, "replaceState");
-  const base = { initials: "", email: "x@example.test", position: "Cashier", department: null, branch: "Cainta branch", documentsSubmitted: 7, documentsTotal: 7, documentsMissing: 0, documentsLabel: "7/7 complete" };
+  const base = { accountNotSetUp: false, initials: "", email: "x@example.test", position: "Cashier", department: null, branch: "Cainta branch", documentsSubmitted: 7, documentsTotal: 7, documentsMissing: 0, documentsLabel: "7/7 complete" };
   const rows = [
     { ...base, id: 1, employeeNumber: "BR-EMP-0001", name: "Maria Santos", manager: "Liza", startDate: "2026-01-01", status: "Onboarding" as const },
     { ...base, id: 2, employeeNumber: "BR-EMP-0002", name: "Ana Reyes", manager: "Ben", startDate: "2026-02-01", status: "Resigned" as const },
@@ -131,4 +131,12 @@ it("filters by status and sorts without a request, mirroring the choice into the
   expect(replace).not.toHaveBeenCalled();
   await user.click(screen.getByRole("tab", { name: /^AWOL/ }));
   expect(screen.getByText("No employees match these filters.")).toBeTruthy();
+});
+
+it("flags an imported Employee with no Portal account as Account not set up, and shows a missing manager as a dash", () => {
+  const row = { accountNotSetUp: true, initials: "MS", email: "m@example.test", position: "Cashier", department: null, branch: "Cainta", documentsSubmitted: 0, documentsTotal: 7, documentsMissing: 7,
+    documentsLabel: "0/7 · 7 missing", id: 1, employeeNumber: "AA-1", name: "Maria Santos", manager: "", startDate: "2024-01-15", status: "Regular" as const };
+  render(<EmployeeList title="Employee information" subtitle="" rows={[row, { ...row, id: 2, name: "Ana Reyes", accountNotSetUp: false }]} branches={[]} initialStatus="All" initialSort="id" />);
+  expect(screen.getAllByText("Account not set up")).toHaveLength(1);
+  expect(screen.getAllByText("—").length).toBeGreaterThan(0);
 });

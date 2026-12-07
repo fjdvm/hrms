@@ -70,7 +70,7 @@ export function employeeDocumentsFor(sessionHandle: string | undefined, db: Data
           WHERE d.employee_id = $2 AND d.document_type = $3 AND d.file_id IS NOT NULL AND EXISTS (SELECT 1 FROM pending)
         ), archived AS (
           INSERT INTO public.hrms_document_file_history (offer_id, document_type, file_ref, file_name, source, replaced_by)
-          SELECT e.offer_id, $3, p.file_id, p.file_name, p.source, 'staff' FROM previous p JOIN public.hrms_employees e ON e.id = $2
+          SELECT e.offer_id, $3, p.file_id, p.file_name, p.source, 'staff' FROM previous p JOIN public.hrms_employees e ON e.id = $2 AND e.offer_id IS NOT NULL
         ), swapped AS (
           INSERT INTO public.hrms_employee_documents (employee_id, document_type, source, file_id, file_name, uploaded_at, valid_until)
           SELECT employee_id, $3, 'upload', $1, file_name, clock_timestamp(), NULL FROM pending

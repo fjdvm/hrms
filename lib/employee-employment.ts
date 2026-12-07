@@ -9,9 +9,11 @@ import type { EmployeeStatus } from "./employee-fields";
 
 export type EmploymentRow = {
   position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
-  probationEndDate: string | null; reportsTo: string; schedule: string;
+  probationEndDate: string | null; reportsTo: string | null; schedule: string | null;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
-  offerId: number; applicationId: number;
+  offerId: number | null; applicationId: number | null;
+  /** Created by the employee import: no Offer or Application behind it, and no Portal account until HR sets one up. */
+  imported?: boolean;
   /** The number the biometric scanner knows this Employee by; null until HR saves one. */
   biometricId?: string | null;
   /** How many times the start date was changed while Onboarding; the Start date history opens only when there are some. */
@@ -39,7 +41,7 @@ export function compactWorkingDays(days: readonly number[]): string {
  */
 export function workScheduleOf(row: Pick<EmploymentRow, "schedule" | "shiftStart" | "shiftEnd" | "workingDays">): string {
   const { shiftStart, shiftEnd, workingDays } = row;
-  if (!isClockTime(shiftStart) || !isClockTime(shiftEnd) || !isWorkingDays(workingDays)) return row.schedule;
+  if (!isClockTime(shiftStart) || !isClockTime(shiftEnd) || !isWorkingDays(workingDays)) return row.schedule ?? "";
   return `${compactWorkingDays(workingDays)} · ${formatClockTime(shiftStart)} – ${formatClockTime(shiftEnd)}`;
 }
 
@@ -49,6 +51,7 @@ export function employmentOf(row: EmploymentRow) {
     position: row.position, department: row.department, branch: row.branch, startDate: row.startDate, status: row.status,
     biometricId: row.biometricId ?? null, probationEndDate: row.probationEndDate, startDateChanges: row.startDateChanges ?? 0, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
     shiftStart: row.shiftStart, shiftEnd: row.shiftEnd, workingDays: row.workingDays,
-    hiredFrom: { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
+    hiredFrom: row.offerId === null || row.applicationId === null ? null
+      : { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
   };
 }

@@ -55,7 +55,7 @@ export async function cancelResignation(db: Database, staff: Pick<Staff, "id" | 
       SELECT c.employee_id, $5::text, $6::text, 'edit', 'resignation', jsonb_build_object('event', 'cancelled') FROM cancelled c
     ), queued AS (
       INSERT INTO public.hrms_offer_emails (id, offer_id, payload)
-      SELECT 'resignation.cancel:' || c.id, t.offer_id, $7::jsonb FROM cancelled c JOIN target t ON t.id = c.id WHERE $7::jsonb IS NOT NULL
+      SELECT 'resignation.cancel:' || c.id, t.offer_id, $7::jsonb FROM cancelled c JOIN target t ON t.id = c.id WHERE $7::jsonb IS NOT NULL AND t.offer_id IS NOT NULL
     ), audited AS (${cancelled.sql}), audited_withdrawal AS (${withdrawn.sql})
     SELECT EXISTS (SELECT 1 FROM cancelled) AS done`, values);
   if (!rows[0].done) return false;

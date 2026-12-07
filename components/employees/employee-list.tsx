@@ -14,6 +14,7 @@ import { formatOfferDate } from "@/lib/offer-view";
 import { cn } from "@/lib/utils";
 import { EmployeeBranchFilter } from "./employee-branch-filter";
 import { EmployeeExport } from "./employee-export";
+import { ImportEmployees } from "./import/import-dialog";
 import { EmployeeSearch } from "./employee-search";
 import { ViewDropdown } from "./view-dropdown";
 
@@ -44,7 +45,7 @@ function EmployeeTable({ rows }: { rows: EmployeeListRow[] }) {
               </div>
             </TableCell>
             <TableCell className={`${CELL} truncate`} title={employee.branch}>{employee.branch}</TableCell>
-            <TableCell className={`${CELL} truncate`} title={employee.manager}>{employee.manager}</TableCell>
+            <TableCell className={`${CELL} truncate`} title={employee.manager}>{employee.manager || "—"}</TableCell>
             <TableCell className={`${CELL}`}>{formatOfferDate(employee.startDate)}</TableCell>
             <TableCell className={`${CELL}`}>
               <span className={cn("flex items-center gap-[6px] text-[13px] font-medium", employee.documentsMissing === 0 ? "text-[#15803d]" : "text-[#8a5a00]")}>
@@ -52,7 +53,12 @@ function EmployeeTable({ rows }: { rows: EmployeeListRow[] }) {
                 <span className="truncate">{employee.documentsLabel}</span>
               </span>
             </TableCell>
-            <TableCell className={CELL}><Badge variant={STATUS_BADGE[employee.status]}>{employee.status}</Badge></TableCell>
+            <TableCell className={CELL}>
+              <div className="flex flex-wrap items-center gap-[6px]">
+                <Badge variant={STATUS_BADGE[employee.status]}>{employee.status}</Badge>
+                {employee.accountNotSetUp && <span className="rounded-full bg-amber-50 px-[8px] py-[2px] text-[11px] font-medium text-amber-900 ring-1 ring-amber-200">Account not set up</span>}
+              </div>
+            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -84,6 +90,7 @@ export function EmployeeList({ title, subtitle, rows, branches, branch, search, 
     <>
       <PageHeader title={title} subtitle={subtitle}>
         <EmployeeExport status={status} branch={branch} search={search} />
+        <ImportEmployees />
       </PageHeader>
       <StatusTabs label="Filter by status" active={status} onSelect={chooseStatus}
         tabs={STATUS_FILTERS.map((s) => ({ key: s, label: s, count: counts[s] }))}>
