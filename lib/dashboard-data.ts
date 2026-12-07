@@ -1,6 +1,8 @@
 import { countPendingCutOffs } from "./access-cutoff-read";
 import { countActiveNotices } from "./portal-access-notice";
 import { countHoldsEnding } from "./retention/holds-read";
+import { readAiConfig } from "./ai/config";
+import { readAiBudgetUse } from "./ai/budget-use";
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
 import { formatTrainingTimes } from "./training-terms";
@@ -89,6 +91,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
   const pending = await countPendingCutOffs(db);
   const suspended = await countActiveNotices(db);
   const holdsEnding = await countHoldsEnding(db, manilaToday(now));
+  const aiBudget = await readAiBudgetUse(db, readAiConfig().budget, now);
   const [review, schedule, results, pastReply, missing] = await Promise.all([
     db.query<{ count: number; oldest: string | null }>(
       `SELECT count(*)::int AS count, min(applied_at) AS oldest FROM public.hrms_all_applications WHERE stage = 'New'`,
@@ -133,6 +136,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     ...(pending > 0 ? { accessPending: pending } : {}),
     ...(suspended > 0 ? { portalSuspended: suspended } : {}),
     ...(holdsEnding.employee + holdsEnding.applicant > 0 ? { holdsEnding } : {}),
+    ...(aiBudget ? { aiBudget } : {}),
   };
 }
 

@@ -71,6 +71,8 @@ Development suggestions are only offered on a submitted (Evaluated) Evaluation, 
 - **One place in code maps a reason to a code and a message,** beside the other `*-messages.ts` maps. Screens never write a
   code or a message themselves.
 
+For the whole guardrail (the five layers, how to switch prefill off and on, and the Needs attention notice) see [ai-budget-runbook.md](ai-budget-runbook.md).
+
 ## The daily limit
 
 | Setting | Meaning | Default |
