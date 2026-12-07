@@ -133,3 +133,12 @@ it("a step for an area outlines every tab of it together", async () => {
   expect(outline.style.top).toBe("94px");
   expect(outline.style.height).toBe("172px");
 });
+
+it("a What's new tour says so on every step and otherwise behaves the same", async () => {
+  render(<Tour steps={steps} whatsNew />);
+  expect(screen.getByText("What’s new · Step 1 of 3")).toBeTruthy();
+  await next();
+  expect(screen.getByText("What’s new · Step 2 of 3")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  expect(mocks.end.mock.calls).toEqual([["skipped"]]);
+});
