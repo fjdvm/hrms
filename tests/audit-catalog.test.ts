@@ -28,9 +28,9 @@ it("the metadata keys the resignation writes send are counts, ids and flags only
 it("every bulk Account request Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is counts only", async () => {
   const files = (await sources()).filter(({ text }) => /action: "account_request\./.test(text));
   const sent = files.flatMap(({ text }) => [...text.matchAll(/action: "(account_request\.[a-z_]+)"/g)].map((match) => match[1]));
-  expect(sent).toContain("account_request.bulk_requested");
+  expect(sent).toEqual(expect.arrayContaining(["account_request.bulk_requested", "account_request.bulk_no_account_needed"]));
   for (const action of sent) expect(HRMS_BULK_ACCOUNT_ACTIONS as readonly string[], action).toContain(action);
-  const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => [...match[1].matchAll(/([a-z_]+):/g)].map((key) => key[1])));
-  expect(keys.sort()).toEqual(["not_sent_count", "requested_count"]);
+  const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim())));
+  expect(keys.sort()).toEqual(["count", "not_sent_count", "requested_count"]);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
 });

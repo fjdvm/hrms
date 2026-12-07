@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isBulkHire, type BulkHire } from "@/lib/account-request-group";
 import { withoutSent } from "@/lib/account-request-bulk-form";
+import { useBulkNoAccount } from "./bulk-no-account";
 import { useBulkRequest } from "./bulk-request-dialog";
 import { headerState, pickedInView, positionSummary, toggleAll, toggleOne, type SelectableHire } from "@/lib/onboarding-selection";
 
@@ -37,10 +38,11 @@ export function HeaderCheckbox() {
   return <Checkbox aria-label="Select all new hires that need an account" checked={state} onCheckedChange={() => set(toggleAll(rows, picked))} />;
 }
 
-/** "N selected", their positions, Request user accounts and Clear. Nothing shows while nothing is picked, but a result dialog stays until it is closed. */
+/** "N selected", their positions, Request user accounts, No account needed and Clear. Nothing shows while nothing is picked, but a result dialog stays until it is closed. */
 export function SelectionBar() {
   const { rows, picked, set } = use();
   const bulk = useBulkRequest({ onSent: (ids) => set((current) => withoutSent(current, ids)) });
+  const noAccount = useBulkNoAccount({ onDone: (ids) => set((current) => withoutSent(current, ids)) });
   const chosen = pickedInView(rows, picked);
   return (
     <>
@@ -49,11 +51,13 @@ export function SelectionBar() {
           <p className="text-sm"><span className="font-semibold text-zinc-900">{chosen.length} selected</span>{" "}<span className="text-zinc-500">{positionSummary(chosen)}</span></p>
           <div className="ml-auto flex items-center gap-[8px]">
             <Button type="button" size="sm" className="h-auto bg-[#5b2a86] px-[12px] py-[6px] text-[13px]" onClick={() => bulk.start(chosen.filter(isBulkHire))}><UserPlus aria-hidden />Request user accounts</Button>
+            <Button type="button" variant="outline" size="sm" className="h-auto border-[#e6e1ee] bg-white px-[12px] py-[6px] text-[13px] shadow-none" onClick={() => noAccount.start(chosen.filter(isBulkHire))}>No account needed</Button>
             <Button type="button" variant="ghost" className="h-auto px-[12px] py-[6px] text-zinc-500 shadow-none" onClick={() => set(new Set())}>Clear</Button>
           </div>
         </div>
       )}
       {bulk.node}
+      {noAccount.node}
     </>
   );
 }

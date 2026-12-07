@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AccountRequestError } from "@/lib/account-requests";
 import { BULK_LIMIT_MESSAGE, type BulkInput, type BulkResult } from "@/lib/account-request-bulk";
+import type { NoAccountBulkResult } from "@/lib/no-account-bulk";
 import { EmployeeError, type AccountRequestStatus } from "@/lib/employees";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import type { AccountRequestOptions } from "@/lib/portal/account-requests";
@@ -113,6 +114,20 @@ export async function markNoAccountNeeded(employeeId: number): Promise<NoAccount
 /** Undoes "No account needed" until the person has started. */
 export async function undoNoAccountNeeded(employeeId: number): Promise<NoAccountResult> {
   return changeNoAccountNeeded(employeeId, "undo");
+}
+
+export type BulkNoAccountResult = { ok: true; result: NoAccountBulkResult } | { ok: false; error: string };
+
+/** Marks the picked hires "No account needed" with one confirmation. Each hire is marked or refused on its own; the result lists every one. */
+export async function markNoAccountNeededMany(employeeIds: number[]): Promise<BulkNoAccountResult> {
+  try {
+    const result = await (await employeesForRequest()).setNoAccountNeededMany(employeeIds);
+    revalidatePath("/employee-onboarding");
+    return { ok: true, result };
+  } catch (error) {
+    const { reason } = refusal(error);
+    return { ok: false, error: error instanceof AccountRequestError && error.detail.status === "limit" ? BULK_LIMIT_MESSAGE : NO_ACCOUNT_MESSAGES[reason] };
+  }
 }
 
 export type RequestActionResult = { ok: true; remindedAt?: string } | { ok: false; error: string; retryAt?: string; status?: string };

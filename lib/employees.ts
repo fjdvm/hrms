@@ -13,6 +13,7 @@ import { accessFor } from "./portal/access";
 import { DOCUMENT_COUNT, PRE_EMPLOYMENT_DOCUMENTS } from "./offer-documents";
 import { AccountRequestError, validateAccountRequest } from "./account-requests";
 import { sendBulk, validateBulk } from "./account-request-bulk";
+import { markNoAccountBulk, validateNoAccountIds } from "./no-account-bulk";
 import { accountRequestStatusFor, PORTAL_STATUSES, type PortalStatus } from "./account-request-status";
 import { cancelAccountRequest, fetchAccountRequestOptions, remindAccountRequest, sendAccountRequest } from "./portal/account-requests";
 import { gatewayDocumentFiles, type DocumentFiles } from "./document-files";
@@ -429,6 +430,11 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
           AND NOT EXISTS (SELECT 1 FROM public.hrms_account_requests q WHERE q.employee_id = e.id AND q.status IN ('requested','seen','account_created','login_sent'))
         RETURNING e.id`, [employeeId, staff.id ?? staff.username, staff.name, now().toISOString()]);
       if (!rows[0]) await explainRefusal(employeeId);
+    },
+    /** Marks many Onboarding people "No account needed" at once, each through the single action. Same authority as one. */
+    async setNoAccountNeededMany(rawIds: unknown) {
+      const staff = await authoriseActor();
+      return markNoAccountBulk({ db, staff, ids: validateNoAccountIds(rawIds), markOne: (id) => this.setNoAccountNeeded(id) });
     },
     /** Undoes "No account needed", logged the same way. Only until the person has started. */
     async undoNoAccountNeeded(employeeId: number) {
