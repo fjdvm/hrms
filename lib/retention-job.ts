@@ -4,6 +4,7 @@ import { manilaDate } from "./employee-activation";
 import { gatewayMaterialFiles } from "./training-material-files";
 import { retentionConfig, type RetentionConfig } from "./retention/config";
 import { holdLookup, retentionHoldsFor } from "./retention/holds";
+import { retryPendingCareersErasures } from "./retention/erase";
 import { RETENTION_RULES } from "./retention/rules";
 import { runAllRetention, type DeleteFile, type RetentionRule } from "./retention/routine";
 
@@ -23,6 +24,7 @@ export function retentionJob(db: Database = database, now: () => Date = () => ne
     if (!secret || request.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ error: "Unauthorized" }, { status: 401 });
     try {
       const expired = await retentionHoldsFor(undefined, db, now).expireDue();
+      const careersRemoved = await retryPendingCareersErasures(db).catch(() => 0);
       const settings = config();
       const context = { db, config: settings, now, deleteFile, isHeld: holdLookup(db, manilaDate(now())) };
       const runs = await runAllRetention(rules, context);
@@ -36,7 +38,7 @@ export function retentionJob(db: Database = database, now: () => Date = () => ne
         await db.query(`INSERT INTO public.hrms_audit_outbox (id, payload) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO NOTHING`, [id, JSON.stringify(event)]);
         await deliverAuditEvents(db, id).catch(() => undefined);
       }
-      return Response.json({ ok: true, expiredHolds: expired, reportOnly: settings.reportOnly, runs });
+      return Response.json({ ok: true, expiredHolds: expired, careersAccountsRemoved: careersRemoved, reportOnly: settings.reportOnly, runs });
     } catch {
       console.error("Retention run failed");
       return Response.json({ error: "unavailable" }, { status: 503 });

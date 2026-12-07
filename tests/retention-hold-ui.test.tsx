@@ -17,14 +17,15 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 const open = async () => {
-  render(<HoldDialog kind="employee" subjectId="1" subtitle="Maria Santos · Cashier · Regular" today="2026-12-07" />);
+  render(<HoldDialog kind="employee" subjectId="1" subtitle="Maria Santos · Cashier · Regular" today="2026-12-07" erase={{ ok: false, hint: "Only after the record has ended." }} />);
   await userEvent.click(screen.getByRole("button", { name: "Data request" }));
 };
 
-it("opens with the hold choice selected and Erase shown but not available", async () => {
+it("opens with the hold choice selected and Erase shown but not available, with the reason", async () => {
   await open();
   expect(screen.getByText("Maria Santos · Cashier · Regular")).toBeTruthy();
   expect((screen.getByLabelText(/Erase personal data now/) as HTMLInputElement).disabled).toBe(true);
+  expect(screen.getByText("(Only after the record has ended.)")).toBeTruthy();
   expect((screen.getByLabelText(/Hold from deletion/) as HTMLInputElement).checked).toBe(true);
   expect(screen.getByText("Visible to HR only. Never shown to the employee or in any certificate.")).toBeTruthy();
   expect(screen.getByText("You can lift the hold at any time")).toBeTruthy();

@@ -3,8 +3,8 @@ import { RETENTION_PLACEHOLDER, placeholderColumns, type DueRecord, type Retenti
 import { applicationFileIds, clearApplicationData } from "./application-data";
 
 /** The Applications that were Rejected or Withdrawn on or before the cutoff. A Hired Application follows the Employee rule instead. */
-async function dueFrom(db: Database, sql: string, cutoff: Date): Promise<DueRecord[]> {
-  const { rows } = await db.query<{ id: string }>(sql, [cutoff.toISOString()]);
+async function dueFrom(db: Database, sql: string, cutoff: Date, onlyId?: string): Promise<DueRecord[]> {
+  const { rows } = await db.query<{ id: string }>(sql, [cutoff.toISOString(), onlyId ?? null]);
   const due: DueRecord[] = [];
   for (const row of rows) due.push({ id: row.id, fileIds: await applicationFileIds(db, row.id) });
   return due;
@@ -19,7 +19,7 @@ export const careersApplicationsRule: RetentionRule = {
   set: `profile_snapshot = jsonb_strip_nulls(jsonb_build_object('fullName', $2::text, 'email', $2::text, 'retiredAt', to_char(statement_timestamp(), 'YYYY-MM-DD'),
     'expectedSalary', profile_snapshot->'expectedSalary', 'availableFrom', profile_snapshot->'availableFrom')), documents_snapshot = '[]'::jsonb`,
   pending: `NOT (profile_snapshot ? 'retiredAt') AND status IN ('Rejected', 'Withdrawn')`,
-  findDue: (db, cutoff) => dueFrom(db, `SELECT id::text FROM public.applications WHERE status IN ('Rejected', 'Withdrawn') AND NOT (profile_snapshot ? 'retiredAt') AND updated_at <= $1::timestamptz ORDER BY id`, cutoff),
+  findDue: (db, cutoff, onlyId) => dueFrom(db, `SELECT id::text FROM public.applications WHERE status IN ('Rejected', 'Withdrawn') AND NOT (profile_snapshot ? 'retiredAt') AND updated_at <= $1::timestamptz AND ($2::text IS NULL OR id::text = $2) ORDER BY id`, cutoff, onlyId),
   related: clearApplicationData,
 };
 
@@ -30,7 +30,7 @@ export const manualApplicationsRule: RetentionRule = {
     const columns = placeholderColumns(["full_name", "email", "mobile", "address"]);
     return { set: `${columns.set}, referred_by = CASE WHEN source = 'Referral' THEN $2 ELSE NULL END`, pending: columns.pending };
   })(),
-  findDue: (db, cutoff) => dueFrom(db, `SELECT id::text FROM public.hrms_manual_applications WHERE status = 'Rejected' AND full_name <> '[removed]' AND updated_at <= $1::timestamptz ORDER BY id`, cutoff),
+  findDue: (db, cutoff, onlyId) => dueFrom(db, `SELECT id::text FROM public.hrms_manual_applications WHERE status = 'Rejected' AND full_name <> '[removed]' AND updated_at <= $1::timestamptz AND ($2::text IS NULL OR id::text = $2) ORDER BY id`, cutoff, onlyId),
   related: clearApplicationData,
 };
 

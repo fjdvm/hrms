@@ -21,7 +21,8 @@ import { PreviousEmployeeError } from "@/lib/previous-employee";
 import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
 import type { RehireLinks } from "@/lib/employee-rehire-read";
 import { HoldError } from "@/lib/retention/holds";
-import { retentionHoldsForRequest } from "@/lib/portal/retention";
+import { retentionErasureForRequest, retentionHoldsForRequest } from "@/lib/portal/retention";
+import type { EraseOffer } from "@/lib/retention/erase";
 import type { HoldSummary } from "@/lib/retention/holds-terms";
 import { EmployeeSkeleton } from "./employee-skeleton";
 
@@ -79,8 +80,9 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof HoldError)) throw error;
   }
+  const erase: EraseOffer = await (await retentionErasureForRequest()).offer("employee", String(id)).catch(() => ({ ok: false, hint: "Not available right now." }));
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} hold={hold} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} hold={hold} erase={erase} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {

@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FORBIDDEN_LEAVING_METADATA, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_ERASURE_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
 
 const LIB = new URL("../lib/", import.meta.url);
 const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
@@ -42,5 +42,14 @@ it("every retention Action HRMS sends is in its copy of the audit-logs catalog, 
   expect([...new Set(sent)].sort()).toEqual([...HRMS_RETENTION_ACTIONS].sort());
   const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim()).filter(Boolean)));
   expect(keys.length).toBeGreaterThan(8);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key.replace(/^files_deleted_count$/, "deleted_count")), key).toBe(false);
+});
+
+it("every erasure Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is ids, counts, a date and fixed codes only", async () => {
+  const text = await readFile(new URL("retention/erase.ts", LIB), "utf8");
+  const sent = [...text.matchAll(/action: "(data_erasure\.[a-z_]+)"/g)].map((match) => match[1]);
+  expect([...new Set(sent)].sort()).toEqual([...HRMS_ERASURE_ACTIONS].sort());
+  const keys = [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim()).filter(Boolean));
+  expect(keys.length).toBeGreaterThan(6);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key.replace(/^files_deleted_count$/, "deleted_count")), key).toBe(false);
 });
