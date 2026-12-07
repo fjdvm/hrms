@@ -134,7 +134,7 @@ export function suggestionsModule(db: Database, deps: { evaluations: ReturnType<
 
     // Decided in code, before any AI call: neither uses a daily slot.
     if (detail.score.outcome !== "scored") {
-      await logRefusal(db, { staffId: actor.id, feature: "suggestions", model: settings.model, reason: "not-available", now: now() });
+      await logRefusal(db, { subject: { kind: "staff", id: actor.id }, feature: "suggestions", model: settings.model, reason: "not-available", now: now() });
       return { ok: false, kind: "ai", failure: toFailure({ ...describeFailure("not-available", "suggestions", settings.limits.suggestions) }), left: await left() };
     }
     const below = detail.kpis.filter(isBelowTarget);

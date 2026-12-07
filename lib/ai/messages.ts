@@ -5,7 +5,7 @@
  * A code is internal: it goes in logs and the usage table, and no message ever contains one. On a red banner Staff see a
  * Reference ID instead, which support looks up in the usage log.
  */
-export type AiFeature = "job-draft" | "suggestions";
+export type AiFeature = "job-draft" | "suggestions" | "resume-prefill";
 
 export type AiCode = "AI-0089" | "AI-0090" | "AI-0091" | "AI-0092" | "AI-0093" | "AI-0094" | "AI-0100";
 export type AiBanner = "yellow" | "red" | "grey" | "none";
@@ -62,12 +62,15 @@ export type AiFailure = {
 
 const NAMES = {
   "job-draft": { plural: "AI drafts", noun: "drafting", alternative: "write the posting yourself", unusable: "The AI draft couldn't be used. Please try again or write it yourself." },
+  "resume-prefill": { plural: "résumé suggestions", noun: "résumé suggestions", alternative: "fill in your profile yourself", unusable: "Suggestions aren't available right now. You can fill in your profile yourself." },
   suggestions: { plural: "AI suggestions", noun: "suggestions", alternative: "flag development needs yourself", unusable: "The AI suggestions couldn't be used. Please try again or flag a development need yourself." },
 } satisfies Record<AiFeature, { plural: string; noun: string; alternative: string; unusable: string }>;
 
 /** The message Staff read for a reason in a feature. `limit` is the feature's daily allowance, named in the limit message. */
 export function aiMessage(reason: AiReason, feature: AiFeature, limit: number): string | null {
   const names = NAMES[feature];
+  // An Applicant never reads a limit, a budget or a provider message: every refusal is the same plain line (the quiet fallback).
+  if (feature === "resume-prefill") return reason === "feature-off" ? null : names.unusable;
   switch (reason) {
     case "limit-reached": return `You've used all ${limit} ${names.plural} today. The limit resets at 12:00 AM Manila time. You can still ${names.alternative}.`;
     case "budget-reached": return `AI ${names.noun} ${feature === "job-draft" ? "is" : "are"} unavailable right now. Please try again tomorrow.`;

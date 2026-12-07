@@ -7,6 +7,10 @@ export type AiRequest = {
   model: string;
   system: string;
   user: string;
+  /** An image to read beside the text (an image résumé), for models that take images. */
+  image?: { mime: string; base64: string };
+  /** The most tokens the reply may use. */
+  maxOutputTokens?: number;
   /** A JSON Schema the answer must follow (OpenAI structured output). */
   schemaName: string;
   schema: Record<string, unknown>;
@@ -47,7 +51,10 @@ export function createOpenAiClient({ apiKey, fetch: fetcher = globalThis.fetch, 
         signal: controller.signal,
         body: JSON.stringify({
           model: request.model,
-          messages: [{ role: "system", content: request.system }, { role: "user", content: request.user }],
+          max_completion_tokens: request.maxOutputTokens,
+          messages: [{ role: "system", content: request.system }, { role: "user", content: request.image
+            ? [{ type: "text", text: request.user }, { type: "image_url", image_url: { url: `data:${request.image.mime};base64,${request.image.base64}` } }]
+            : request.user }],
           response_format: { type: "json_schema", json_schema: { name: request.schemaName, strict: true, schema: request.schema } },
         }),
       });

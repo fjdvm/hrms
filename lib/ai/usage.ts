@@ -11,20 +11,22 @@ export const newReferenceId = (): string => Array.from({ length: 6 }, () => REFE
  * Checks the daily limits and writes the usage row in one statement (the `hrms_ai_reserve` function, migration 0049), so two
  * requests at the same moment cannot both take the last slot. A reserved request is `pending` and already holds its slot.
  */
-export async function reserveUsage(db: Database, input: { staffId: string; feature: AiFeature; model: string; limit: number; budget: number | null; now: Date }) {
+export type AiSubject = { kind: "staff" | "applicant"; id: string };
+
+export async function reserveUsage(db: Database, input: { subject: AiSubject; feature: AiFeature; model: string; limit: number; budget: number | null; featureBudget?: number | null; now: Date }) {
   const { rows } = await db.query<{ usage_id: number; refusal: "AI-0089" | "AI-0090" | null }>(
-    `SELECT usage_id, refusal FROM public.hrms_ai_reserve($1, $2, $3, $4, $5, $6)`,
-    [input.staffId, input.feature, input.model, input.limit, input.budget, input.now.toISOString()],
+    `SELECT usage_id, refusal FROM public.hrms_ai_reserve_subject($1, $2, $3, $4, $5, $6, $7, $8)`,
+    [input.subject.kind, input.subject.id, input.feature, input.model, input.limit, input.budget, input.featureBudget ?? null, input.now.toISOString()],
   );
   const { usage_id, refusal } = rows[0];
   return { usageId: usage_id, refusal: refusal === "AI-0089" ? ("limit-reached" as const) : refusal === "AI-0090" ? ("budget-reached" as const) : null };
 }
 
 /** Logs a request that was refused before any slot was considered (the feature is switched off). It counts for nothing. */
-export async function logRefusal(db: Database, input: { staffId: string; feature: AiFeature; model: string; reason: AiReason; now: Date }): Promise<void> {
+export async function logRefusal(db: Database, input: { subject: AiSubject; feature: AiFeature; model: string; reason: AiReason; now: Date }): Promise<void> {
   await db.query(
-    `INSERT INTO public.hrms_ai_usage (staff_id, feature, model, outcome, error_code, error_reason, counts_toward_limit, created_at) VALUES ($1, $2, $3, 'refused', $4, $5, false, $6)`,
-    [input.staffId, input.feature, input.model, codeFor(input.reason), input.reason, input.now.toISOString()],
+    `INSERT INTO public.hrms_ai_usage (staff_id, applicant_id, feature, model, outcome, error_code, error_reason, counts_toward_limit, created_at) VALUES ($1, $2, $3, $4, 'refused', $5, $6, false, $7)`,
+    [input.subject.kind === "staff" ? input.subject.id : null, input.subject.kind === "applicant" ? input.subject.id : null, input.feature, input.model, codeFor(input.reason), input.reason, input.now.toISOString()],
   );
 }
 

@@ -277,17 +277,17 @@ describe("the usage log keeps no content", () => {
   });
   it("has no column that could hold text beyond the codes and a Reference ID", async () => {
     const { rows: columns } = await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_name = 'hrms_ai_usage' ORDER BY ordinal_position`);
-    expect(columns.map((c) => c.column_name)).toEqual(["id", "staff_id", "feature", "model", "input_tokens", "output_tokens", "outcome", "error_code", "error_reason", "reference_id", "counts_toward_limit", "created_at", "usage_day"]);
+    expect(columns.map((c) => c.column_name)).toEqual(["id", "staff_id", "feature", "model", "input_tokens", "output_tokens", "outcome", "error_code", "error_reason", "reference_id", "counts_toward_limit", "created_at", "usage_day", "applicant_id"]);
   });
 });
 
 describe("settings", () => {
   it("uses the documented defaults", () => {
-    expect(readAiConfig({})).toEqual({ apiKey: null, model: "gpt-4.1-mini", enabled: { "job-draft": true, suggestions: true }, limits: { "job-draft": 20, suggestions: 60 }, budget: null });
+    expect(readAiConfig({})).toEqual({ apiKey: null, model: "gpt-4.1-mini", enabled: { "job-draft": true, suggestions: true, "resume-prefill": true }, limits: { "job-draft": 20, suggestions: 60, "resume-prefill": 3 }, budget: null, featureBudgets: { "resume-prefill": 50 } });
   });
   it("reads each setting, and ignores a bad number", () => {
     expect(readAiConfig({ OPENAI_API_KEY: " sk-x ", OPENAI_MODEL: "gpt-x", AI_JOB_DRAFTER_ENABLED: "false", AI_SUGGESTIONS_ENABLED: "off", AI_DAILY_LIMIT_JOB_DRAFT: "5", AI_DAILY_LIMIT_SUGGESTIONS: "-3", AI_DAILY_BUDGET: "200" }))
-      .toEqual({ apiKey: "sk-x", model: "gpt-x", enabled: { "job-draft": false, suggestions: false }, limits: { "job-draft": 5, suggestions: 60 }, budget: 200 });
+      .toEqual({ apiKey: "sk-x", model: "gpt-x", enabled: { "job-draft": false, suggestions: false, "resume-prefill": true }, limits: { "job-draft": 5, suggestions: 60, "resume-prefill": 3 }, budget: 200, featureBudgets: { "resume-prefill": 50 } });
     expect(readAiConfig({ AI_DAILY_BUDGET: "abc" }).budget).toBeNull();
   });
 });

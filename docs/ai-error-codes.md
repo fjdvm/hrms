@@ -81,6 +81,9 @@ Development suggestions are only offered on a submitted (Evaluated) Evaluation, 
 | `AI_SUGGESTIONS_ENABLED` | The same switch for Development suggestions | on |
 | `AI_DAILY_LIMIT_JOB_DRAFT` | Drafts per Staff member per Manila day for the Job description drafter | 20 |
 | `AI_DAILY_LIMIT_SUGGESTIONS` | Suggestion runs per Staff member per Manila day for Development suggestions (a month-end run covers many employees) | 60 |
+| `AI_RESUME_PREFILL_ENABLED` | Switch for Careers résumé prefill (Applicants). Off gives `AI-0094`; the Applicant just fills the form by hand. | on |
+| `AI_DAILY_LIMIT_RESUME_PREFILL` | Prefills per **Applicant** per Manila day | 3 |
+| `AI_DAILY_BUDGET_RESUME_PREFILL` | Prefill's own share of the day's calls across all Applicants, on top of `AI_DAILY_BUDGET`. Over it, prefill is refused (`AI-0090`) while Staff features still reserve. | 50 |
 | `AI_DAILY_BUDGET` | Company-wide calls per Manila day across all AI features. **Set to 200 in production.** Unset means no cap. | unset (200 in production) |
 
 - **The day is a Manila calendar day.** The count resets at 12:00 AM Manila time, the same business day the rest of HRMS uses.
@@ -136,3 +139,12 @@ a provider quota error returns `AI-0091` without using a slot; a call over 30 se
 return `AI-0093`; with the switch off the call returns `AI-0094`; and two simultaneous calls at the boundary never both succeed.
 A red error (`AI-0091`, `AI-0092`, `AI-0093`) returns a Reference ID that matches a usage-log row; a yellow or grey one returns none; and no
 message ever contains an internal code.
+
+## Applicant-facing AI: résumé prefill
+
+`resume-prefill` uses the same reservation (`hrms_ai_reserve_subject`, migration 0077), codes and counting as the Staff features, with two differences:
+
+- **The subject is an Applicant.** The usage row stores `applicant_id` (the Careers id) and no name or email; `staff_id` is empty. A row belongs to one or the other.
+- **Every refusal reads the same to the Applicant.** `AI-0089`, `AI-0090`, `AI-0091`, `AI-0092`, `AI-0093` and the rest all show "Suggestions aren't available right now. You can fill in your profile yourself." (`AI-0094`, switched off, shows nothing). No code or Reference ID reaches an Applicant; support finds the row by Reference ID as before. The sub-cap refusal reuses `AI-0090`.
+- **Cost:** a refused request costs nothing; a provider failure gives the slot back; an unusable reply keeps it. A same-file repeat within 24 hours is answered from the cache with no call and no slot. A scan with no readable text returns unusable before any call or slot.
+- **Gateway:** `POST /api/careers/resume-prefill` (Careers bearer key `CAREERS_CALLER_KEY`), body `{ applicantId, fileId }`. HRMS checks the document belongs to the Applicant, passed the file checks (`confirmed_at`) and is a PDF, JPG or PNG, reads it through the file gateway (a short-lived link from `GET /files/:id`, the same service credentials as document viewing), and returns validated suggestions only. Résumé text is cut to 12,000 characters and the reply is capped at 2,000 tokens.
