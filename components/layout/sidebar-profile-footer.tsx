@@ -30,7 +30,7 @@ export function SidebarProfileFooter() {
 
   return (
     <div className="w-full space-y-3">
-      <div className="flex items-center gap-3 rounded-xl border border-sidebar-border bg-background p-3 shadow-xs">
+      <div data-tour="profile" className="flex items-center gap-3 rounded-xl border border-sidebar-border bg-background p-3 shadow-xs">
         <Avatar className="size-12 shrink-0">
           <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
             {initials}

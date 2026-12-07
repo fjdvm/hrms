@@ -57,14 +57,14 @@ export async function staffWithModule(module: string): Promise<Staff | null> {
 }
 
 /** The Staff member and the pages they may open, for the shell. No Module at all means no access. */
-export async function getShell(): Promise<{ staff: Staff; permittedPages: string[] }> {
+export async function getShell(): Promise<{ staff: Staff; permittedPages: string[]; tourEligible: boolean }> {
   const result = await proceed(await (await requestAccess()).overview());
 
   if (result.decision === "denied") {
     redirect(NO_ACCESS_PATH);
   }
 
-  return { staff: result.staff, permittedPages: result.pages };
+  return { staff: result.staff, permittedPages: result.pages, tourEligible: result.tourEligible };
 }
 
 /** Where `/` goes: the first page the Staff member may open, or the "no access" page. */
