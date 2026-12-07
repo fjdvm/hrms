@@ -18,6 +18,8 @@ import { DeadlinePicker } from "./deadline-picker";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
+import { RoleSelect } from "./role-select";
+import type { AddRoleResult } from "@/lib/job-roles-store";
 import { TemplatePicker } from "./template-picker";
 
 type Props = {
@@ -42,6 +44,9 @@ type Props = {
   templateActions?: React.ReactNode;
   /** The Job description drafter is switched on. It is still never offered on a Published, Closed or Filled posting. */
   canDraftWithAi?: boolean;
+  /** The Job title is a dropdown of these roles with "Add a new role…"; without them it is a plain text field. */
+  roles?: string[];
+  addRole?: (name: string) => Promise<AddRoleResult>;
 };
 
 const noAction = async (): Promise<FormState> => ({});
@@ -240,6 +245,8 @@ export function JobPostingForm({
   templates,
   templateActions,
   canDraftWithAi,
+  roles,
+  addRole,
 }: Props) {
   // Choosing a template refills the fields below; the deadline stays as it was.
   const [deadline, setDeadline] = useState(posting?.deadline ?? null);
@@ -283,15 +290,19 @@ export function JobPostingForm({
             <Section title="Role">
               <Field name="title" label="Job title" required error={errors.title}>
                 <div className="flex overflow-hidden rounded-lg border border-[#e4e4e7] bg-white focus-within:border-[#8b5cf6] has-[[aria-invalid=true]]:border-destructive">
-                  <input
-                    id="title"
-                    name="title"
-                    {...invalid("title")}
-                    defaultValue={values?.title}
-                    onChange={(event) => setTitle(event.target.value)}
-                    placeholder="e.g. Production Staff"
-                    className="min-w-0 flex-1 bg-transparent px-[12px] py-[10px] text-sm text-[#18181b] outline-none placeholder:text-[#a1a1aa]"
-                  />
+                  {roles && addRole ? (
+                    <RoleSelect roles={roles} value={title} onChange={setTitle} onAdd={addRole} invalidProps={invalid("title")} />
+                  ) : (
+                    <input
+                      id="title"
+                      name="title"
+                      {...invalid("title")}
+                      value={title}
+                      onChange={(event) => setTitle(event.target.value)}
+                      placeholder="e.g. Production Staff"
+                      className="min-w-0 flex-1 bg-transparent px-[12px] py-[10px] text-sm text-[#18181b] outline-none placeholder:text-[#a1a1aa]"
+                    />
+                  )}
                   {templates && !template && !readOnly && (
                     <TemplatePicker
                       templates={templates}
@@ -306,7 +317,7 @@ export function JobPostingForm({
                   <p className="text-xs text-[#71717a]">
                     {templates.length === 0
                       ? "No templates yet. Tick “Save as template” in the Template section and this role will show up here next time."
-                      : "Pick a template to fill in the form, or type a new title to start blank."}
+                      : "Pick a template to fill in the form, or choose a role to start blank."}
                   </p>
                 )}
               </Field>

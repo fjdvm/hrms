@@ -9,7 +9,9 @@ import { JobPostingForm } from "@/components/job-postings/job-posting-form";
 import { postingsForRequest } from "@/lib/portal/postings";
 import { readAiConfig } from "@/lib/ai/config";
 import { requireModule } from "@/lib/portal/staff";
+import { rolesForRequest } from "@/lib/portal/roles";
 import {
+  addJobRole,
   closePosting,
   fillPosting,
   removeDraft,
@@ -34,6 +36,7 @@ export default async function Page({
   const posting = await (await postingsForRequest()).read(id);
 
   if (!posting) notFound();
+  const roles = await (await rolesForRequest()).list();
   const footer = editFooter(posting.status);
   const actions = statusActions(posting.status);
 
@@ -82,6 +85,8 @@ export default async function Page({
       </div>
       <JobPostingForm
         posting={posting}
+        roles={roles}
+        addRole={addJobRole}
         action={
           footer.saveAsDraft
             ? updateDraft.bind(null, id)

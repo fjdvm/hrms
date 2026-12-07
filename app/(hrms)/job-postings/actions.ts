@@ -7,6 +7,8 @@ import { fieldsFromForm } from "@/lib/job-posting-form";
 import { JobPostingError, retryJobPostingAnnouncements, type JobPostingFields, type PostingSubmitOptions, type jobPostingsFor } from "@/lib/job-postings";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { postingsForRequest } from "@/lib/portal/postings";
+import { rolesForRequest } from "@/lib/portal/roles";
+import type { AddRoleResult } from "@/lib/job-roles-store";
 
 export type FormState = { error?: string; fieldErrors?: Partial<Record<keyof JobPostingFields | "templateName", string>> };
 
@@ -80,4 +82,9 @@ export async function fillPosting(id: string): Promise<FormState> {
 
 export async function removeDraft(id: string): Promise<FormState> {
   return run((postings) => postings.deleteDraft(id));
+}
+
+/** "Add a new role…" in the Job title: saves a valid role to the list and returns it to be selected. */
+export async function addJobRole(name: string): Promise<AddRoleResult> {
+  return (await rolesForRequest()).add(String(name ?? ""));
 }
