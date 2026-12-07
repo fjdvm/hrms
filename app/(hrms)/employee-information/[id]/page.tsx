@@ -20,6 +20,9 @@ import { employeeCoeForRequest } from "@/lib/portal/employee-coe";
 import { PreviousEmployeeError } from "@/lib/previous-employee";
 import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
 import type { RehireLinks } from "@/lib/employee-rehire-read";
+import { HoldError } from "@/lib/retention/holds";
+import { retentionHoldsForRequest } from "@/lib/portal/retention";
+import type { HoldSummary } from "@/lib/retention/holds-terms";
 import { EmployeeSkeleton } from "./employee-skeleton";
 
 async function Employee({ id }: { id: number }) {
@@ -69,8 +72,15 @@ async function Employee({ id }: { id: number }) {
   } catch (error) {
     if (!(error instanceof PreviousEmployeeError)) throw error;
   }
+  // The retention hold badge and banner. A failure here never hides the profile.
+  let hold: HoldSummary | null = null;
+  try {
+    hold = await (await retentionHoldsForRequest()).read("employee", String(id));
+  } catch (error) {
+    if (!(error instanceof HoldError)) throw error;
+  }
   const training = trainingHistory ? <ProfileTrainingHistory history={trainingHistory} /> : undefined;
-  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} today={manilaDate(new Date())} />;
+  return <EmployeeProfile employee={employee} history={history} activity={activity} training={training} resignations={resignations} accessPending={accessPending} coe={coe} rehire={rehire} hold={hold} today={manilaDate(new Date())} />;
 }
 
 export default async function Page({ params }: PageProps<"/employee-information/[id]">) {

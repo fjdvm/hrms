@@ -1,4 +1,5 @@
 import { countPendingCutOffs } from "./access-cutoff-read";
+import { countHoldsEnding } from "./retention/holds-read";
 import { database, type Database } from "./database";
 import { TAKES_PLACE } from "./interview-booking";
 import { formatTrainingTimes } from "./training-terms";
@@ -85,6 +86,7 @@ export async function applicantSourcesSummary(range: DashboardRange, db: Databas
  */
 export async function needsAttentionSummary(now: Date, db: Database = database): Promise<NonNullable<DashboardSummary["needsAttention"]>> {
   const pending = await countPendingCutOffs(db);
+  const holdsEnding = await countHoldsEnding(db, manilaToday(now));
   const [review, schedule, results, pastReply, missing] = await Promise.all([
     db.query<{ count: number; oldest: string | null }>(
       `SELECT count(*)::int AS count, min(applied_at) AS oldest FROM public.hrms_all_applications WHERE stage = 'New'`,
@@ -127,6 +129,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     offersPastReply: { count: pastReply.rows[0].count, oldestReplyBy: pastReply.rows[0].oldest },
     missingDocuments: missing.rows[0].count,
     ...(pending > 0 ? { accessPending: pending } : {}),
+    ...(holdsEnding.employee + holdsEnding.applicant > 0 ? { holdsEnding } : {}),
   };
 }
 

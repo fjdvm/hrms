@@ -531,10 +531,12 @@ export interface NeedsAttentionCounts {
   missingDocuments: number;
   /** Employees whose access cut-off the Portal has not confirmed. Present only when there is at least one, so a quiet day adds nothing. */
   accessPending?: number;
+  /** Retention holds that end within 14 days, by the kind of record. Present only when there is at least one. */
+  holdsEnding?: { employee: number; applicant: number };
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents" | "access";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "holds-employee" | "holds-applicant";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -747,6 +749,8 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   offers: "/offers",
   documents: "/offers",
   access: "/employee-information",
+  "holds-employee": "/employee-information",
+  "holds-applicant": "/applicants",
 };
 
 /**
@@ -809,6 +813,15 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
       count: data.accessPending,
       href: "/employee-information",
       muted: false,
+    }] : []),
+    // Problem-only lines: a retention hold ends within 14 days, so HR can lift it or let it end. Each is shown to the Module that owns the record.
+    ...(data.holdsEnding?.employee ? [{
+      id: "holds-employee" as const, title: "Retention holds ending", detail: "Employee records, within 14 days. Lift or let them end",
+      count: data.holdsEnding.employee, href: "/employee-information", muted: false,
+    }] : []),
+    ...(data.holdsEnding?.applicant ? [{
+      id: "holds-applicant" as const, title: "Retention holds ending", detail: "Applications, within 14 days. Lift or let them end",
+      count: data.holdsEnding.applicant, href: "/applicants", muted: false,
     }] : []),
   ];
   const shown = rows.filter((row) => permittedPages.includes(NEEDS_ATTENTION_PAGE[row.id]));

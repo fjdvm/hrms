@@ -1,6 +1,6 @@
 import { readdir, readFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { FORBIDDEN_LEAVING_METADATA, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_LEAVING_ACTIONS } from "@/lib/audit-catalog";
+import { FORBIDDEN_LEAVING_METADATA, HRMS_BULK_ACCOUNT_ACTIONS, HRMS_LEAVING_ACTIONS, HRMS_RETENTION_ACTIONS } from "@/lib/audit-catalog";
 
 const LIB = new URL("../lib/", import.meta.url);
 const sources = async () => Promise.all((await readdir(LIB)).filter((name) => name.endsWith(".ts"))
@@ -33,4 +33,14 @@ it("every bulk Account request Action HRMS sends is in its copy of the audit-log
   const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim())));
   expect(keys.sort()).toEqual(["count", "not_sent_count", "requested_count"]);
   for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key), key).toBe(false);
+});
+
+it("every retention Action HRMS sends is in its copy of the audit-logs catalog, and its metadata is ids, counts and flags only", async () => {
+  const nested = await Promise.all((await readdir(new URL("retention/", LIB))).filter((name) => name.endsWith(".ts")).map(async (name) => ({ name, text: await readFile(new URL(`retention/${name}`, LIB), "utf8") })));
+  const files = [...(await sources()), ...nested].filter(({ text }) => /action: "retention/.test(text));
+  const sent = files.flatMap(({ text }) => [...text.matchAll(/action: "(retention[a-z_]*\.[a-z_]+)"/g)].map((match) => match[1]));
+  expect([...new Set(sent)].sort()).toEqual([...HRMS_RETENTION_ACTIONS].sort());
+  const keys = files.flatMap(({ text }) => [...text.matchAll(/metadata: \{([^}]*)\}/g)].flatMap((match) => match[1].split(",").map((part) => part.split(":")[0].trim()).filter(Boolean)));
+  expect(keys.length).toBeGreaterThan(8);
+  for (const key of keys) expect(FORBIDDEN_LEAVING_METADATA.test(key.replace(/^files_deleted_count$/, "deleted_count")), key).toBe(false);
 });
