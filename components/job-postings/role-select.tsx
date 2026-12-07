@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState } from "react";
+import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,7 +31,7 @@ export function RoleSelect({
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string>();
-  const [pending, start] = useTransition();
+  const [pending, start] = useTrackedTransition();
   const options = buildRoleList(roles);
   const listed = options.some((role) => matchKey(role) === matchKey(value));
   const shown = value && !listed ? [value, ...options] : options;
