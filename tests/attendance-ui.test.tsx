@@ -90,10 +90,10 @@ describe("the page frame", () => {
     expect(["imports", "x", undefined, ""].map(tabFromParam)).toEqual(["imports", "imports", "imports", "imports"]);
   });
 
-  it("keeps Export payroll inputs disabled until its dialog arrives, enables Import attendance, and reuses one skeleton", () => {
+  it("enables Export payroll inputs and Import attendance, and reuses one skeleton", () => {
     render(<AttendanceHeader />);
     expect(screen.getByRole("heading", { name: "Attendance" })).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Export payroll inputs" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Export payroll inputs" }) as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByRole("button", { name: "Import attendance" }) as HTMLButtonElement).disabled).toBe(false);
     cleanup();
     render(<AttendanceBodySkeleton />);
