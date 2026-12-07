@@ -4,7 +4,7 @@ import { emailProblem, phoneProblem, EMAIL_MESSAGE, PHONE_MESSAGE } from "../val
 import { PERSON_NAME_MESSAGE, personNameProblem } from "../validators/person-name";
 import { cleanText, hasControlCharacters, matchKey } from "../validators/text";
 import type { WorkSchedule } from "../work-schedule";
-import type { RawRow } from "./headings";
+import { EXAMPLE_NUMBER, type RawRow } from "./headings";
 import { parseShift } from "./shift";
 
 /** What a row is checked against: the values HRMS knows, and today's date (Manila). */
@@ -40,6 +40,7 @@ function checkRow(raw: RawRow, known: Known): string | Parsed {
   const text = (value: string) => cleanText(value);
   const employeeNumber = text(raw.employeeNumber);
   if (!employeeNumber) return "Employee number is empty.";
+  if (matchKey(employeeNumber) === matchKey(EXAMPLE_NUMBER)) return "This is the example row from the template. Delete it before importing.";
   if (!NUMBER.test(employeeNumber)) return "Employee number can only have letters, digits and dashes (up to 30).";
   if (known.employeeNumbers.has(matchKey(employeeNumber))) return ALREADY_EXISTS;
 

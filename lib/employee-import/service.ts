@@ -7,9 +7,10 @@ import { accessFor } from "../portal/access";
 import { cleanText } from "../validators/text";
 import { createEmployees, IMPORT_MODULE, recordImportSummary } from "./create";
 import { locateColumns, MAX_IMPORT_ROWS, rowsOf } from "./headings";
-import { readKnown } from "./known";
+import { readKnown, readShifts } from "./known";
 import type { EmployeeImportProblem } from "./messages";
 import { checkRows, type Checked, type Rejection } from "./rules";
+import { templateFile } from "./template";
 
 /** Why an import call was refused: `validation` carries the problem HR reads (see messages). */
 export class EmployeeImportError extends Error {
@@ -63,6 +64,12 @@ export function employeeImportFor(sessionHandle: string | undefined, db: Databas
   }
 
   return {
+    /** The template, built now from what HRMS allows at this moment. Nothing is stored. */
+    template: () => guard((async () => {
+      await authorise();
+      return templateFile(await readKnown(db), await readShifts(db));
+    })()),
+
     /** Step 1: an upload address for the file. The browser then PUTs the bytes straight to it. */
     start: (input: { fileName: string; size: number }) => guard((async () => {
       await authorise();
