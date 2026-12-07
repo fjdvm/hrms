@@ -535,10 +535,12 @@ export interface NeedsAttentionCounts {
   portalSuspended?: number;
   /** Retention holds that end within 14 days, by the kind of record. Present only when there is at least one. */
   holdsEnding?: { employee: number; applicant: number };
+  /** The day's AI budget, once 80% of it is used (and again when it is used up). Absent below that and when no budget is set. */
+  aiBudget?: { used: number; budget: number; level: "warning" | "paused" };
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant" | "ai-budget-warning" | "ai-budget-paused";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -754,6 +756,9 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   "portal-suspended": "/employee-information",
   "holds-employee": "/employee-information",
   "holds-applicant": "/applicants",
+  // Résumé prefill serves Applicants, so the people who see Applications see this notice.
+  "ai-budget-warning": "/applicants",
+  "ai-budget-paused": "/applicants",
 };
 
 /**
@@ -834,6 +839,17 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
     ...(data.holdsEnding?.applicant ? [{
       id: "holds-applicant" as const, title: "Retention holds ending", detail: "Applications, within 14 days. Lift or let them end",
       count: data.holdsEnding.applicant, href: "/applicants", muted: false,
+    }] : []),
+    // Problem-only lines: the day's AI budget is nearly used (80%) or used up. Read when the Dashboard opens, and gone the next Manila day.
+    ...(data.aiBudget?.level === "warning" ? [{
+      id: "ai-budget-warning" as const, title: "AI budget nearly used",
+      detail: `${data.aiBudget.used} of ${data.aiBudget.budget} AI calls used today`,
+      count: 1, href: "/applicants", muted: false,
+    }] : []),
+    ...(data.aiBudget?.level === "paused" ? [{
+      id: "ai-budget-paused" as const, title: "AI budget used up",
+      detail: `${data.aiBudget.used} of ${data.aiBudget.budget} used. Prefill paused until tomorrow`,
+      count: 1, href: "/applicants", muted: false,
     }] : []),
   ];
   const shown = rows.filter((row) => permittedPages.includes(NEEDS_ATTENTION_PAGE[row.id]));
