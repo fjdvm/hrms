@@ -247,6 +247,9 @@ A Detail Widget, owned by Interviews, that lists the next five Interviews still 
 **Where applicants come from**:
 A Detail Widget, owned by Applications, that shows each Source's share of the Applications received in the Dashboard Range and its hire rate, the Applications from that Source that have reached Hired as a percent of those from it. "Unspecified" appears as a row only when it has Applications and never wins a headline. Its headline names the Source with the most Applications and the Source with the highest hire rate, falling back to "Careers page brings the most applicants" when no Application was received.
 
+**Previous employee flag**:
+A flag on an Application saying its Applicant may be a former Employee. It is raised in one indexed lookup when the Application is received, by the first and last word of the name after folding case, accents and spacing (ADR-0010), or by hand through "Link a former employee". It is open until HR confirms "same person" or dismisses "not the same person" (permanent for that Application). The badge and banner name the match and show the dates and a same-mobile hint, never how the employment ended. Only after confirmation, and only to Staff holding Employee Information, are the previous status, rehire eligibility and rehire remark shown; the reason for leaving never is. A warning shows only for a person marked not eligible for rehire, and it never blocks anything.
+
 ## UI design reference
 
 The Figma file [Bren Raphael's CRM - Orders Prototype](https://www.figma.com/design/76nS6Pw2TXA6fWfUvTmzJ1/Bren-Raphael-s-CRM---Orders-Prototype?node-id=0-1&p=f&t=ZlW5bZYq2Dp1w315-0) is the reference for all UI design in HRMS. Always check it before building or changing any UI.

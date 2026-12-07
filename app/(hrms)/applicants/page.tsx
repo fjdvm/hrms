@@ -16,6 +16,10 @@ import { ApplicationError, type ApplicationListItem, type ApplicationPage, type 
 import { STAGE_BADGE, STAGE_TABS, applicantsHref, formatApplied, formatRange, formatShowing, formatSubtitle, jobFromParam, pageCount, pageFromParam, searchFromParam, stageFromParam } from "@/lib/application-view";
 import { applicationsForRequest } from "@/lib/portal/applications";
 import { requireModule } from "@/lib/portal/staff";
+import { PreviousEmployeeBadge } from "@/components/hiring/previous-employee-badge";
+import { PreviousEmployeeError } from "@/lib/previous-employee";
+import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
+import type { FlagState } from "@/lib/previous-employee-terms";
 
 const TITLE = "Applicants";
 
@@ -28,7 +32,7 @@ function Notice({ children, action }: { children: React.ReactNode; action?: Reac
   );
 }
 
-function ApplicantsTable({ rows }: { rows: ApplicationListItem[] }) {
+function ApplicantsTable({ rows, flags }: { rows: ApplicationListItem[]; flags: Map<number, FlagState> }) {
   return (
     <Table className="min-w-[900px]">
       <TableHeader>
@@ -45,7 +49,7 @@ function ApplicantsTable({ rows }: { rows: ApplicationListItem[] }) {
         {rows.map((row) => (
           <TableRow key={row.id} className="relative border-border-subtle">
             <TableCell className={CELL}>
-              <PersonCell name={row.applicantName} subtitle={row.applicantEmail} href={`/applicants/${row.id}`} />
+              <PersonCell name={row.applicantName} subtitle={row.applicantEmail} href={`/applicants/${row.id}`} badge={flags.has(row.id) ? <PreviousEmployeeBadge state={flags.get(row.id) as FlagState} /> : undefined} />
             </TableCell>
             <TableCell className={CELL}>
               <p>{row.jobPostingTitle}</p>
@@ -104,6 +108,13 @@ async function Listing({ page, stage, search, job }: { page: number; stage: Appl
     );
   }
 
+  // The "Previous employee?" badges. A failure here never hides the list.
+  let flags = new Map<number, FlagState>();
+  try {
+    flags = await (await previousEmployeeForRequest()).states(result.rows.map((row) => row.id));
+  } catch (error) {
+    if (!(error instanceof PreviousEmployeeError)) throw error;
+  }
   const { rows, total, newThisWeek, stageCounts, jobPostingOptions } = result;
   const filtered = stage !== "All" || search !== undefined || job !== undefined;
   return (
@@ -133,7 +144,7 @@ async function Listing({ page, stage, search, job }: { page: number; stage: Appl
             <p>There are no applicants on this page.</p>
           </Notice>
         ) : (
-          <ApplicantsTable rows={rows} />
+          <ApplicantsTable rows={rows} flags={flags} />
         )}
         {total > 0 && <Pager result={result} stage={stage} search={search} job={job} />}
       </div>
