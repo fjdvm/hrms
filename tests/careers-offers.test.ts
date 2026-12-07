@@ -1,3 +1,4 @@
+import { decryptEmployeeId } from "@/lib/employee-encryption";
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -227,7 +228,10 @@ it("saves Your details through the Careers route and copies the latest answers a
   const employee = employeesFor(manager, db, { viewUrl: async () => "https://files.test/view" });
   expect((await employee.read(employeeId)).personal).toMatchObject({ birthday: "1995-06-15", sex: "Female", civilStatus: "Married" });
   expect((await employee.read(employeeId)).emergencyContact).toEqual({ relationship: "Mother", mobile: "09171234567", firstName: "Maria Santos", middleName: null, lastName: null });
-  expect(await employee.revealGovernmentIds(employeeId)).toEqual(personalDetails.governmentIds);
+  // Stored as digits only, shown dashed: SSS XX-XXXXXXX-X, PhilHealth XX-XXXXXXXXX-X, Pag-IBIG MID XXXX-XXXX-XXXX, TIN XXX-XXX-XXX.
+  expect(await employee.revealGovernmentIds(employeeId)).toEqual({ sss: "34-1234567-8", philhealth: "12-345678901-2", pagibigMid: "9876-5432-1012", tin: "123-456-789" });
+  const digits = (await db.query<{ sss: string }>(`SELECT sss FROM hrms_employee_government_ids WHERE employee_id=$1`, [employeeId])).rows[0].sss;
+  expect(decryptEmployeeId(digits, employeeId, "sss")).toBe("3412345678");
   expect((await call(details, id, { applicantId, ...personalDetails })).status).toBe(409);
 });
 
