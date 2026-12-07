@@ -7,6 +7,7 @@ import { MAX_RETRIES, RETRY_AFTER_MS, deliverTrainingNotices, trainingNoticesJob
 import type { MaterialFiles } from "@/lib/training-material-files";
 import { TrainingError, trainingsFor } from "@/lib/trainings";
 import type { TrainingTerms } from "@/lib/training-terms";
+import { UploadRefused, refusalFor, scannerBusyMessage } from "@/lib/upload-rejection";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
 
 let db: PGlite;
@@ -362,4 +363,17 @@ describe("Staff notifications to the Training Module holders", () => {
     await trainings().recordFeedback(id, ann, { rating: 3 });
     expect(await staffRows()).toHaveLength(0);
   });
+});
+
+it("shows the plain message when file-storage refuses a training material, records no upload, and finishes on a retry of the same file", async () => {
+  const id = await newTraining();
+  audits.length = 0;
+  await trainings().requestMaterial({ filename: "guide.pdf", contentType: "application/pdf", size: 1000 }, id);
+  (files.confirm as ReturnType<typeof vi.fn>).mockRejectedValueOnce(refusalFor(422, "unsafe-pdf"));
+  expect(await trainings().confirmMaterial("file-1").catch((e) => e)).toMatchObject({ reason: "unavailable", problem: refusalFor(422, "unsafe-pdf")!.message });
+  (files.confirm as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new UploadRefused(scannerBusyMessage, true));
+  expect(await trainings().confirmMaterial("file-1").catch((e) => e)).toMatchObject({ reason: "unavailable", problem: scannerBusyMessage });
+  expect(actions()).toEqual([]);
+  await trainings().confirmMaterial("file-1");
+  expect(actions()).toEqual(["training_material.uploaded"]);
 });

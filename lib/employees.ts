@@ -86,7 +86,8 @@ export type ShiftProblem = "shift-incomplete" | "shift-order" | "shift-days";
 export type BiometricProblem = "biometric-invalid" | "biometric-taken";
 export type FieldProblem = ShiftProblem | BiometricProblem;
 export class EmployeeError extends Error {
-  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found", public readonly detail?: FieldProblem) {
+  /** `problem` is a sentence already written for Staff (an upload file-storage refused); `detail` names a field problem. */
+  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found", public readonly detail?: FieldProblem, public readonly problem?: string) {
     super(`Employee: ${reason}${detail ? ` (${detail})` : ""}`);
   }
 }

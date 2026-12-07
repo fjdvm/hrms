@@ -5,12 +5,13 @@ import { EmployeeError } from "./employees";
 import { DOCUMENT_TYPES, type DocumentType } from "./offer-documents";
 import { accessFor } from "./portal/access";
 import { gatewayMaterialFiles, type MaterialFiles } from "./training-material-files";
+import { refusalMessage } from "./upload-rejection";
 
 /** The file-storage operations this needs; the Training materials boundary already does exactly these (Private, Permanent Files). */
 export type EmployeeDocumentFiles = Pick<MaterialFiles, "requestUpload" | "confirm">;
 
 const validId = (id: unknown) => Number.isInteger(id) && (id as number) > 0 && (id as number) <= 2_147_483_647;
-const unavailable = (): never => { throw new EmployeeError("unavailable"); };
+const unavailable = (error?: unknown): never => { throw new EmployeeError("unavailable", undefined, refusalMessage(error)); };
 
 /**
  * Replacing an Employee's document after hire. The Staff member must hold Employee Information, checked with the Portal on every call.

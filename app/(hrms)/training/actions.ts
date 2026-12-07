@@ -34,7 +34,7 @@ export async function saveTraining(previous: SaveTrainingState, data: FormData):
     if (!(error instanceof TrainingError)) throw error;
     if (error.reason === "denied") redirect(NO_ACCESS_PATH);
     if (error.reason === "invalid") redirect(LOGIN_PATH);
-    return { error: MESSAGES[error.reason], values, attempt };
+    return { error: error.problem ?? MESSAGES[error.reason], values, attempt };
   }
   revalidatePath("/training");
   redirect("/training");
@@ -44,6 +44,7 @@ function problem(error: unknown): string {
   if (!(error instanceof TrainingError)) throw error;
   if (error.reason === "denied") redirect(NO_ACCESS_PATH);
   if (error.reason === "invalid") redirect(LOGIN_PATH);
+  if (error.problem) return error.problem;
   return error.reason === "validation" ? "That file can't be attached." : MESSAGES[error.reason];
 }
 
