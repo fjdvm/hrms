@@ -8,7 +8,7 @@ type HireInput = {
 /**
  * The one statement that hires an Accepted Offer: Application to Hired, the Employee record (with the Offer's terms and, when the Offer has a
  * structured Work schedule, its shift: shift_start, shift_end and working_days together, so the all-or-none rule of migration 0042 holds; an Offer
- * with only old text leaves the shift empty), government IDs, emergency contact, documents, activity, the welcome email and the Job Posting fill.
+ * with only old text leaves the shift empty), the link to the previous Employee record when HR confirmed a previous employee flag (a rehire),, government IDs, emergency contact, documents, activity, the welcome email and the Job Posting fill.
  * One statement, so a failure in any part applies none of it.
  */
 export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId: number | null; filled: boolean }>(`        WITH ok AS (
@@ -45,7 +45,7 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
         ), employee AS (
           INSERT INTO public.hrms_employees (id, birthday, sex, civil_status, employee_number, offer_id, application_id, full_name, email, position, department, branch,
             start_date, monthly_salary, employment_type, schedule, probation, reports_to, hired_by_name, mobile, home_address, probation_end_date,
-            shift_start, shift_end, working_days)
+            shift_start, shift_end, working_days, previous_employee_id)
           OVERRIDING SYSTEM VALUE
           SELECT $8, ($9::jsonb->>'birthday')::date, $9::jsonb->>'sex', $9::jsonb->>'civilStatus', 'BR-EMP-' || lpad(nextval('public.hrms_employee_number_seq')::text, 4, '0'), ok.id, ok.application_id, ok.applicant_name,
             ok.applicant_email, ok.job_posting_title, (SELECT j.department FROM public.job_postings j WHERE j.id = ok.job_posting_id), ok.branch,
@@ -56,7 +56,8 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
               ELSE (SELECT address FROM public.hrms_manual_applications WHERE id = ok.application_id) END,
             CASE ok.probation WHEN '3 months' THEN (ok.start_date + interval '3 months')::date
               WHEN '6 months' THEN (ok.start_date + interval '6 months')::date END,
-            ok.shift_start, ok.shift_end, ok.work_days
+            ok.shift_start, ok.shift_end, ok.work_days,
+            (SELECT f.employee_id FROM public.hrms_previous_employee_flags f WHERE f.application_id = ok.application_id AND f.state = 'confirmed' ORDER BY f.decided_at DESC, f.id DESC LIMIT 1)
           FROM ok WHERE EXISTS (SELECT 1 FROM moved)
           RETURNING id
         ), employee_ids AS (

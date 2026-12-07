@@ -1,4 +1,6 @@
 import { database, type Database } from "./database";
+import { readBirthdayCheck, type BirthdayCheck } from "./previous-employee-birthday";
+import { readRehireLinks, type RehireLinks } from "./employee-rehire-read";
 import { readDetails, readFlag, readFlagStates, searchFormerEmployees } from "./previous-employee-read";
 import { cleanSearch, type FlagDetails, type FlagState, type FlagSummary, type FormerEmployee } from "./previous-employee-terms";
 import { confirmFlag, dismissFlag, linkFormerEmployee } from "./previous-employee-write";
@@ -57,6 +59,19 @@ export function previousEmployeeFor(sessionHandle: string | undefined, db: Datab
       const details = await readDetails(db, applicationId);
       if (!details) throw new PreviousEmployeeError("not-found");
       return details;
+    },
+    /** Whether the applicant's birthday agrees with the former employee's. Needs Employee Information too, because it speaks of that person's record. */
+    async birthday(applicationId: number): Promise<BirthdayCheck | null> {
+      await authorise();
+      await authorise("Employee Information");
+      if (!validId(applicationId)) throw new PreviousEmployeeError("validation");
+      return readBirthdayCheck(db, applicationId);
+    },
+    /** The rehire links of one Employee record, visible to Staff holding Employee Information. */
+    async rehire(employeeId: number): Promise<RehireLinks> {
+      await authorise("Employee Information");
+      if (!validId(employeeId) || employeeId < 0) throw new PreviousEmployeeError("validation");
+      return readRehireLinks(db, employeeId);
     },
     /** Past employees by name or Employee ID. A search that is too short or too long returns nothing. */
     async search(text: string): Promise<FormerEmployee[]> {

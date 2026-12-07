@@ -109,6 +109,13 @@ it("shows a same-mobile hint only when the last ten digits match, and the system
   for (const event of sent) expect(Object.keys(event.metadata).filter((key) => FORBIDDEN_LEAVING_METADATA.test(key))).toEqual([]);
 });
 
+it("still flags a former employee who has no mobile number on record, with no same-mobile hint", async () => {
+  await leave();
+  await db.exec(`UPDATE hrms_employees SET mobile = NULL`);
+  const id = await apply("Maria Santos", "0917 220 6612");
+  expect((await rows("hrms_previous_employee_flags")).map((f) => [f.application_id, f.same_mobile])).toEqual([[id, false]]);
+});
+
 it("also checks an Application HR adds by hand", async () => {
   await leave();
   await db.exec(`INSERT INTO hrms_manual_applications (full_name,email,mobile,address,job_posting_id,expected_salary,available_from,added_by_name) VALUES ('maria SANTOS','m@example.test','0917 220 6612','Cainta','posting-1',15000,'2026-12-20','Ada')`);
