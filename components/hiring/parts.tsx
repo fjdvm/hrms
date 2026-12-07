@@ -15,10 +15,13 @@ export function PersonCell({
   name,
   subtitle,
   href,
+  badge,
 }: {
   name: string;
   subtitle: string;
   href?: string;
+  /** Shown beside the name, for example the previous employee badge. */
+  badge?: React.ReactNode;
 }) {
   const label = href ? (
     <Link href={href} className="font-medium text-primary after:absolute after:inset-0 hover:underline">
@@ -31,7 +34,7 @@ export function PersonCell({
     <div className="flex min-w-0 items-center gap-[10px]">
       <Initials name={name} />
       <div className="flex min-w-0 flex-col gap-[2px] text-left">
-        <span className="truncate text-sm leading-[normal]" title={name}>{label}</span>
+        <span className="flex min-w-0 items-center gap-[8px] text-sm leading-[normal]"><span className="truncate" title={name}>{label}</span>{badge}</span>
         <span className="truncate text-xs leading-[normal] text-muted-foreground" title={subtitle}>{subtitle}</span>
       </div>
     </div>

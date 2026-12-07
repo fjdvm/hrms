@@ -16,6 +16,11 @@ import { StageActions } from "@/components/hiring/stage-actions";
 import { ApplicationNotes } from "@/components/hiring/application-notes";
 import { ApplicationInterviews } from "@/components/hiring/application-interviews";
 import { ApplicationDocuments } from "@/components/hiring/application-documents";
+import { PreviousEmployeeBanner } from "@/components/hiring/previous-employee-banner";
+import { LinkFormerEmployee } from "@/components/hiring/link-former-employee";
+import { PreviousEmployeeError } from "@/lib/previous-employee";
+import { previousEmployeeForRequest } from "@/lib/portal/previous-employee";
+import type { FlagSummary } from "@/lib/previous-employee-terms";
 import { ProfileSkeleton } from "./profile-skeleton";
 
 function Tracker({ profile }: { profile: ApplicationProfile }) {
@@ -91,6 +96,13 @@ async function Profile({ id }: { id: number }) {
     if (error instanceof ApplicationError && (error.reason === "not-found" || error.reason === "validation")) notFound();
     throw error;
   }
+  // The previous employee banner. A failure here never hides the profile.
+  let previous: FlagSummary | null = null;
+  try {
+    previous = await (await previousEmployeeForRequest()).flag(id);
+  } catch (error) {
+    if (!(error instanceof PreviousEmployeeError)) throw error;
+  }
   return (
     <ProfileInterviewsProvider interviews={profile.interviews} stage={profile.stage}>
       <BackLink href="/applicants">Applicants</BackLink>
@@ -99,10 +111,12 @@ async function Profile({ id }: { id: number }) {
         subtitle={formatAppliedFor(profile.jobPostingTitle, profile.location, profile.appliedAt)}
         badge={<StageBadge stage={profile.stage} variants={STAGE_BADGE} />}
       >
+        <LinkFormerEmployee applicationId={id} applicantName={profile.applicantName} />
         {canReject(profile.stage) && <WhileStage stage={profile.stage}><RejectApplication applicationId={id} stage={profile.stage} applicantName={profile.applicantName} /></WhileStage>}
         <WhileStage stage={profile.stage}><StageActions applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} booked={profile.interviews.find((interview) => interview.result === null)} /></WhileStage>
       </PageHeader>
       <Tracker profile={profile} />
+      {previous && <PreviousEmployeeBanner applicationId={id} applicantName={profile.applicantName} jobTitle={profile.jobPostingTitle} flag={previous} />}
       <ProfileColumns main={<><ApplicationDetails profile={profile} /><ApplicationInterviews applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} interviews={profile.interviews} /></>} aside={<><ApplicationActivity profile={profile} /><ApplicationNotes applicationId={id} notes={profile.notes} /></>} />
     </ProfileInterviewsProvider>
   );
