@@ -26,3 +26,13 @@ Confirm writes the rows through the same tables Performance reads (`hrms_perform
 **Audit Events** (Module "Attendance Biometrics", counts only): `attendance_file.imported` {usable_count, rejected_count, replaced_count} and `biometric_id.linked` {linked_count}. A file name, a person's name, a punch time or a Biometric ID is never in an event.
 
 **Layout read** (`lib/attendance-import/scanner-parser.ts`): sheet "Attendance Logs" (or the only sheet of a csv); a period text `YYYY-MM-DD ~ YYYY-MM-DD`; a header row of day numbers; per person a row with `ID:` and `Name:`, then rows whose day cells hold punches (`HH:MM`, one per line). The first punch of a day is the time-in and the last the time-out (a single punch is a time-in with no time-out). Any cell that is not a time rejects that day.
+
+## Files that are not a scanner export (ticket #639)
+
+A file with no Attendance Logs layout but a plain table (a heading row of three or more columns and rows under it) goes through **Step 2 of 4, Match the columns** (`components/attendance/import-map-step.tsx`). A recognised scanner export never shows it.
+
+- HR says what each column means: **Biometric ID**, **Date** and **Time in** are required, **Time out** is optional, every other column is ignored (a name column is never used to match). Each use can be given to one column only. Headings that clearly name a use are pre-selected.
+- Values are read as written and never repaired. Dates: `YYYY-MM-DD` or `YYYY/MM/DD`. Times: `H:MM` or `HH:MM`. A bad date, a bad time, or a time-out that is not later than the time-in is **rejected in the preview with its reason**; a Biometric ID that is not a number is rejected too. The period is the first to the last valid date in the file.
+- The rows then go through the same linking, preview and save as a scanner export.
+- **Remember this mapping for files with the same columns** (ticked by default) stores the column positions in `hrms_attendance_column_mappings`, keyed by the file's normalised headings. The next file with the same headings skips the step and the mapping is applied automatically. Nothing else is stored: no heading text, file name, value or person. Saving a mapping is not an Audit Event (no new Action): the import itself is audited with counts only.
+- Migration `0078-attendance-column-mappings.sql` adds that table. It is forward-only and additive.

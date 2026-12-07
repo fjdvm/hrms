@@ -8,7 +8,7 @@ export type Decisions = { links: LinkChoice[]; skipUnlinked: boolean };
 
 export const REJECTED_SHOWN = 50;
 /** Why a day is left out of the import. The first two are file-storage-free reasons the parser found; the rest come from the checks every import goes through. */
-export type RejectionReason = "outside-period" | "invalid-time" | "unlinked" | "invalid-biometric-id" | "duplicate-in-batch";
+export type RejectionReason = "outside-period" | "invalid-time" | "invalid-date" | "unlinked" | "invalid-biometric-id" | "duplicate-in-batch";
 export type RejectedDay = { deviceId: string | null; date: string | null; reason: RejectionReason };
 
 export type Analysis = {

@@ -1,7 +1,7 @@
 /** What HR reads when file-storage refuses the file or cannot check it. Plain words; the reason codes are file-storage's own. */
 export type FileProblem = "rejected" | "malware" | "unreadable" | "not-scanner" | "scanner-unavailable" | "unavailable" | "too-large" | "wrong-type";
 
-export type ImportProblem = FileProblem | "unlinked-remaining" | "no-usable-rows" | "link-taken" | "link-unavailable" | "choices-invalid" | "name-invalid";
+export type ImportProblem = FileProblem | "unlinked-remaining" | "no-usable-rows" | "link-taken" | "link-unavailable" | "choices-invalid" | "name-invalid" | "mapping-invalid";
 
 export const FILE_MESSAGES: Record<ImportProblem, string> = {
   "unlinked-remaining": "Some Biometric IDs in the file are not linked yet. Link them, or choose to skip their rows.",
@@ -9,6 +9,7 @@ export const FILE_MESSAGES: Record<ImportProblem, string> = {
   "link-taken": "One of those Biometric IDs already belongs to another Employee. Nothing was saved. Reload and review the links.",
   "link-unavailable": "One of the chosen Employees already has a Biometric ID, so nothing was saved. Reload and review the links.",
   "choices-invalid": "The links chosen do not match this file any more. Close the dialog and start the import again.",
+  "mapping-invalid": "The columns chosen do not fit this file, or no row has a valid date. Check the mapping and try again.",
   "name-invalid": "The file name is not valid. Rename the file and try again.",
   malware: "This file was blocked because the safety check found a problem in it. Nothing was imported. Export the report from the scanner again.",
   rejected: "This file is not a valid spreadsheet, so it was not imported. Export the report from the scanner again.",

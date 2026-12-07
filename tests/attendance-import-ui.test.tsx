@@ -33,7 +33,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   start.mockResolvedValue({ fileId: "f1", uploadUrl: "https://files.example/put" });
   put.mockResolvedValue({ ok: true, status: 200 });
-  open.mockResolvedValue({ review: review() });
+  open.mockResolvedValue({ opened: { kind: "review", review: review() } });
   preview.mockResolvedValue({ review: review() });
   save.mockResolvedValue({ saved: { importId: 1, usable: 10, rejected: 3, replaced: 0 } });
 });
@@ -90,7 +90,7 @@ it("sends HR's confirmed links to the preview, shows it, and imports on the last
   await user.selectOptions(screen.getByLabelText(/ID 13/), "6");
   await user.click(screen.getByRole("button", { name: "Link 2 and continue" }));
   await screen.findByText("Step 4 of 4 · Check before importing");
-  expect(preview).toHaveBeenCalledWith("f1", { links: [{ deviceId: "7", employeeId: 5 }, { deviceId: "13", employeeId: 6 }], skipUnlinked: false });
+  expect(preview).toHaveBeenCalledWith("f1", { links: [{ deviceId: "7", employeeId: 5 }, { deviceId: "13", employeeId: 6 }], skipUnlinked: false }, undefined);
   expect(screen.getByText("2 · Date outside the file's period")).toBeTruthy();
   expect(screen.getByText("1 · Biometric ID not linked (skipped)")).toBeTruthy();
   expect(screen.getByText(/4 days with a time-in and no time-out/)).toBeTruthy();
@@ -99,11 +99,11 @@ it("sends HR's confirmed links to the preview, shows it, and imports on the last
   expect(save).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "Import 10 rows" }));
   await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/Imported 10 rows/));
-  expect(save).toHaveBeenCalledWith("f1", "All_Report_November_2026.xls", expect.objectContaining({ skipUnlinked: false }));
+  expect(save).toHaveBeenCalledWith("f1", "All_Report_November_2026.xls", expect.objectContaining({ skipUnlinked: false }), undefined, false);
 });
 
 it("goes straight to the preview when every person already matches", async () => {
-  open.mockResolvedValue({ review: review({ unlinked: [], linked: 3 }) });
+  open.mockResolvedValue({ opened: { kind: "review", review: review({ unlinked: [], linked: 3 }) } });
   preview.mockResolvedValue({ review: review({ unlinked: [], linked: 3 }) });
   await openAndChoose();
   await user.click(await screen.findByRole("button", { name: "Continue" }));
@@ -111,7 +111,7 @@ it("goes straight to the preview when every person already matches", async () =>
 });
 
 it("keeps the preview open and says why when saving is refused", async () => {
-  open.mockResolvedValue({ review: review({ unlinked: [] }) });
+  open.mockResolvedValue({ opened: { kind: "review", review: review({ unlinked: [] }) } });
   preview.mockResolvedValue({ review: review({ unlinked: [] }) });
   save.mockResolvedValue({ error: "One of those Biometric IDs already belongs to another Employee." });
   await openAndChoose();
@@ -126,3 +126,55 @@ it("describes coverage only when the rows fall short of the period", () => {
   expect(coverageNote({ ...review().coverage, covers: true, endsEarly: false, rowsTo: "2026-11-30" })).toBeNull();
   expect(coverageNote({ ...review().coverage, rowsTo: "2026-11-29" })).toMatch(/1 day is not covered/);
 });
+
+const COLUMNS = { headers: ["Employee No.", "Date", "In", "Out", "Full name"], sample: [["7", "2026-11-03", "08:51", "18:42", "VIRA"]], rowCount: 40, mapping: { biometricId: 0, date: 1, timeIn: 2, timeOut: 3 }, remembered: false };
+
+describe_map();
+function describe_map() {
+  it("shows the map step for a file that is not a scanner export, with the suggestion filled in and remembering ticked", async () => {
+    open.mockResolvedValue({ opened: { kind: "columns", columns: COLUMNS } });
+    await openAndChoose(sheet("export.csv"));
+    await screen.findByText(/Step 2 of 4 · Match the columns/);
+    expect((screen.getByLabelText(/Employee No\./) as HTMLSelectElement).value).toBe("biometricId");
+    expect((screen.getByLabelText(/^Full name/) as HTMLSelectElement).value).toBe("");
+    expect((screen.getByLabelText("Remember this mapping for files with the same columns") as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByText(/Rows with a bad date or time are rejected in the preview, never silently fixed/)).toBeTruthy();
+  });
+
+  it("cannot continue until Biometric ID, Date and Time in are each mapped", async () => {
+    open.mockResolvedValue({ opened: { kind: "columns", columns: { ...COLUMNS, mapping: { biometricId: 0, date: 1 } } } });
+    await openAndChoose(sheet("export.csv"));
+    const go = (await screen.findByRole("button", { name: "Continue" })) as HTMLButtonElement;
+    expect(go.disabled).toBe(true);
+    await user.selectOptions(screen.getByLabelText(/^In/), "timeIn");
+    expect(go.disabled).toBe(false);
+  });
+
+  it("sends the mapping to the preview, and again with remember on the final import", async () => {
+    open.mockResolvedValue({ opened: { kind: "columns", columns: COLUMNS } });
+    preview.mockResolvedValue({ review: review({ unlinked: [] }) });
+    await openAndChoose(sheet("export.csv"));
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    await screen.findByText("Step 4 of 4 · Check before importing");
+    const mapping = { biometricId: 0, date: 1, timeIn: 2, timeOut: 3 };
+    expect(preview).toHaveBeenCalledWith("f1", { links: [], skipUnlinked: false }, mapping);
+    await user.click(screen.getByRole("button", { name: "Import 10 rows" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("f1", "export.csv", expect.any(Object), mapping, true));
+  });
+
+  it("a remembered mapping skips the map step and is sent on with the import, not remembered again", async () => {
+    const applied = { biometricId: 0, date: 1, timeIn: 2, timeOut: 3 };
+    open.mockResolvedValue({ opened: { kind: "review", review: review({ unlinked: [] }), mapping: applied } });
+    preview.mockResolvedValue({ review: review({ unlinked: [] }) });
+    await openAndChoose(sheet("export.csv"));
+    await user.click(await screen.findByRole("button", { name: "Continue" }));
+    await user.click(await screen.findByRole("button", { name: "Import 10 rows" }));
+    await waitFor(() => expect(save).toHaveBeenCalledWith("f1", "export.csv", expect.any(Object), applied, false));
+  });
+
+  it("a scanner export never shows the map step", async () => {
+    await openAndChoose();
+    await screen.findByText("Biometric scanner export detected");
+    expect(screen.queryByText(/Match the columns/)).toBeNull();
+  });
+}

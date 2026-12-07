@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { AttendanceImportError, type Review, type SavedSummary } from "@/lib/attendance-import/service";
+import { AttendanceImportError, type Opened, type Review, type SavedSummary } from "@/lib/attendance-import/service";
 import { FILE_MESSAGES } from "@/lib/attendance-import/file-messages";
 import { attendanceImportForRequest } from "@/lib/portal/attendance-import";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
@@ -27,28 +27,28 @@ export async function startAttendanceImport(input: { fileName: string; size: num
 }
 
 /** Step 2: file-storage's safety check, then the file is read and recognised. */
-export async function openAttendanceImport(fileId: string): Promise<{ error?: string; review?: Review }> {
+export async function openAttendanceImport(fileId: string): Promise<{ error?: string; opened?: Opened }> {
   try {
-    return { review: await (await attendanceImportForRequest()).open(fileId) };
+    return { opened: await (await attendanceImportForRequest()).open(fileId) };
   } catch (error) {
     return { error: fail(error) };
   }
 }
 
 /** The review again with HR's link choices applied. Saves nothing. */
-export async function previewAttendanceImport(fileId: string, decisions: unknown): Promise<{ error?: string; review?: Review }> {
+export async function previewAttendanceImport(fileId: string, decisions: unknown, mapping?: unknown): Promise<{ error?: string; review?: Review }> {
   try {
-    return { review: await (await attendanceImportForRequest()).preview(fileId, decisions) };
+    return { review: await (await attendanceImportForRequest()).preview(fileId, decisions, mapping) };
   } catch (error) {
     return { error: fail(error) };
   }
 }
 
 /** Confirm: saves the links, then the rows, then deletes the file. The Attendance page and Performance read the new rows. */
-export async function saveAttendanceImport(fileId: string, fileName: string, decisions: unknown): Promise<{ error?: string; saved?: SavedSummary }> {
+export async function saveAttendanceImport(fileId: string, fileName: string, decisions: unknown, mapping?: unknown, remember = false): Promise<{ error?: string; saved?: SavedSummary }> {
   let saved: SavedSummary;
   try {
-    saved = await (await attendanceImportForRequest()).save(fileId, fileName, decisions);
+    saved = await (await attendanceImportForRequest()).save(fileId, fileName, decisions, mapping, remember);
   } catch (error) {
     return { error: fail(error) };
   }
