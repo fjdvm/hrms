@@ -15,7 +15,7 @@ import { isCalendarDate } from "../performance-calendar";
  */
 
 export type DayRow = { date: string; timeIn: string; timeOut: string | null };
-export type DayRejection = { date: string | null; reason: "outside-period" | "invalid-time" };
+export type DayRejection = { date: string | null; reason: "outside-period" | "invalid-time" | "invalid-date" };
 export type ScannerPerson = {
   /** The device's number as printed, digits only. Null when what was printed is not a number a Biometric ID can be. */
   deviceId: string | null;

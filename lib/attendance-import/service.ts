@@ -8,7 +8,10 @@ import { contentTypeFor, MAX_FILE_BYTES, type ImportProblem } from "./file-messa
 import { gatewayImportFiles, type ImportFiles } from "./files";
 import type { MatchEmployee, UnlinkedPerson } from "./matcher";
 import { parseScannerLogs, type ScannerFile } from "./scanner-parser";
-import { readSheets, UnreadableFile } from "./sheet-reader";
+import { applyMapping, checkMapping, signatureOf, suggestMapping, type Mapping } from "./column-mapping";
+import { rememberedMapping, rememberMapping } from "./mapping-store";
+import { readSheets, UnreadableFile, type Sheet } from "./sheet-reader";
+import { readTable, type Table } from "./table-reader";
 import { LinkRefused, saveLinks, saveRows } from "./write";
 
 /** Why an import call was refused: `validation` carries the problem HR reads (see file-messages). */
@@ -32,6 +35,10 @@ export type Review = {
   openDays: number;
   coverage: { covers: boolean; startsLate: boolean; endsEarly: boolean; rowsFrom: string | null; rowsTo: string | null; expectedFrom: string; expectedTo: string };
 };
+/** What HR sees to map the columns of a file that is not a scanner export: the headings, a few example rows, and a mapping to start from. */
+export type ColumnsStep = { headers: string[]; sample: string[][]; rowCount: number; mapping: Partial<Mapping>; remembered: boolean };
+/** The first answer for a file: a scanner export goes straight to its review; any other table needs its columns mapped first. */
+export type Opened = { kind: "review"; review: Review; /** The remembered mapping that was applied, for a table; later calls must send it again. */ mapping?: Mapping } | { kind: "columns"; columns: ColumnsStep };
 export type SavedSummary = { importId: number; usable: number; rejected: number; replaced: number };
 
 const DEVICE = /^[0-9]{1,12}$/;
@@ -65,21 +72,38 @@ export function attendanceImportFor(sessionHandle: string | undefined, db: Datab
     return rows.map((row) => ({ ...row, working: working.includes(row.status) }));
   }
 
-  async function parsed(fileId: string): Promise<ScannerFile> {
+  /** The file's sheets, read in memory. Anything that is not a spreadsheet, or is unreadable, is a problem HR reads. */
+  async function sheetsOf(fileId: string): Promise<Sheet[]> {
     if (typeof fileId !== "string" || fileId.length > 100) throw new AttendanceImportError("validation", "not-scanner");
     const bytes = await files.read(fileId);
     if (!bytes) throw new AttendanceImportError("validation", "not-scanner");
-    let file: ScannerFile | null = null;
     try {
-      const sheets = readSheets(bytes);
-      const logs = sheets.find((sheet) => sheet.name.trim().toLowerCase() === "attendance logs") ?? (sheets.length === 1 ? sheets[0] : undefined);
-      file = logs ? parseScannerLogs(logs.cells) : null;
+      return readSheets(bytes);
     } catch (error) {
       if (error instanceof UnreadableFile) throw new AttendanceImportError("validation", "unreadable");
       throw error;
     }
-    if (!file) throw new AttendanceImportError("validation", "not-scanner");
+  }
+  const scannerOf = (sheets: Sheet[]): ScannerFile | null => {
+    const logs = sheets.find((sheet) => sheet.name.trim().toLowerCase() === "attendance logs") ?? (sheets.length === 1 ? sheets[0] : undefined);
+    return logs ? parseScannerLogs(logs.cells) : null;
+  };
+
+  /** The file's people and days: the scanner's own layout when it is one, otherwise the table read through HR's mapping. */
+  async function parsed(fileId: string, rawMapping?: unknown): Promise<ScannerFile> {
+    const sheets = await sheetsOf(fileId);
+    const scanner = scannerOf(sheets);
+    if (scanner) return scanner;
+    const table = readTable(sheets);
+    const mapping = table ? checkMapping(rawMapping, table.headers.length) : null;
+    const file = table && mapping ? applyMapping(table, mapping) : null;
+    if (!file) throw new AttendanceImportError("validation", table && rawMapping ? "mapping-invalid" : "not-scanner");
     return file;
+  }
+
+  async function columnsStep(table: Table): Promise<ColumnsStep> {
+    const saved = await rememberedMapping(db, signatureOf(table.headers), table.headers.length);
+    return { headers: table.headers, sample: table.rows.slice(0, 3), rowCount: table.rows.length, mapping: saved ?? suggestMapping(table.headers), remembered: saved !== null };
   }
 
   /** Checks HR's choices against the file and the Employees: only numbers the file holds, only working Employees with no ID, no repeats. */
@@ -113,6 +137,17 @@ export function attendanceImportFor(sessionHandle: string | undefined, db: Datab
     };
   }
 
+  /** Remembers the mapping HR used for files with these headings. Only when the file is a table (a scanner export has no mapping), and never fails the import. */
+  async function rememberMappingFor(fileId: string, staff: Parameters<typeof rememberMapping>[1], rawMapping: unknown) {
+    try {
+      const table = readTable(await sheetsOf(fileId));
+      const mapping = table ? checkMapping(rawMapping, table.headers.length) : null;
+      if (table && mapping) await rememberMapping(db, staff, signatureOf(table.headers), mapping);
+    } catch {
+      // The rows are already saved; failing to remember the mapping must not undo or hide that.
+    }
+  }
+
   return {
     /** Step 1: an upload address for the file. The browser then PUTs the bytes straight to it. */
     start: (input: { fileName: string; size: number }) => guard((async () => {
@@ -123,28 +158,42 @@ export function attendanceImportFor(sessionHandle: string | undefined, db: Datab
       return files.requestUpload({ filename: cleanText(input.fileName).slice(0, 255), contentType, size: input.size });
     })()),
 
-    /** Step 2: file-storage checks the file; if it is safe, it is read and recognised, and the first review comes back. */
-    open: (fileId: string) => guard((async () => {
+    /**
+     * Step 2: file-storage checks the file; if it is safe, it is read. A scanner export comes back as its first review. Any other table
+     * comes back as its columns to map, with the mapping remembered for those headings applied when there is one, and nothing is saved.
+     */
+    open: (fileId: string) => guard((async (): Promise<Opened> => {
       await authorise();
       const problem = await files.confirm(fileId);
       if (problem) throw new AttendanceImportError("validation", problem);
-      const file = await parsed(fileId);
-      return review(analyse(file, await employees(), { links: [], skipUnlinked: false }));
+      const sheets = await sheetsOf(fileId);
+      const scanner = scannerOf(sheets);
+      if (scanner) return { kind: "review", review: await review(analyse(scanner, await employees(), { links: [], skipUnlinked: false })) };
+      const table = readTable(sheets);
+      if (!table) throw new AttendanceImportError("validation", "not-scanner");
+      const columns = await columnsStep(table);
+      const remembered = checkMapping(columns.mapping, table.headers.length);
+      // A remembered mapping is applied automatically: the HR person goes straight to the review.
+      if (columns.remembered && remembered) {
+        const file = applyMapping(table, remembered);
+        if (file) return { kind: "review", mapping: remembered, review: await review(analyse(file, await employees(), { links: [], skipUnlinked: false })) };
+      }
+      return { kind: "columns", columns };
     })()),
 
-    /** The review again with HR's link choices applied. Saves nothing. */
-    preview: (fileId: string, decisions: unknown) => guard((async () => {
+    /** The review again with HR's column mapping (for a table) and link choices applied. Saves nothing. */
+    preview: (fileId: string, decisions: unknown, mapping?: unknown) => guard((async () => {
       await authorise();
-      const file = await parsed(fileId);
+      const file = await parsed(fileId, mapping);
       const all = await employees();
       return review(analyse(file, all, checkDecisions(file, all, decisions)));
     })()),
 
     /** Saves the links HR confirmed, then the usable rows, then deletes the file. */
-    save: (fileId: string, fileName: string, decisions: unknown) => guard((async (): Promise<SavedSummary> => {
+    save: (fileId: string, fileName: string, decisions: unknown, mapping?: unknown, remember = false) => guard((async (): Promise<SavedSummary> => {
       const staff = await authorise();
       if (typeof fileName !== "string" || hasControlCharacters(fileName) || /[\\/]/.test(fileName) || !cleanText(fileName) || cleanText(fileName).length > 255) throw new AttendanceImportError("validation", "name-invalid");
-      const file = await parsed(fileId);
+      const file = await parsed(fileId, mapping);
       const all = await employees();
       const chosen = checkDecisions(file, all, decisions);
       const analysis = analyse(file, all, chosen);
@@ -157,6 +206,7 @@ export function attendanceImportFor(sessionHandle: string | undefined, db: Datab
         throw error;
       }
       const saved = await saveRows(db, staff, { fileName: cleanText(fileName), sourceRef: `file-storage:${fileId}`, total: analysis.usable.length + analysis.rejected.length, rejected: analysis.rejected.length, rows: analysis.usable });
+      if (remember === true) await rememberMappingFor(fileId, staff, mapping);
       await files.remove(fileId).catch(() => undefined);
       return saved;
     })()),

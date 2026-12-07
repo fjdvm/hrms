@@ -1,6 +1,7 @@
 import { readdir, readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Opened } from "@/lib/attendance-import/service";
 import { attendanceImportFor, AttendanceImportError } from "@/lib/attendance-import/service";
 import type { ImportFiles } from "@/lib/attendance-import/files";
 import type { FileProblem } from "@/lib/attendance-import/file-messages";
@@ -50,6 +51,13 @@ afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnv
 const rows = async () => (await db.query<{ employee_id: number; date: string; time_in: string; time_out: string | null }>(`SELECT employee_id, date::text, time_in::text, time_out::text FROM hrms_performance_attendance ORDER BY employee_id, date`)).rows;
 const link = (deviceId: string, employeeId: number) => ({ deviceId, employeeId });
 
+/** The review a scanner export opens on (a table that needs its columns mapped is a different answer). */
+async function reviewOf(opened: Promise<Opened>) {
+  const result = await opened;
+  if (result.kind !== "review") throw new Error("expected a review");
+  return result.review;
+}
+
 describe("opening the file", () => {
   it("asks file-storage for an upload address only for .xls, .xlsx or .csv up to 25 MB", async () => {
     expect(await importer().start({ fileName: "All.xls", size: 1000 })).toMatchObject({ fileId: "f1" });
@@ -59,7 +67,7 @@ describe("opening the file", () => {
 
   it("recognises the scanner report and reviews it, saving nothing", async () => {
     put(workbook("biff8"));
-    const review = await importer().open("f1");
+    const review = await reviewOf(importer().open("f1"));
     expect(review).toMatchObject({ period: { from: "2026-11-01", to: "2026-11-04" }, people: 3, linked: 1, usable: 3, replaces: 0 });
     expect(review.unlinked.map((u) => [u.deviceId, u.suggested?.employeeId ?? null])).toEqual([["102", 2], ["999", 3]]);
     expect(review.rejectedList.map((r) => r.reason).sort()).toEqual(["invalid-time", "unlinked", "unlinked", "unlinked"]);
@@ -85,7 +93,7 @@ describe("opening the file", () => {
   });
 
   it("works for .xlsx and .csv exactly as for .xls", async () => {
-    for (const bytes of [workbook("xlsx"), csv()]) { put(bytes); expect(await importer().open("f1")).toMatchObject({ people: 3, usable: 3 }); }
+    for (const bytes of [workbook("xlsx"), csv()]) { put(bytes); expect(await reviewOf(importer().open("f1"))).toMatchObject({ people: 3, usable: 3 }); }
   });
 
   it("is refused for Staff without the Attendance Module", async () => {
@@ -109,7 +117,7 @@ describe("saving", () => {
     ]);
     expect((await db.query<{ biometric_id: string }>(`SELECT biometric_id FROM hrms_employees WHERE id = 2`)).rows[0].biometric_id).toBe("102");
     expect(files.removed).toEqual(["f1"]);
-    const next = await importer().open("f1");
+    const next = await reviewOf(importer().open("f1"));
     expect(next).toMatchObject({ linked: 2, replaces: 5 });
   });
 
@@ -162,5 +170,75 @@ describe("saving", () => {
     const text = JSON.stringify(events);
     for (const secret of ["Secret_Report", "Maria", "Juan", "Pedro", "08:01", "17:03", "102", "101", "999", ".xls"]) expect(text).not.toContain(secret);
     expect(events.every((e) => e.module === "Attendance Biometrics")).toBe(true);
+  });
+});
+
+describe("files that are not a scanner export", () => {
+  const TABLE = [["Employee No.", "Date", "In", "Out", "Full name"], ["101", "2026-11-03", "08:51", "18:42", "MARIA"], ["102", "2026-11-03", "09:00", "17:00", "JUAN"], ["101", "03/11/2026", "09:00", "17:00", "MARIA"], ["102", "2026-11-04", "9.00", "", "JUAN"]];
+  const MAP = { biometricId: 0, date: 1, timeIn: 2, timeOut: 3 };
+  const table = (rows = TABLE) => csv(rows);
+
+  it("asks for the columns, with a suggestion from the headings and a few example rows, and saves nothing", async () => {
+    put(table());
+    const opened = await importer().open("f1");
+    expect(opened).toMatchObject({ kind: "columns", columns: { headers: ["Employee No.", "Date", "In", "Out", "Full name"], rowCount: 4, mapping: MAP, remembered: false } });
+    if (opened.kind === "columns") expect(opened.columns.sample).toHaveLength(3);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("a scanner export never asks for columns", async () => {
+    put(workbook("biff8"));
+    expect((await importer().open("f1")).kind).toBe("review");
+  });
+
+  it("previews through the mapping, rejecting a bad date or time with a reason, never fixing it", async () => {
+    put(table());
+    const preview = await importer().preview("f1", { links: [], skipUnlinked: false }, MAP);
+    expect(preview).toMatchObject({ people: 2, linked: 1, usable: 1 });
+    expect(preview.unlinked.map((u) => u.deviceId)).toEqual(["102"]);
+    expect(preview.rejectedReasons).toEqual(expect.arrayContaining([{ reason: "invalid-date", count: 1 }, { reason: "invalid-time", count: 1 }]));
+  });
+
+  it("refuses a mapping that does not fit, and one that is missing", async () => {
+    put(table());
+    expect(await reason(importer().preview("f1", { links: [], skipUnlinked: false }, { ...MAP, date: 0 }))).toBe("validation:mapping-invalid");
+    expect(await reason(importer().preview("f1", { links: [], skipUnlinked: false }))).toBe("validation:not-scanner");
+  });
+
+  it("saves the rows through the same tables, and remembers the mapping so the same columns skip the step next time", async () => {
+    put(table());
+    const saved = await importer().save("f1", "export.csv", { links: [link("102", 2)], skipUnlinked: false }, MAP, true);
+    expect(saved).toMatchObject({ usable: 2, rejected: 2 });
+    expect(await rows()).toEqual([
+      { employee_id: 1, date: "2026-11-03", time_in: "08:51:00", time_out: "18:42:00" },
+      { employee_id: 2, date: "2026-11-03", time_in: "09:00:00", time_out: "17:00:00" },
+    ]);
+    expect((await db.query(`SELECT biometric_id_column, date_column, time_in_column, time_out_column FROM hrms_attendance_column_mappings`)).rows).toEqual([{ biometric_id_column: 0, date_column: 1, time_in_column: 2, time_out_column: 3 }]);
+    put(table());
+    const again = await importer().open("f1");
+    expect(again).toMatchObject({ kind: "review", mapping: MAP, review: { people: 2, linked: 2 } });
+  });
+
+  it("does not remember the mapping unless HR asked, and never stores a heading, file name or value", async () => {
+    put(table());
+    await importer().save("f1", "export.csv", { links: [link("102", 2)], skipUnlinked: false }, MAP, false);
+    expect((await db.query(`SELECT 1 FROM hrms_attendance_column_mappings`)).rows).toEqual([]);
+    put(table());
+    await importer().save("f1", "secret-name.csv", { links: [], skipUnlinked: false }, MAP, true);
+    expect(JSON.stringify((await db.query(`SELECT * FROM hrms_attendance_column_mappings`)).rows)).not.toMatch(/secret-name|Employee|MARIA/);
+  });
+
+  it("a different set of headings does not use a remembered mapping", async () => {
+    put(table());
+    await importer().save("f1", "a.csv", { links: [link("102", 2)], skipUnlinked: false }, MAP, true);
+    put(table([["No", "Day", "Clock in", "Clock out", "Name"], ["101", "2026-11-03", "08:00", "17:00", "MARIA"]]));
+    expect((await importer().open("f1")).kind).toBe("columns");
+  });
+
+  it("audit events carry counts only", async () => {
+    put(table());
+    await importer().save("f1", "export.csv", { links: [link("102", 2)], skipUnlinked: false }, MAP, true);
+    const events = JSON.stringify((await db.query(`SELECT * FROM hrms_audit_outbox`)).rows);
+    expect(events).not.toMatch(/export\.csv|MARIA|JUAN|08:51/);
   });
 });

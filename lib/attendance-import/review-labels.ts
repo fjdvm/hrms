@@ -6,6 +6,7 @@ import { periodLabel } from "../attendance-format";
 export const REJECTION_LABELS: Record<RejectionReason, string> = {
   "outside-period": "Date outside the file's period",
   "invalid-time": "Time that is not a valid clock time",
+  "invalid-date": "Date that is not a valid date (use 2026-11-03)",
   unlinked: "Biometric ID not linked (skipped)",
   "invalid-biometric-id": "Biometric ID is not a valid number",
   "duplicate-in-batch": "Same Employee and date twice in the file",
