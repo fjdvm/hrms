@@ -10,7 +10,7 @@ import { Tour } from "@/components/tour/tour";
 import { TOUR_STEPS } from "@/lib/tour/steps";
 
 const user = userEvent.setup();
-const steps = [...TOUR_STEPS];
+const steps = TOUR_STEPS.filter((step) => ["welcome", "notifications", "closing"].includes(step.id));
 const rect = (x: number, y: number, width: number, height: number) => ({ x, y, width, height, top: y, left: x, right: x + width, bottom: y + height, toJSON() {} }) as DOMRect;
 
 beforeEach(() => {
@@ -116,4 +116,20 @@ it("still shows a centred callout when the outlined element is not on the page",
   document.body.innerHTML = "";
   render(<Tour steps={steps} />);
   expect(screen.getByRole("dialog", { name: "Welcome to HRMS" })).toBeTruthy();
+});
+
+it("a step for an area outlines every tab of it together", async () => {
+  document.body.innerHTML = "";
+  for (const [y, h] of [[100, 40], [140, 40], [220, 40]]) {
+    const el = document.createElement("div");
+    el.dataset.tour = "hiring";
+    el.getBoundingClientRect = () => rect(10, y, 200, h);
+    document.body.append(el);
+  }
+  const hiring = TOUR_STEPS.filter((step) => step.id === "hiring");
+  render(<Tour steps={hiring} />);
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  const outline = document.querySelector<HTMLElement>("[data-tour-outline]")!;
+  expect(outline.style.top).toBe("94px");
+  expect(outline.style.height).toBe("172px");
 });

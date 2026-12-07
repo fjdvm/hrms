@@ -32,7 +32,7 @@ describe("access to a Module", () => {
   it("is allowed with the Module, and says who the Staff member is", async () => {
     const handle = portal.signIn(ada, ["Training"]);
 
-    expect(await access(handle).check("Training")).toEqual({ decision: "allowed", staff: ada });
+    expect(await access(handle).check("Training")).toEqual({ decision: "allowed", staff: ada, tourEligible: false });
   });
 
   it("carries the Portal user id through Module access and the permitted-page overview", async () => {
@@ -40,15 +40,15 @@ describe("access to a Module", () => {
     const handle = portal.signIn(staff, ["Training"]);
     const load = access(handle);
 
-    expect(await load.check("Training")).toEqual({ decision: "allowed", staff });
-    expect(await load.overview()).toEqual({ decision: "allowed", staff, pages: ["/training"] });
+    expect(await load.check("Training")).toEqual({ decision: "allowed", staff, tourEligible: false });
+    expect(await load.overview()).toEqual({ decision: "allowed", staff, pages: ["/training"], tourEligible: false });
   });
 
   it("keeps the username identity when an older Portal omits the user id", async () => {
     const handle = portal.signIn(ada, ["Training"]);
     const result = await access(handle).check("Training");
 
-    expect(result).toEqual({ decision: "allowed", staff: ada });
+    expect(result).toEqual({ decision: "allowed", staff: ada, tourEligible: false });
     if (result.decision === "allowed") {
       expect(result.staff.id ?? result.staff.username).toBe("ada.okafor");
     }
@@ -115,6 +115,7 @@ describe("the overview of permitted pages", () => {
     expect(await access(handle).overview()).toEqual({
       decision: "allowed",
       staff: ada,
+      tourEligible: false,
       pages: ["/training", "/performance"],
     });
   });
