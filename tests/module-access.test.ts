@@ -41,6 +41,7 @@ const PAGES: [path: string, module: string][] = [
   ["employee-information", "Employee Information"],
   ["employee-information/[id]", "Employee Information"],
   ["employee-onboarding", "Employee Onboarding"],
+  ["attendance", "Attendance"],
 ];
 
 /** Pages that render their own No access screen, with the component they show, so Staff without the Module keep the shell. */
@@ -125,7 +126,7 @@ describe("Module access to each page", { timeout: 60_000 }, () => {
   it("no longer knows the dropped Modules", () => {
     expect(ALL).toEqual([
       "Dashboard", "Job Postings", "Applications", "Interviews", "Offers",
-      "Employee Information", "Employee Onboarding", "Training", "Performance",
+      "Employee Information", "Employee Onboarding", "Attendance", "Training", "Performance",
     ]);
   });
 });

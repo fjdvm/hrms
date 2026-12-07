@@ -5,6 +5,7 @@ import { scheduleSummary } from "./work-schedule";
 import { CONTACT_NAME_KEYS } from "./employee-contact";
 import { PERSON_NAME_MESSAGE, personNameProblem } from "./validators/person-name";
 import { idDigits, idExample, idProblem, type IdKind } from "./government-ids";
+import { BIOMETRIC_ID_MAX, biometricIdProblem } from "./validators/biometric-id";
 import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
 
 export type FieldSpec = {
@@ -66,6 +67,7 @@ export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSp
     { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true },
     { name: "startDate", label: "Start date", kind: "date", required: true }, { name: "probationEndDate", label: "Probation ends", kind: "date" },
     { name: "reportsTo", label: "Reports to", required: true },
+    { name: "biometricId", label: "Biometric ID", placeholder: "Optional", help: `Digits only, up to ${BIOMETRIC_ID_MAX}. The number the scanner uses for this person; one Employee per number.` },
     // Onboarding is left only by activation, so the status can be set only once the person has started.
     { name: "status", label: "Status", kind: "select", required: true, options: () => EDITABLE_EMPLOYEE_STATUSES, hidden: initial => !initial.status || initial.status === "Onboarding" },
   ] },
@@ -112,6 +114,7 @@ export function validateSection(section: EditSection, values: FormValues, today:
       const problem = personNameProblem(value);
       if (problem) errors[field.name] = problem === "too-long" ? "Too long." : PERSON_NAME_MESSAGE;
     }
+    if (field.name === "biometricId") { const problem = biometricIdProblem(value); if (problem) errors[field.name] = problem; }
     if (field.name === "mobile" && !/^(09|\+639)\d{9}$/.test(value)) errors[field.name] = "Use 09XXXXXXXXX or +639XXXXXXXXX.";
     if (field.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[field.name] = "Enter a valid email address.";
     if (field.kind === "number" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 2147483647)) errors[field.name] = "Enter a whole peso amount of at least 1.";

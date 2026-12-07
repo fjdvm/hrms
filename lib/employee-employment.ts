@@ -12,6 +12,8 @@ export type EmploymentRow = {
   probationEndDate: string | null; reportsTo: string; schedule: string;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
   offerId: number; applicationId: number;
+  /** The number the biometric scanner knows this Employee by; null until HR saves one. */
+  biometricId?: string | null;
   /** How many times the start date was changed while Onboarding; the Start date history opens only when there are some. */
   startDateChanges?: number;
 };
@@ -45,7 +47,7 @@ export function workScheduleOf(row: Pick<EmploymentRow, "schedule" | "shiftStart
 export function employmentOf(row: EmploymentRow) {
   return {
     position: row.position, department: row.department, branch: row.branch, startDate: row.startDate, status: row.status,
-    probationEndDate: row.probationEndDate, startDateChanges: row.startDateChanges ?? 0, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
+    biometricId: row.biometricId ?? null, probationEndDate: row.probationEndDate, startDateChanges: row.startDateChanges ?? 0, reportsTo: row.reportsTo, schedule: row.schedule, workSchedule: workScheduleOf(row),
     shiftStart: row.shiftStart, shiftEnd: row.shiftEnd, workingDays: row.workingDays,
     hiredFrom: { offerId: row.offerId, applicationId: row.applicationId, offerUrl: `/offers/${row.offerId}`, applicationUrl: `/applicants/${row.applicationId}` },
   };

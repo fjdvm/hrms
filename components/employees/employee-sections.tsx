@@ -66,6 +66,7 @@ export function Employment({ employment, employmentType, edit, startDateTools }:
       {text("Reports to", employment.reportsTo)}
       {/* The days and shift hours when the whole shift is set, the stored text otherwise (employees.read decides); the edit form still edits the stored text. */}
       {text("Work schedule", employment.workSchedule)}
+      <Field label="Biometric ID" missing={!employment.biometricId}>{employment.biometricId}</Field>
       <Field label="Hired from">
         <Link href={hiredFrom.offerUrl} className="text-primary hover:underline">Offer #{hiredFrom.offerId}</Link>
         {" · "}

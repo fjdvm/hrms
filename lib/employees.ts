@@ -3,6 +3,7 @@ import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cut
 import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
 import { employmentOf } from "./employee-employment";
+import { biometricIdProblem } from "./validators/biometric-id";
 import { cleanText } from "./validators/text";
 import { CONTACT_COLUMNS, CONTACT_NAME_KEYS, READ_CONTACT_SQL, contactEditAllowed, type EmergencyContact } from "./employee-contact";
 import { isClockTime } from "./validators/time";
@@ -81,8 +82,11 @@ const csvCell = (value: string) => {
 };
 /** Why a shift was refused, when that is the reason a "validation" error was raised. */
 export type ShiftProblem = "shift-incomplete" | "shift-order" | "shift-days";
+/** A refusal HR can fix on the Biometric ID field: not digits, or the number belongs to another Employee. */
+export type BiometricProblem = "biometric-invalid" | "biometric-taken";
+export type FieldProblem = ShiftProblem | BiometricProblem;
 export class EmployeeError extends Error {
-  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found", public readonly detail?: ShiftProblem) {
+  constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found", public readonly detail?: FieldProblem) {
     super(`Employee: ${reason}${detail ? ` (${detail})` : ""}`);
   }
 }
@@ -91,7 +95,7 @@ type EmployeeRow = {
   civilStatus: string | null; mobile: string | null; homeAddress: string | null;
   addressStreet: string | null; addressBarangay: string | null; addressCity: string | null; addressProvince: string | null; addressZip: string | null;
   position: string; department: string | null; branch: string; startDate: string; status: EmployeeStatus;
-  probationEndDate: string | null; offerId: number; applicationId: number; employmentType: string;
+  probationEndDate: string | null; offerId: number; applicationId: number; employmentType: string; biometricId: string | null;
   schedule: string; reportsTo: string; monthlyPay: number; signed: boolean; startDateChanges: number;
   shiftStart: string | null; shiftEnd: string | null; workingDays: number[] | null;
 };
@@ -104,7 +108,7 @@ type StoredDocument = { type: string; source: string; fileId: string | null; fil
 const SECTION_FIELDS: Record<string, Record<string,string>> = {
   personal: { name: 'full_name',email: 'email',birthday: 'birthday',sex: 'sex',civilStatus: 'civil_status',mobile: 'mobile',
     addressStreet: 'address_street',addressBarangay: 'address_barangay',addressCity: 'address_city',addressProvince: 'address_province',addressZip: 'address_zip' },
-  employment: { position: 'position',department: 'department',branch: 'branch',employmentType: 'employment_type',startDate: 'start_date',probationEndDate: 'probation_end_date',reportsTo: 'reports_to',schedule: 'schedule',shiftStart: 'shift_start',shiftEnd: 'shift_end',workingDays: 'working_days',status: 'status' },
+  employment: { position: 'position',department: 'department',branch: 'branch',employmentType: 'employment_type',biometricId: 'biometric_id',startDate: 'start_date',probationEndDate: 'probation_end_date',reportsTo: 'reports_to',schedule: 'schedule',shiftStart: 'shift_start',shiftEnd: 'shift_end',workingDays: 'working_days',status: 'status' },
   emergencyContact: CONTACT_COLUMNS,
   contract: { monthlyPay: 'monthly_salary' },
 };
@@ -538,6 +542,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         if (['birthday','startDate','probationEndDate'].includes(key) && value !== null && (!validDate(value) || (key === 'birthday' && (value as string) > today))) throw new EmployeeError('validation');
         if (key === 'mobile' && value !== null && !/^(09|\+639)\d{9}$/.test(String(value))) throw new EmployeeError('validation');
         if (key === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value))) throw new EmployeeError('validation');
+        if (key === 'biometricId' && value !== null && (typeof value !== 'string' || biometricIdProblem(value))) throw new EmployeeError('validation','biometric-invalid');
         if (key === 'status' && !EDITABLE_EMPLOYEE_STATUSES.includes(value as EmployeeStatus)) throw new EmployeeError('validation');
         if (key === 'relationship' && value !== null && !RELATIONSHIPS.includes(String(value).trim() as typeof RELATIONSHIPS[number])) throw new EmployeeError('validation');
         if (key === 'addressZip' && value !== null && !/^\d{4}$/.test(String(value).trim())) throw new EmployeeError('validation');
@@ -573,6 +578,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         // Terminated and AWOL cut access at once and a correction withdraws it. Queued by the status change itself; a Portal failure never blocks it.
         if ('status' in input) await syncAccessCutoff(db, id, cutoffPortal, now()).then(() => undefined, () => undefined);
       } catch (error) {
+        if (error && typeof error === 'object' && 'code' in error && error.code === '23505' && 'constraint' in error && error.constraint === 'hrms_employee_biometric_id_unique') throw new EmployeeError('validation','biometric-taken');
         if (error && typeof error === 'object' && 'code' in error && error.code === '23514') {
           throw new EmployeeError('validation', 'constraint' in error && typeof error.constraint === 'string' ? SHIFT_PROBLEMS[error.constraint] : undefined);
         }
@@ -583,8 +589,8 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       await authorise();
       await requireEmployee(id, db);
       const { rows } = await db.query<EmployeeAudit>(`SELECT id::text,actor_id AS "actorId",actor_name AS "actorName",kind,field,
-        CASE WHEN field IN ('sss','philhealth','pagibigMid','tin','monthlyPay') THEN to_jsonb('[redacted]'::text) ELSE old_value END AS "oldValue",
-        CASE WHEN field IN ('sss','philhealth','pagibigMid','tin','monthlyPay') THEN to_jsonb('[redacted]'::text) ELSE new_value END AS "newValue",
+        CASE WHEN field IN ('sss','philhealth','pagibigMid','tin','monthlyPay','biometricId') THEN to_jsonb('[redacted]'::text) ELSE old_value END AS "oldValue",
+        CASE WHEN field IN ('sss','philhealth','pagibigMid','tin','monthlyPay','biometricId') THEN to_jsonb('[redacted]'::text) ELSE new_value END AS "newValue",
         occurred_at::text AS "occurredAt" FROM public.hrms_employee_audit WHERE employee_id=$1 ORDER BY occurred_at DESC,id DESC`,[id]);
       return rows;
     },
@@ -625,7 +631,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         e.address_province AS "addressProvince", e.address_zip AS "addressZip",
         e.position, e.department, e.branch, e.start_date::text AS "startDate", e.status,
         e.probation_end_date::text AS "probationEndDate", e.offer_id AS "offerId", e.application_id AS "applicationId",
-        e.employment_type AS "employmentType", e.schedule, e.reports_to AS "reportsTo",
+        e.employment_type AS "employmentType", e.biometric_id AS "biometricId", e.schedule, e.reports_to AS "reportsTo",
         to_char(e.shift_start,'HH24:MI') AS "shiftStart", to_char(e.shift_end,'HH24:MI') AS "shiftEnd", e.working_days::int[] AS "workingDays", e.monthly_salary AS "monthlyPay",
         o.status = 'Accepted' AS signed,
         (SELECT count(*)::int FROM public.hrms_employee_start_date_changes c WHERE c.employee_id = e.id) AS "startDateChanges"

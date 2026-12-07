@@ -85,7 +85,7 @@ export type UpcomingEvent = {
   | { kind: "training"; startTime: string; link: string }
 );
 
-/** The Module pages that own Upcoming Events items. Attendance has no HRMS page yet, so only Training holders see the Widget today. */
+/** The Module pages that own Upcoming Events items. Attendance holders and Training holders see the Widget, each only the items of the Modules they hold. */
 export const ATTENDANCE_PAGE = "/attendance";
 export const TRAINING_PAGE = "/training";
 

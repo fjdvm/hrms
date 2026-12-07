@@ -64,7 +64,7 @@ it("says Not provided yet for Probation ends only when there is no date", async 
 it("lists the fields in the Figma order", () => {
   const employment = card(detail());
   const labels = [...employment.querySelectorAll("dt")].map((dt) => dt.textContent);
-  expect(labels).toEqual(["Position", "Department", "Branch", "Employment type", "Start date", "Probation ends", "Reports to", "Work schedule", "Hired from"]);
+  expect(labels).toEqual(["Position", "Department", "Branch", "Employment type", "Start date", "Probation ends", "Reports to", "Work schedule", "Biometric ID", "Hired from"]);
 });
 
 it("is one column of label-and-value fields on a phone, three from sm up, with Edit in the card header", () => {
