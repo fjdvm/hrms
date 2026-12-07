@@ -1,7 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RETENTION_DEFAULT_YEARS, retentionConfig, retentionCutoff } from "@/lib/retention/config";
-import { RETENTION_PLACEHOLDER, runAllRetention, runRetention, type DueRecord, type RetentionContext, type RetentionRule } from "@/lib/retention/routine";
+import { RETENTION_PLACEHOLDER, placeholderColumns, runAllRetention, runRetention, type DueRecord, type RetentionContext, type RetentionRule } from "@/lib/retention/routine";
 
 let db: PGlite;
 let deleted: string[];
@@ -10,7 +10,7 @@ let failing: Set<string>;
 const NOW = new Date("2026-12-07T02:00:00Z");
 
 const rule: RetentionRule = {
-  dataType: "applications", table: "people", key: "id", personal: ["name", "email"], holdKind: "applicant",
+  dataType: "applications", table: "people", key: "id", ...placeholderColumns(["name", "email"]), holdKind: "applicant",
   async findDue(database, cutoff) {
     const { rows } = await database.query<{ id: string; file: string | null }>(`SELECT id::text, file FROM people WHERE anchor <= $1 AND name <> '${RETENTION_PLACEHOLDER}' ORDER BY id`, [cutoff.toISOString().slice(0, 10)]);
     return rows.map((row): DueRecord => ({ id: row.id, fileIds: row.file ? row.file.split(",") : [] }));
@@ -99,13 +99,27 @@ it("uses the injected clock: a later date makes more records due", async () => {
 });
 
 it("rejects an unsafe table or column name in a rule", async () => {
-  const bad = { ...rule, personal: ["name; DROP TABLE people"] };
+  const bad = { ...rule, ...(() => { try { return placeholderColumns(["name; DROP TABLE people"]); } catch { return { set: "name = (SELECT 1/0)", pending: "true" }; } })() };
   expect(await runRetention(bad, context())).toMatchObject({ anonymized: 0, failed: 3 });
   expect(await people()).toHaveLength(4);
 });
 
-it("runs every rule and returns counts per data type; none is wired yet", async () => {
+it("runs every rule and returns counts per data type", async () => {
   expect(await runAllRetention([rule], context())).toEqual({ applications: { due: 3, held: 0, anonymized: 3, filesDeleted: 3, failed: 0 } });
   const { RETENTION_RULES } = await import("@/lib/retention/rules");
-  expect(RETENTION_RULES).toEqual([]);
+  expect(RETENTION_RULES.map((rule) => rule.dataType)).toEqual(["applications", "applications", "employees"]);
+});
+
+it("cleans related data before marking the record, and leaves the record for the next run when that fails", async () => {
+  let fail = true;
+  const withRelated: RetentionRule = { ...rule, async related(database, id) { if (fail && id === "1") throw new Error("boom"); await database.query(`UPDATE people SET city = 'cleared' WHERE id = $1`, [id]); } };
+  expect(await runRetention(withRelated, context())).toMatchObject({ anonymized: 2, failed: 1 });
+  expect((await people())[0]).toMatchObject({ name: "Ana", city: "Cainta" });
+  fail = false;
+  expect(await runRetention(withRelated, context())).toMatchObject({ anonymized: 1, failed: 0 });
+  expect((await people())[0]).toMatchObject({ name: RETENTION_PLACEHOLDER, city: "cleared" });
+});
+
+it("adds up the counts of rules that share a data type", async () => {
+  expect(await runAllRetention([rule, { ...rule, findDue: async () => [] }], context())).toEqual({ applications: { due: 3, held: 0, anonymized: 3, filesDeleted: 3, failed: 0 } });
 });

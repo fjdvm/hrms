@@ -5,7 +5,7 @@ import { gatewayMaterialFiles } from "./training-material-files";
 import { retentionConfig, type RetentionConfig } from "./retention/config";
 import { holdLookup, retentionHoldsFor } from "./retention/holds";
 import { RETENTION_RULES } from "./retention/rules";
-import { runRetention, type DeleteFile, type RetentionRule } from "./retention/routine";
+import { runAllRetention, type DeleteFile, type RetentionRule } from "./retention/routine";
 
 /** file-storage's existing Delete through the gateway. A File that is already deleted counts as deleted; any other failure leaves the record for the next run. */
 export const gatewayDeleteFile: DeleteFile = async (fileId) => {
@@ -25,15 +25,13 @@ export function retentionJob(db: Database = database, now: () => Date = () => ne
       const expired = await retentionHoldsFor(undefined, db, now).expireDue();
       const settings = config();
       const context = { db, config: settings, now, deleteFile, isHeld: holdLookup(db, manilaDate(now())) };
-      const runs: Record<string, unknown> = {};
-      for (const rule of rules) {
-        const counts = await runRetention(rule, context);
-        runs[rule.dataType] = counts;
+      const runs = await runAllRetention(rules, context);
+      for (const [dataType, counts] of Object.entries(runs)) {
         const { id, event } = buildAuditEvent({
           module: "Employee Information", action: "retention.run_completed", actor: { type: "system", id: "retention-job", display_name: "Retention job" },
-          target: { type: "retention_run", id: rule.dataType, display_name: `Retention run: ${rule.dataType}` },
-          description: `Retention run for ${rule.dataType.replace("_", " ")}${settings.reportOnly ? " (report only)" : ""}`,
-          metadata: { data_type: rule.dataType, due_count: counts.due, anonymized_count: counts.anonymized, files_deleted_count: counts.filesDeleted, held_count: counts.held, failed_count: counts.failed, report_only: settings.reportOnly },
+          target: { type: "retention_run", id: dataType, display_name: `Retention run: ${dataType}` },
+          description: `Retention run for ${dataType.replace("_", " ")}${settings.reportOnly ? " (report only)" : ""}`,
+          metadata: { data_type: dataType, due_count: counts.due, anonymized_count: counts.anonymized, files_deleted_count: counts.filesDeleted, held_count: counts.held, failed_count: counts.failed, report_only: settings.reportOnly },
         });
         await db.query(`INSERT INTO public.hrms_audit_outbox (id, payload) VALUES ($1, $2::jsonb) ON CONFLICT (id) DO NOTHING`, [id, JSON.stringify(event)]);
         await deliverAuditEvents(db, id).catch(() => undefined);

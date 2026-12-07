@@ -1,6 +1,9 @@
 import type { Database } from "../database";
 import { retentionCutoff, type RetentionConfig, type RetentionDataType } from "./config";
 
+const IDENTIFIER = /^[a-z_][a-z0-9_.]*$/;
+const safe = (name: string) => { if (!IDENTIFIER.test(name)) throw new Error("Unsafe identifier in a retention rule"); return name; };
+
 /** The fixed value every personal text field is replaced with. */
 export const RETENTION_PLACEHOLDER = "[removed]";
 
@@ -12,18 +15,28 @@ export const emptyCounts = (): RetentionCounts => ({ due: 0, held: 0, anonymized
 export type DueRecord = { id: string; fileIds: string[] };
 
 /**
- * One data type's rule, in its own small module. `table` and `key` name the record, `personal` lists the text columns that hold personal data
- * (everything else is kept), `holdKind` says which kind of record a retention hold can sit on (none for data without holds).
- * `findDue` returns the records whose anchor date is on or before `cutoff` and that are not already anonymized.
+ * One data type's rule, in its own small module. `set` is the SET clause that anonymizes the record's personal fields (`$2` is the placeholder; whatever
+ * it does not touch is kept) and `pending` is the condition that is true until that has been done, so a record done once is never found again.
+ * `related` cleans the personal data held in other tables for the record; it runs before the record itself is marked, so a failure there leaves the
+ * record for the next run. `findDue` returns the records whose anchor date is on or before `cutoff` and that are still pending.
+ * `holdKind` says which kind of record a retention hold can sit on (none for data without holds).
  */
 export type RetentionRule = {
   dataType: RetentionDataType;
   table: string;
   key: string;
-  personal: readonly string[];
+  set: string;
+  pending: string;
   holdKind?: "employee" | "applicant";
   findDue(db: Database, cutoff: Date): Promise<DueRecord[]>;
+  related?(db: Database, id: string): Promise<void>;
 };
+
+/** `SET` and `pending` for text columns that become the placeholder. */
+export const placeholderColumns = (columns: readonly string[]) => ({
+  set: columns.map((column) => `${safe(column)} = $2`).join(", "),
+  pending: columns.map((column) => `${safe(column)} IS DISTINCT FROM $2`).join(" OR "),
+});
 
 /** Deletes one file through file-storage's Delete. Resolves true when the file is gone (an already-deleted file counts), false when it is not. */
 export type DeleteFile = (fileId: string) => Promise<boolean>;
@@ -32,14 +45,10 @@ export type IsHeld = (kind: "employee" | "applicant", id: string) => Promise<boo
 
 export type RetentionContext = { db: Database; config: RetentionConfig; now: () => Date; deleteFile: DeleteFile; isHeld: IsHeld };
 
-const IDENTIFIER = /^[a-z_][a-z0-9_.]*$/;
-const safe = (name: string) => { if (!IDENTIFIER.test(name)) throw new Error("Unsafe identifier in a retention rule"); return name; };
 
-/** Sets each personal column to the placeholder; a record already anonymized changes nothing. Returns whether it changed. */
+/** Marks the record anonymized; a record already done changes nothing. Returns whether it changed. */
 async function anonymize(db: Database, rule: RetentionRule, id: string) {
-  const sets = rule.personal.map((column) => `${safe(column)} = $2`).join(", ");
-  const unchanged = rule.personal.map((column) => `${safe(column)} IS DISTINCT FROM $2`).join(" OR ");
-  const { rows } = await db.query<{ ok: boolean }>(`UPDATE ${safe(rule.table)} SET ${sets} WHERE ${safe(rule.key)} = $1 AND (${unchanged}) RETURNING true AS ok`, [id, RETENTION_PLACEHOLDER]);
+  const { rows } = await db.query<{ ok: boolean }>(`UPDATE ${safe(rule.table)} SET ${rule.set} WHERE ${safe(rule.key)} = $1 AND (${rule.pending}) RETURNING true AS ok`, [id, RETENTION_PLACEHOLDER]);
   return rows.length > 0;
 }
 
@@ -63,6 +72,7 @@ export async function runRetention(rule: RetentionRule, context: RetentionContex
       }
       counts.filesDeleted += deleted;
       if (!allGone) { counts.failed += 1; continue; }
+      await rule.related?.(context.db, record.id);
       if (await anonymize(context.db, rule, record.id)) counts.anonymized += 1;
     } catch {
       counts.failed += 1;
@@ -71,9 +81,13 @@ export async function runRetention(rule: RetentionRule, context: RetentionContex
   return counts;
 }
 
-/** Runs every rule and returns the counts per data type. No rule is registered yet; each data type's ticket adds its own. */
+/** Runs every rule and returns the counts per data type; rules of one data type (two sources of Applications) add up. */
 export async function runAllRetention(rules: readonly RetentionRule[], context: RetentionContext) {
   const results: Partial<Record<RetentionDataType, RetentionCounts>> = {};
-  for (const rule of rules) results[rule.dataType] = await runRetention(rule, context);
+  for (const rule of rules) {
+    const counts = await runRetention(rule, context);
+    const total = results[rule.dataType] ??= emptyCounts();
+    for (const key of Object.keys(counts) as (keyof RetentionCounts)[]) total[key] += counts[key];
+  }
   return results;
 }

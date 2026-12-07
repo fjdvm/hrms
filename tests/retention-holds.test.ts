@@ -166,3 +166,11 @@ it("the nightly job ends expired holds, needs the cron secret and reports counts
   expect(await response.json()).toEqual({ ok: true, expiredHolds: 1, reportOnly: false, runs: {} });
   expect((await rows())[0]).toMatchObject({ end_kind: "expired" });
 });
+
+it("holds an HR-added Applicant, whose id is negative", async () => {
+  await db.exec(`INSERT INTO hrms_manual_applications (full_name,email,mobile,address,job_posting_id,expected_salary,available_from,added_by_name)
+    VALUES ('Ana Cruz','ana@x.test','09170000001','Pasig','posting-1',1,'2025-01-01','Ada')`);
+  await holds().place("applicant", "-1", { reason: "Dispute" });
+  expect(await holds().read("applicant", "-1")).toMatchObject({ reason: "Dispute" });
+  expect(await holdLookup(db, "2026-12-07")("applicant", "-1")).toBe(true);
+});
