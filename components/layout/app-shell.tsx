@@ -4,6 +4,7 @@ import React from "react";
 import { useMounted } from "@/hooks/use-mounted";
 import { usePathname } from "next/navigation";
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar";
+import { TourSidebarBridge } from "@/components/tour/sidebar-control";
 import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { StaffProvider } from "./staff-context";
@@ -46,6 +47,7 @@ export function AppShell({
   return (
     <StaffProvider staff={staff} permittedPages={permittedPages}>
       <SidebarProvider defaultOpen={true}>
+        <TourSidebarBridge />
         <div className="flex min-h-screen w-full bg-background text-foreground relative">
           <Sidebar />
           <MainContent>{children}</MainContent>
