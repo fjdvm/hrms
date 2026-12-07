@@ -14,11 +14,28 @@ export const heldModules = (permittedPages: readonly string[]): ModuleName[] => 
 
 const needed = (step: TourStep, held: readonly ModuleName[]) => !step.modules || step.modules.some((name) => held.includes(name));
 
-/** The steps to start by themselves: none when ineligible or when this version was already seen, otherwise each step of this version whose Modules they hold, in order. */
-export function stepsToStart({ eligible, seenVersions, permittedPages = [] }: StartInput, steps: readonly TourStep[] = TOUR_STEPS, version = TOUR_VERSION): TourStep[] {
-  if (!eligible || seenVersions.includes(version)) return [];
-  return stepsForReplay(permittedPages, steps, version);
+export type TourPlan = { mode: "full" | "whats-new" | "none"; steps: TourStep[] };
+const NOTHING: TourPlan = { mode: "none", steps: [] };
+
+/**
+ * What starts by itself, by the versions this Staff member has seen. Never seen any: the full tour. Seen only earlier versions: just the steps added
+ * after the latest one they saw, once, as What's new, and nothing at all when none of those is for a Module they hold. Seen this version: nothing.
+ * Ineligible: nothing, whatever was seen.
+ */
+export function startPlan({ eligible, seenVersions, permittedPages = [] }: StartInput, steps: readonly TourStep[] = TOUR_STEPS, version = TOUR_VERSION): TourPlan {
+  if (!eligible || seenVersions.includes(version)) return NOTHING;
+  const earlier = seenVersions.filter((seen) => seen < version);
+  if (earlier.length === 0) {
+    const full = stepsForReplay(permittedPages, steps, version);
+    return full.length === 0 ? NOTHING : { mode: "full", steps: full };
+  }
+  const latest = Math.max(...earlier);
+  const added = stepsForReplay(permittedPages, steps, version).filter((step) => step.since > latest);
+  return added.length === 0 ? NOTHING : { mode: "whats-new", steps: added };
 }
+
+/** The steps to start by themselves (see startPlan). */
+export const stepsToStart = (input: StartInput, steps: readonly TourStep[] = TOUR_STEPS, version = TOUR_VERSION): TourStep[] => startPlan(input, steps, version).steps;
 
 /** Replay always gives the full tour for the Modules held now, whatever was seen before. */
 export function stepsForReplay(permittedPages: readonly string[], steps: readonly TourStep[] = TOUR_STEPS, version = TOUR_VERSION): TourStep[] {

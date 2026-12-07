@@ -15,7 +15,7 @@ const SIZE: Size = { width: 260, height: 190 };
  * The tour: dims the page, outlines one real element and shows its callout. Skip tour, Done and Escape each end it and record the current version
  * once; it never moves to another page and never touches the network until it ends. Measuring the element listens to the window size only.
  */
-export function Tour({ steps, replay = false, onClose }: { steps: TourStep[]; replay?: boolean; onClose?: () => void }) {
+export function Tour({ steps, replay = false, whatsNew = false, onClose }: { steps: TourStep[]; replay?: boolean; whatsNew?: boolean; onClose?: () => void }) {
   const [open, setOpen] = useState(true);
   const [index, setIndex] = useState(0);
   const [viewport, setViewport] = useState<Size>({ width: 1024, height: 768 });
@@ -72,7 +72,7 @@ export function Tour({ steps, replay = false, onClose }: { steps: TourStep[]; re
   return (
     <div onKeyDown={onKeyDown}>
       <Spotlight viewport={viewport} hole={hole} />
-      <Callout ref={callout} step={step} index={index} total={steps.length} position={position} onNext={next} onBack={back} onSkip={() => end("skipped")} />
+      <Callout ref={callout} whatsNew={whatsNew} step={step} index={index} total={steps.length} position={position} onNext={next} onBack={back} onSkip={() => end("skipped")} />
     </div>
   );
 }

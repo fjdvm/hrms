@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import type { TourStep } from "@/lib/tour/steps";
 
 type Props = {
-  step: TourStep; index: number; total: number; position: { x: number; y: number } | null;
+  whatsNew?: boolean; step: TourStep; index: number; total: number; position: { x: number; y: number } | null;
   onNext: () => void; onBack: () => void; onSkip: () => void;
 };
 
@@ -10,13 +10,13 @@ type Props = {
  * One step: a dialog named by its title that announces "Step N of M". Back is hidden on the first step and Next reads Done on the last.
  * No animation or transition anywhere, so reduced motion needs no special case.
  */
-export const Callout = forwardRef<HTMLDivElement, Props>(function Callout({ step, index, total, position, onNext, onBack, onSkip }, ref) {
+export const Callout = forwardRef<HTMLDivElement, Props>(function Callout({ whatsNew = false, step, index, total, position, onNext, onBack, onSkip }, ref) {
   const last = index === total - 1;
   return (
     <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="tour-title" aria-describedby="tour-text" data-tour-callout
       style={position ? { left: position.x, top: position.y } : { left: "50%", top: "50%", transform: "translate(-50%, -50%)" }}
       className="fixed z-[72] flex w-[min(260px,calc(100vw-24px))] flex-col gap-[10px] border border-[#e6e1ee] bg-white p-[14px] shadow-[0_8px_24px_rgba(0,0,0,0.2)]">
-      <p aria-live="polite" className="text-[11px] font-medium text-[#5b2a86]">Step {index + 1} of {total}</p>
+      <p aria-live="polite" className="text-[11px] font-medium text-[#5b2a86]">{whatsNew && "What’s new · "}Step {index + 1} of {total}</p>
       <h2 id="tour-title" className="text-[15px] font-semibold leading-tight text-zinc-900">{step.title}</h2>
       <p id="tour-text" className="text-xs leading-[1.5] text-zinc-600">{step.text}</p>
       <div aria-hidden className="flex items-center gap-[6px]">
