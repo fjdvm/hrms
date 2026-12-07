@@ -10,5 +10,8 @@ export const HRMS_LEAVING_ACTIONS = [
 ] as const;
 export type HrmsLeavingAction = (typeof HRMS_LEAVING_ACTIONS)[number];
 
+/** Bulk Onboarding Actions (`hrmsBulkAccountActions`, added by fjdvm/brenraphaels-audit-logs#77). The event carries counts only, never a name, email, position or note. */
+export const HRMS_BULK_ACCOUNT_ACTIONS = ["account_request.bulk_requested", "account_request.bulk_no_account_needed"] as const;
+
 /** Metadata keys the audit-logs service rejects on these Actions (any key containing one of these words, at any depth). */
 export const FORBIDDEN_LEAVING_METADATA = /reason|name|file|remark|note|comment|message|pay|salary|wage|email|phone|address/i;

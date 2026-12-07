@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { AccountRequestError } from "@/lib/account-requests";
+import { BULK_LIMIT_MESSAGE, type BulkInput, type BulkResult } from "@/lib/account-request-bulk";
 import { EmployeeError, type AccountRequestStatus } from "@/lib/employees";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import type { AccountRequestOptions } from "@/lib/portal/account-requests";
@@ -49,6 +50,20 @@ export async function sendAccountRequest(employeeId: number, input: { workEmail:
   } catch (error) {
     const { reason, problems } = refusal(error);
     return { ok: false, error: MESSAGES[reason], problems };
+  }
+}
+
+export type BulkSendResult = { ok: true; result: BulkResult } | { ok: false; error: string };
+
+/** Sends the picked hires' Account requests at once. Each hire is sent or refused on its own; the result lists every one. */
+export async function sendAccountRequests(input: BulkInput): Promise<BulkSendResult> {
+  try {
+    const result = await (await employeesForRequest()).requestAccounts(input);
+    revalidatePath("/employee-onboarding");
+    return { ok: true, result };
+  } catch (error) {
+    const { reason } = refusal(error);
+    return { ok: false, error: error instanceof AccountRequestError && error.detail.status === "limit" ? BULK_LIMIT_MESSAGE : MESSAGES[reason] };
   }
 }
 

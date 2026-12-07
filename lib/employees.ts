@@ -12,6 +12,7 @@ import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
 import { DOCUMENT_COUNT, PRE_EMPLOYMENT_DOCUMENTS } from "./offer-documents";
 import { AccountRequestError, validateAccountRequest } from "./account-requests";
+import { sendBulk, validateBulk } from "./account-request-bulk";
 import { accountRequestStatusFor, PORTAL_STATUSES, type PortalStatus } from "./account-request-status";
 import { cancelAccountRequest, fetchAccountRequestOptions, remindAccountRequest, sendAccountRequest } from "./portal/account-requests";
 import { gatewayDocumentFiles, type DocumentFiles } from "./document-files";
@@ -406,6 +407,11 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       }
       await db.query(`INSERT INTO public.hrms_account_request_events (request_id,status,actor_name) VALUES ($1,'requested',$2)`, [created.id, staff.name]);
       return { reference: created.reference, status: "requested" as const };
+    },
+    /** Sends many Account requests at once, one per hire, each refused or sent on its own. Same authority as one request. */
+    async requestAccounts(rawInput: unknown) {
+      const staff = await authoriseActor();
+      return sendBulk({ db, staff, input: validateBulk(rawInput), requestOne: (id, input) => this.requestAccount(id, input) });
     },
     /** The status panel's read: request details, who sent it, and each progress step with time and actor. */
     accountRequestStatus: (employeeId: number, reference?: string) => readAccountRequestStatus(employeeId, reference),

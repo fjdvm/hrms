@@ -8,7 +8,7 @@ export const isSelectable = (row: Pick<OnboardingRow, "actions">) => row.actions
 export const selectableIds = (rows: SelectableHire[]) => rows.filter(isSelectable).map((row) => row.id);
 
 /** The picked hires that are still in the current view. Ones filtered away are not counted and not acted on. */
-export const pickedInView = (rows: SelectableHire[], picked: ReadonlySet<number>) => rows.filter((row) => isSelectable(row) && picked.has(row.id));
+export const pickedInView = <T extends SelectableHire>(rows: T[], picked: ReadonlySet<number>): T[] => rows.filter((row) => isSelectable(row) && picked.has(row.id));
 
 export type HeaderState = boolean | "indeterminate";
 /** The header checkbox: on when every selectable hire in view is picked, mixed when some are, off otherwise (and off when nothing can be picked). */

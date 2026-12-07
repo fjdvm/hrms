@@ -44,6 +44,8 @@ export class FakePortal {
   now: () => Date = () => new Date();
   /** Work emails already used by a Portal User. */
   portalUserEmails: string[] = [];
+  /** Work emails whose request the Portal fails with a 503, so one hire can fail while the rest go through. */
+  failingWorkEmails: string[] = [];
   /** Account requests the Portal accepted, one per reference. */
   receivedRequests: Record<string, unknown>[] = [];
   /** Answers every Account request with this non-2xx status instead of accepting it. */
@@ -125,6 +127,7 @@ export class FakePortal {
     if (action) return this.accountRequestAction(action[1], action[2] as "remind" | "cancel");
     return request.json().then((body: { reference: string; employee: { workEmail: string } }) => {
       if (this.accountRequestStatus) return Response.json({ error: "failed" }, { status: this.accountRequestStatus });
+      if (this.failingWorkEmails.some((email) => email.toLowerCase() === body.employee.workEmail.toLowerCase())) return Response.json({ error: "temporarily_unavailable" }, { status: 503 });
       // Idempotent on reference: a repeat is accepted and not stored twice.
       if (this.receivedRequests.some((r) => r.reference === body.reference)) return Response.json({ reference: body.reference });
       if (this.portalUserEmails.some((email) => email.toLowerCase() === body.employee.workEmail.toLowerCase())) {
