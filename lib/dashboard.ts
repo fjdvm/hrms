@@ -531,12 +531,14 @@ export interface NeedsAttentionCounts {
   missingDocuments: number;
   /** Employees whose access cut-off the Portal has not confirmed. Present only when there is at least one, so a quiet day adds nothing. */
   accessPending?: number;
+  /** Employees the Portal says were suspended whose notice HR has not dismissed. Present only when there is at least one. */
+  portalSuspended?: number;
   /** Retention holds that end within 14 days, by the kind of record. Present only when there is at least one. */
   holdsEnding?: { employee: number; applicant: number };
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "holds-employee" | "holds-applicant";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -749,6 +751,7 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   offers: "/offers",
   documents: "/offers",
   access: "/employee-information",
+  "portal-suspended": "/employee-information",
   "holds-employee": "/employee-information",
   "holds-applicant": "/applicants",
 };
@@ -811,6 +814,15 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
       title: "Access removal pending",
       detail: "The Portal has not confirmed. HRMS keeps retrying",
       count: data.accessPending,
+      href: "/employee-information",
+      muted: false,
+    }] : []),
+    // A problem-only line: the Portal suspended someone's sign-in, so HR decides what that means for the Employee. It goes when HR dismisses it or the Portal reactivates.
+    ...(data.portalSuspended ? [{
+      id: "portal-suspended" as const,
+      title: "Portal access suspended",
+      detail: "Employee status is unchanged. Decide what happens next",
+      count: data.portalSuspended,
       href: "/employee-information",
       muted: false,
     }] : []),
