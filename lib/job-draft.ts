@@ -111,15 +111,12 @@ const BENEFIT_WORDS = /\b(benefits?|perks?|allowances?|bonus(?:es)?|13th|14th|in
 /** True when HR's notes talk about benefits. Benefits are kept only then; the AI never invents them. */
 export const notesMentionBenefits = (notes: string) => BENEFIT_WORDS.test(notes);
 
-/**
- * Things the drafter must never write: pay, openings, schedule, deadline, required documents and screening criteria. The patterns look for
- * the thing itself ("3 openings", "apply by"), not an ordinary word that happens to share a stem ("opening the store", "meet deadlines").
- */
+/** Things the drafter must never write: pay, openings, schedule, deadline, required documents and screening criteria. */
 const NEVER_WRITE = [
   /(?:₱|\bphp\b|\bpesos?\b)\s?\d|\b\d[\d,]*(?:\.\d+)?\s?(?:pesos?|php)\b/i, // an amount of money
-  /\b(?:salary|salaries|wages?|pay ?range)\b/i,
-  /\b\d+\s+(?:openings?|vacanc(?:y|ies))\b|\b(?:vacanc(?:y|ies)|openings? available|number of openings)\b/i,
-  /\b(?:apply (?:by|before)|application deadline|closing date)\b/i,
+  /\b(?:salary|salaries|wages?|pay ?range|per hour|per day|per month)\b/i,
+  /\b(?:\d+\s+)?(?:openings?|vacanc(?:y|ies))\b/i,
+  /\b(?:apply (?:by|before)|deadline|closing date)\b/i,
   /\b(?:required documents?|screening criteria|screening questions?)\b/i,
 ];
 
@@ -134,42 +131,25 @@ const isStrings = (value: unknown): value is string[] => Array.isArray(value) &&
  * field over its limit, too few or too many items, or one of the things the drafter must never write. Benefits are dropped
  * (not refused) when the notes do not mention any.
  */
-/** Why an answer could not be used. Only this name is ever logged, never the text. */
-export type DraftRefusal = "shape" | "summary-empty" | "summary-too-long" | "summary-never-write" | "too-few-responsibilities" | "too-few-qualifications";
-
-/**
- * Checks the AI's answer against our own schema and cleans it for Careers. A list item that is too long or holds something the drafter
- * must never write is dropped, and a list over its maximum is cut to it, so one slip does not throw the whole draft away. The answer is
- * refused (and regenerated once) only when its shape is wrong, the summary is unusable, or too few items are left. Benefits are dropped
- * when the notes do not mention any.
- */
-export function checkDraft(output: unknown, notes: string): { draft: Draft } | { refusal: DraftRefusal } {
-  if (!output || typeof output !== "object") return { refusal: "shape" };
-  const { summary, responsibilities, qualifications, benefits } = output as Record<string, unknown>;
-  if (typeof summary !== "string" || !isStrings(responsibilities) || !isStrings(qualifications) || !isStrings(benefits)) return { refusal: "shape" };
-
-  const cleanSummaryText = cleanSummary(summary);
-  if (!cleanSummaryText) return { refusal: "summary-empty" };
-  if (cleanSummaryText.length > SUMMARY_MAX) return { refusal: "summary-too-long" };
-  const forbidden = (text: string) => NEVER_WRITE.some((pattern) => pattern.test(text));
-  if (forbidden(cleanSummaryText)) return { refusal: "summary-never-write" };
-
-  const usable = (items: string[], max: number) => cleanItems(items).filter((item) => item.length <= ITEM_MAX && !forbidden(item)).slice(0, max);
-  const draft: Draft = {
-    summary: cleanSummaryText,
-    responsibilities: usable(responsibilities, RESPONSIBILITIES.max),
-    qualifications: usable(qualifications, QUALIFICATIONS.max),
-    benefits: notesMentionBenefits(notes) ? usable(benefits, BENEFITS_MAX) : [],
-  };
-  if (draft.responsibilities.length < RESPONSIBILITIES.min) return { refusal: "too-few-responsibilities" };
-  if (draft.qualifications.length < QUALIFICATIONS.min) return { refusal: "too-few-qualifications" };
-  return { draft };
-}
-
-/** {@link checkDraft} for callers that only need the draft or nothing. */
 export function parseDraft(output: unknown, notes: string): Draft | null {
-  const checked = checkDraft(output, notes);
-  return "draft" in checked ? checked.draft : null;
+  if (!output || typeof output !== "object") return null;
+  const { summary, responsibilities, qualifications, benefits } = output as Record<string, unknown>;
+  if (typeof summary !== "string" || !isStrings(responsibilities) || !isStrings(qualifications) || !isStrings(benefits)) return null;
+
+  const draft: Draft = {
+    summary: cleanSummary(summary),
+    responsibilities: cleanItems(responsibilities),
+    qualifications: cleanItems(qualifications),
+    benefits: notesMentionBenefits(notes) ? cleanItems(benefits) : [],
+  };
+
+  if (!draft.summary || draft.summary.length > SUMMARY_MAX) return null;
+  const within = (items: string[], { min, max }: { min: number; max: number }) => items.length >= min && items.length <= max && items.every((item) => item.length <= ITEM_MAX);
+  if (!within(draft.responsibilities, RESPONSIBILITIES) || !within(draft.qualifications, QUALIFICATIONS) || !within(draft.benefits, { min: 0, max: BENEFITS_MAX })) return null;
+
+  const everything = [draft.summary, ...draft.responsibilities, ...draft.qualifications, ...draft.benefits];
+  if (everything.some((text) => NEVER_WRITE.some((pattern) => pattern.test(text)))) return null;
+  return draft;
 }
 
 /* ---------- The wording check ---------- */

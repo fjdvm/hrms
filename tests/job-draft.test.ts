@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ITEM_MAX, NOTES_MAX, SUMMARY_MAX, buildDraftPrompt, checkDraft, checkWording, cleanItems, cleanLine, cleanSummary, draftAsFormFields, findFlaggedPhrases, notesMentionBenefits, parseDraft, validateDraftRequest, type Draft } from "@/lib/job-draft";
+import { ITEM_MAX, NOTES_MAX, SUMMARY_MAX, buildDraftPrompt, checkWording, cleanItems, cleanLine, cleanSummary, draftAsFormFields, findFlaggedPhrases, notesMentionBenefits, parseDraft, validateDraftRequest, type Draft } from "@/lib/job-draft";
 import { fieldsFromForm, splitRequirements } from "@/lib/job-posting-form";
 
 const raw = (overrides: Record<string, unknown> = {}) => ({
@@ -81,28 +81,14 @@ describe("the output schema", () => {
     expect(parseDraft(raw({ responsibilities: items(3) }), "")).toBeNull();
     expect(parseDraft(raw({ responsibilities: items(4) }), "")).not.toBeNull();
     expect(parseDraft(raw({ responsibilities: items(8) }), "")).not.toBeNull();
+    expect(parseDraft(raw({ responsibilities: items(9) }), "")).toBeNull();
     expect(parseDraft(raw({ qualifications: items(2) }), "")).toBeNull();
     expect(parseDraft(raw({ qualifications: items(8) }), "")).not.toBeNull();
+    expect(parseDraft(raw({ qualifications: items(9) }), "")).toBeNull();
     expect(parseDraft(raw({ qualifications: ["a".repeat(ITEM_MAX), "b", "c"] }), "")).not.toBeNull();
-  });
-  it("trims a list that is over its maximum instead of refusing the whole draft", () => {
-    const items = (n: number) => Array.from({ length: n }, (_, i) => `Item ${i}`);
-    expect(parseDraft(raw({ responsibilities: items(10) }), "")?.responsibilities).toEqual(items(8));
-    expect(parseDraft(raw({ qualifications: items(9) }), "")?.qualifications).toEqual(items(8));
-    expect(parseDraft(raw({ benefits: items(7) }), "benefits: hmo")?.benefits).toEqual(items(6));
-  });
-  it("drops a list item that is too long and keeps the rest, while enough remain", () => {
-    const draft = parseDraft(raw({ qualifications: ["a".repeat(ITEM_MAX + 1), "b", "c", "d"] }), "");
-    expect(draft?.qualifications).toEqual(["b", "c", "d"]);
     expect(parseDraft(raw({ qualifications: ["a".repeat(ITEM_MAX + 1), "b", "c"] }), "")).toBeNull();
-  });
-  it("names the check that refused an answer, never the text", () => {
-    expect(checkDraft("text", "")).toEqual({ refusal: "shape" });
-    expect(checkDraft(raw({ summary: " " }), "")).toEqual({ refusal: "summary-empty" });
-    expect(checkDraft(raw({ summary: "a".repeat(SUMMARY_MAX + 1) }), "")).toEqual({ refusal: "summary-too-long" });
-    expect(checkDraft(raw({ summary: "Earn 500 pesos a day." }), "")).toEqual({ refusal: "summary-never-write" });
-    expect(checkDraft(raw({ responsibilities: ["a", "b", "c"] }), "")).toEqual({ refusal: "too-few-responsibilities" });
-    expect(checkDraft(raw({ qualifications: ["a", "b"] }), "")).toEqual({ refusal: "too-few-qualifications" });
+    expect(parseDraft(raw({ benefits: items(6) }), "benefits: hmo")).toMatchObject({ benefits: items(6) });
+    expect(parseDraft(raw({ benefits: items(7) }), "benefits: hmo")).toBeNull();
   });
   it("counts items after cleaning, so empty lines do not make up a count", () => {
     expect(parseDraft(raw({ responsibilities: ["a", "", "- ", "b", "c"] }), "")).toBeNull();
@@ -126,17 +112,9 @@ describe("benefits only when the notes mention them", () => {
 
 describe("what the drafter never writes", () => {
   it.each([
-    ["pay", { summary: "Earn ₱18,000 a month." }], ["pay in words", { summary: "Earn 500 pesos a day." }], ["a salary", { summary: "Salary is negotiable." }],
-    ["openings", { summary: "We have 3 openings." }], ["a deadline", { summary: "Apply by 30 November." }], ["required documents", { summary: "Required documents: NBI." }],
-  ])("refuses a summary with %s", (_name, overrides) => expect(parseDraft(raw(overrides), "")).toBeNull());
-  it("drops a list item with one of them but keeps the draft", () => {
-    const draft = parseDraft(raw({ qualifications: ["Salary is negotiable", "Required documents: NBI", "Can lift 20 kg", "Careful with hygiene", "Reliable"] }), "");
-    expect(draft?.qualifications).toEqual(["Can lift 20 kg", "Careful with hygiene", "Reliable"]);
-  });
-  it("allows ordinary words that only look like them", () => {
-    const draft = parseDraft(raw({ responsibilities: ["Open the store and prepare the opening display", "Serve about 100 customers per day", "Meet production deadlines", "Keep the kitchen clean"] }), "");
-    expect(draft?.responsibilities).toHaveLength(4);
-  });
+    ["pay", { summary: "Earn ₱18,000 a month." }], ["pay in words", { summary: "Earn 500 pesos a day." }], ["a salary", { qualifications: ["Salary is negotiable", "b", "c"] }],
+    ["openings", { summary: "We have 3 openings." }], ["a deadline", { summary: "Apply by 30 November." }], ["required documents", { qualifications: ["Required documents: NBI", "b", "c"] }],
+  ])("refuses %s", (_name, overrides) => expect(parseDraft(raw(overrides), "")).toBeNull());
   it("allows ordinary words", () => {
     expect(parseDraft(raw({ summary: "A hands-on role in a small kitchen where every jar counts." }), "")).not.toBeNull();
   });
