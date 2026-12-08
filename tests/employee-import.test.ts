@@ -109,7 +109,7 @@ describe("confirming", () => {
     const events = (await db.query<{ payload: { action: string; module: string; metadata: Record<string, number>; description: string } }>(`SELECT payload FROM hrms_audit_outbox`)).rows.map((r) => r.payload).filter((p) => p.action === "employees.imported");
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ module: "Employee Information", metadata: { ready_count: 1, created_count: 1, rejected_count: 1 } });
-    expect(JSON.stringify(events[0])).not.toMatch(/Maria|E-100|maria@|09171234567|f1/);
+    expect(JSON.stringify(events[0])).not.toMatch(/Maria|E-100|maria@|09171234567|"f1"/);
   });
 
   it("never overwrites an existing employee number, and re-running the same file creates nobody twice", async () => {

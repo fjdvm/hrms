@@ -152,7 +152,7 @@ One of the seven documents an Offer's checklist tracks before Staff may mark the
 _Avoid_: Requirement, onboarding document
 
 **Employee record**:
-The record of a person who works for Bren Raphael's, created when Staff mark an Offer's Application as Hired. It carries over the Applicant's details, the Offer's terms and the Pre-employment Documents (their Digital 201 folder), and starts as Onboarding. It is created together with the move to Hired, never separately. Unrelated to Staff, even for the same person. The person behind an Employee record is the **Employee** that Staff assign to Trainings; Employees never sign in to HRMS, and Staff are never assigned to a Training.
+The record of a person who works for Bren Raphael's, created when Staff mark an Offer's Application as Hired. It carries over the Applicant's details, the Offer's terms and the Pre-employment Documents (their Digital 201 folder), and starts as Onboarding. It is created together with the move to Hired, never separately, with one deliberate exception: an **Imported Employee** is created by an Employee import, with no Application or Offer behind it. Unrelated to Staff, even for the same person. The person behind an Employee record is the **Employee** that Staff assign to Trainings; Employees never sign in to HRMS, and Staff are never assigned to a Training.
 _Avoid_: Employee (for the record), Staff
 
 **Employee status**:
@@ -191,7 +191,7 @@ HR's way to bring existing staff into Employee Information from the template (.x
 _Avoid_: Bulk upload, Mass hire
 
 **Imported Employee**:
-An Employee created by an Employee import: no Offer, Application or Portal account behind them, shown as "Account not set up" until HR links an account. Their Offer terms (monthly pay, employment type, schedule text, probation, reports to) are empty and read "Not provided yet" until HR fills them in.
+An Employee created by an Employee import: no Offer, Application or Portal account behind them, shown as "Account not set up" until HR links an account. Their Offer terms (monthly pay, employment type, schedule text, probation, reports to) are empty and read "Not provided yet" until HR fills them in. They appear in the Employee list, on Performance rosters from their start date and in attendance matching by Biometric ID like any other Employee; they are not a hire, so hiring reports and the Dashboard hiring cards (and the Dashboard's recent-activity "Hired" entries) never count them, and they have no personal email from an Application, so a certificate of employment cannot be emailed to them until one is on record.
 
 **Widget**:
 A summary block on the Dashboard that belongs to exactly one Module (Upcoming Events is the one exception) and is shown only to Staff who hold that Module. Until its Module has data, a Widget shows "Nothing to show yet". The Dashboard has no Widget of its own.

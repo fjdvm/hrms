@@ -246,6 +246,7 @@ export async function employeeRecentActivity(db: Database = database): Promise<N
   const { rows } = await db.query<NonNullable<DashboardSummary["recentActivity"]>[number]>(`
     SELECT 'hire:' || e.id AS id,'hire' AS kind,e.full_name AS "employeeName",'Hired' AS title,
       e.position || ' · ' || e.branch AS description,e.created_at::text AS at FROM public.hrms_employees e
+      WHERE e.imported_at IS NULL
     UNION ALL
     SELECT 'status:' || a.id,'status-change',e.full_name,'Status changed',
       COALESCE(a.old_value #>> '{}','') || ' → ' || COALESCE(a.new_value #>> '{}',''),a.occurred_at::text
