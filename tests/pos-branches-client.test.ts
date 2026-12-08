@@ -21,7 +21,7 @@ it("makes one attempt only: a 5xx is not retried, so the screen never waits for 
 
 it("types a rejected key and a missing setting, and never puts the key in the error", async () => {
   const { api } = client(() => new Response("no", { status: 401 }));
-  const error = await api.branches().catch((e: unknown) => e as PosReadError);
+  const error = (await api.branches().catch((e: unknown) => e)) as PosReadError;
   expect(error).toMatchObject({ reason: "key-rejected" });
   expect(JSON.stringify([error.message, error.problems])).not.toContain("secret-key");
   await expect(posApiClient({ settings: () => null }).branches()).rejects.toMatchObject({ reason: "not-configured" });
