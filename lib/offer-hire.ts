@@ -17,7 +17,7 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
           WHERE a.id = o.application_id AND o.id = $1 AND o.status = 'Accepted' AND a.stage = 'Offer'
             AND o.details_revision = $7
             AND NOT EXISTS (SELECT 1 FROM public.hrms_offer_documents d WHERE d.offer_id = o.id AND d.status = 'Requested')
-          RETURNING o.id, o.application_id, o.monthly_salary, o.start_date, o.employment_type, o.schedule, o.probation, o.reports_to, o.branch, o.work_days, o.shift_start, o.shift_end,
+          RETURNING o.id, o.application_id, o.monthly_salary, o.start_date, o.employment_type, o.schedule, o.probation, o.reports_to, o.branch, o.workplace_id, o.work_days, o.shift_start, o.shift_end,
             a.applicant_name, a.applicant_email, a.job_posting_id, a.job_posting_title
         ), moved_careers AS (
           UPDATE public.applications SET status = 'Hired', updated_at = statement_timestamp()
@@ -43,12 +43,12 @@ export const runHire = (db: Database, input: HireInput) => db.query<{ employeeId
           FROM moved m WHERE m.applicant_id IS NOT NULL AND EXISTS (SELECT 1 FROM neon_auth."user" u WHERE u.id::text = m.applicant_id)
           ON CONFLICT (id) DO NOTHING
         ), employee AS (
-          INSERT INTO public.hrms_employees (id, birthday, sex, civil_status, employee_number, offer_id, application_id, full_name, email, position, department, branch,
+          INSERT INTO public.hrms_employees (id, birthday, sex, civil_status, employee_number, offer_id, application_id, full_name, email, position, department, branch, workplace_id,
             start_date, monthly_salary, employment_type, schedule, probation, reports_to, hired_by_name, mobile, home_address, probation_end_date,
             shift_start, shift_end, working_days, previous_employee_id)
           OVERRIDING SYSTEM VALUE
           SELECT $8, ($9::jsonb->>'birthday')::date, $9::jsonb->>'sex', $9::jsonb->>'civilStatus', 'BR-EMP-' || lpad(nextval('public.hrms_employee_number_seq')::text, 4, '0'), ok.id, ok.application_id, ok.applicant_name,
-            ok.applicant_email, ok.job_posting_title, (SELECT j.department FROM public.job_postings j WHERE j.id = ok.job_posting_id), ok.branch,
+            ok.applicant_email, ok.job_posting_title, (SELECT j.department FROM public.job_postings j WHERE j.id = ok.job_posting_id), ok.branch, ok.workplace_id,
             ok.start_date, ok.monthly_salary, ok.employment_type, ok.schedule, ok.probation, ok.reports_to, $2,
             CASE WHEN ok.application_id > 0 THEN (SELECT profile_snapshot->>'phone' FROM public.applications WHERE id = ok.application_id)
               ELSE (SELECT mobile FROM public.hrms_manual_applications WHERE id = ok.application_id) END,

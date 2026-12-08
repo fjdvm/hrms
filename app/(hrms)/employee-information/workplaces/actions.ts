@@ -31,6 +31,16 @@ export async function addWorkplace(name: string) { return run((w) => w.createSit
 export async function renameWorkplace(id: number, name: string) { return run((w) => w.renameSite(id, name)); }
 export async function setWorkplaceActive(id: number, active: boolean) { return run((w) => w.setSiteActive(id, active)); }
 
+/** The open workplaces for a Workplace dropdown, or null when they could not be loaded (the form then keeps the saved value only). */
+export async function workplaceChoices(): Promise<string[] | null> {
+  try {
+    return await (await workplacesForRequest()).choices();
+  } catch (error) {
+    fail(error);
+    return null;
+  }
+}
+
 /** The one read of the POS list when HR opens the screen. It never throws for a POS problem: the answer says what happened. */
 export async function refreshWorkplacesFromPos(): Promise<RefreshResult | { ok: false; reason: "failed" }> {
   try {

@@ -9,6 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
+import { workplaceChoices } from "@/app/(hrms)/employee-information/workplaces/actions";
 import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
 import { formatIdAsTyped, isIdKind } from "@/lib/government-ids";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
@@ -16,7 +17,7 @@ import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
-function Form({ employeeId, section, initial, onDone, effectiveHint }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean }) {
+function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean; workplaces?: string[] | null }) {
   const spec = SECTION_FORMS[section];
   const [values, setValues] = useState<FormValues>({ ...initial, effectiveDate: "" });
   const [errors, setErrors] = useState<FormErrors>({});
@@ -44,7 +45,9 @@ function Form({ employeeId, section, initial, onDone, effectiveHint }: { employe
     });
   };
 
-  const fieldFor = (f: (typeof spec.fields)[number]) => {
+  const fieldFor = (field: (typeof spec.fields)[number]) => {
+    // The Branch is a Workplace: a dropdown of open workplaces (the saved one stays even if it has closed or is not on the list yet).
+    const f = field.name === "branch" && workplaces ? { ...field, kind: "select" as const, options: () => workplaces, placeholder: "Choose a workplace" } : field;
     const id = `edit-${section}-${f.name}`;
     const hasError = Boolean(errors[f.name]);
     const help = helpFor(f, initial);
@@ -114,11 +117,13 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<FormValues>();
   const [loadError, setLoadError] = useState<string>();
+  const [workplaces, setWorkplaces] = useState<string[] | null>();
   const needsReveal = section === "governmentIds";
 
   const change = async (next: boolean) => {
     setOpen(next);
-    if (!next) { setLoaded(undefined); setLoadError(undefined); return; }
+    if (!next) { setLoaded(undefined); setLoadError(undefined); setWorkplaces(undefined); return; }
+    if (section === "employment") workplaceChoices().then(setWorkplaces, () => setWorkplaces(null));
     if (!needsReveal) return;
     const result = await revealGovernmentIds(employeeId);
     if (result.ok) setLoaded(idsToValues(result.values ?? {})); else setLoadError(result.error);
@@ -146,7 +151,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
             <button type="button" aria-label="Close" className="-mr-[4px] -mt-[2px] shrink-0 rounded-md p-[6px] text-zinc-500 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X aria-hidden className="size-[18px]" /></button>
           </DialogClose>
         </div>
-        {ready ? <Form employeeId={employeeId} section={section} initial={loaded ?? initial} onDone={() => change(false)} />
+        {ready ? <Form key={workplaces ? "workplaces" : "plain"} employeeId={employeeId} section={section} initial={loaded ?? initial} workplaces={workplaces} onDone={() => change(false)} />
           : <p role={loadError ? "alert" : "status"} className={`px-[24px] py-[28px] text-sm ${loadError ? "text-destructive" : "text-zinc-500"}`}>{loadError ?? "Loading…"}</p>}
       </DialogContent>
     </Dialog>
