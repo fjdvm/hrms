@@ -2,6 +2,7 @@
 
 import type { ImportResult, Preview } from "@/lib/employee-import/service";
 import type { Rejection } from "@/lib/employee-import/rules";
+import { DownloadRejectedRows } from "./download-rejected-rows";
 
 const TILE = "flex flex-1 flex-col gap-[2px] border border-[#e4e4e7] bg-white px-[12px] py-[10px]";
 const HEADING = "text-[13px] font-medium text-[#18181b]";
@@ -35,6 +36,7 @@ export function ImportEmployeesPreviewStep({ preview }: { preview: Preview }) {
           <p className={HEADING}>Rejected rows ({preview.rejected})</p>
           {shown.map(([reason, lines]) => <p key={reason} className={LINE}>{lines.length} · {reason} <span className="text-xs text-[#71717a]">({rowsLabel(lines)})</span></p>)}
           {preview.rejected > preview.rejectedList.length && <p className="text-xs text-[#71717a]">And {preview.rejected - preview.rejectedList.length} more with the same kinds of problems.</p>}
+          <div className="flex items-center gap-[8px]"><DownloadRejectedRows rows={preview.rejectedRows} /></div>
         </div>
       )}
       <div className="flex flex-col gap-[6px]">
@@ -61,7 +63,7 @@ export function ImportEmployeesResultStep({ result }: { result: ImportResult }) 
       {result.rejected > 0 && (
         <div className="flex flex-col gap-[6px]">
           <p className={HEADING}>Rows to fix ({result.rejected})</p>
-          <p className={LINE}>Fix them in the file and upload it again. People already created are skipped.</p>
+          <p className={LINE}>Download the rejected rows, fix them in the file and upload it again. People already created are skipped.</p>
         </div>
       )}
       <div className="flex flex-col gap-[6px]">

@@ -9,7 +9,8 @@ import { createEmployees, IMPORT_MODULE, recordImportSummary } from "./create";
 import { locateColumns, MAX_IMPORT_ROWS, rowsOf } from "./headings";
 import { readKnown, readShifts } from "./known";
 import type { EmployeeImportProblem } from "./messages";
-import { checkRows, type Checked, type Rejection } from "./rules";
+import { rejectedRowsFile, parseRejectedRows } from "./rejected-file";
+import { checkRows, type Checked, type RejectedRow, type Rejection } from "./rules";
 import { templateFile } from "./template";
 
 /** Why an import call was refused: `validation` carries the problem HR reads (see messages). */
@@ -21,11 +22,12 @@ export class EmployeeImportError extends Error {
 
 /** The most rejected rows listed; the counts always cover all of them. */
 export const REJECTED_SHOWN = 100;
-export type Preview = { total: number; ready: number; rejected: number; withoutBiometricId: number; rejectedList: Rejection[] };
-export type ImportResult = { created: number; rejected: number; total: number; withoutBiometricId: number };
+export type Preview = { total: number; ready: number; rejected: number; withoutBiometricId: number; rejectedList: Rejection[]; rejectedRows: RejectedRow[] };
+export type ImportResult = { created: number; rejected: number; total: number; withoutBiometricId: number; rejectedRows: RejectedRow[] };
+export const FAILED_TO_SAVE = "Could not be saved: the employee number or Biometric ID was taken a moment ago.";
 
 const previewOf = (checked: Checked): Preview => ({
-  total: checked.total, ready: checked.ready.length, rejected: checked.rejected.length, withoutBiometricId: checked.withoutBiometricId, rejectedList: checked.rejected.slice(0, REJECTED_SHOWN),
+  total: checked.total, ready: checked.ready.length, rejected: checked.rejected.length, withoutBiometricId: checked.withoutBiometricId, rejectedList: checked.rejected.slice(0, REJECTED_SHOWN).map(({ line, reason }) => ({ line, reason })), rejectedRows: checked.rejected,
 });
 
 /**
@@ -70,6 +72,14 @@ export function employeeImportFor(sessionHandle: string | undefined, db: Databas
       return templateFile(await readKnown(db), await readShifts(db));
     })()),
 
+    /** The rejected rows as an Excel file, built now from the rows the dialog holds. Nothing is stored. */
+    rejectedFile: (input: unknown) => guard((async () => {
+      await authorise();
+      const rows = parseRejectedRows(input);
+      if (!rows) throw new EmployeeImportError("validation", "unreadable");
+      return rejectedRowsFile(rows);
+    })()),
+
     /** Step 1: an upload address for the file. The browser then PUTs the bytes straight to it. */
     start: (input: { fileName: string; size: number }) => guard((async () => {
       await authorise();
@@ -92,10 +102,12 @@ export function employeeImportFor(sessionHandle: string | undefined, db: Databas
       const staff = await authorise();
       const result = await checked(fileId);
       if (result.ready.length === 0) throw new EmployeeImportError("validation", "nothing-ready");
-      const { created } = await createEmployees(db, staff, result.ready);
+      const { created, failedLines } = await createEmployees(db, staff, result.ready);
+      const failed = result.ready.filter((row) => failedLines.includes(row.line)).map((row) => ({ line: row.line, reason: FAILED_TO_SAVE, values: row.raw }));
+      const rejectedRows = [...result.rejected, ...failed].sort((a, b) => a.line - b.line);
       await recordImportSummary(db, staff, { ready: result.ready.length, created, rejected: result.rejected.length });
       await files.remove(fileId).catch(() => undefined);
-      return { created, rejected: result.total - created, total: result.total, withoutBiometricId: result.ready.filter((row) => !row.biometricId).length };
+      return { created, rejected: result.total - created, total: result.total, withoutBiometricId: result.ready.filter((row) => !row.biometricId).length, rejectedRows };
     })()),
   };
 }
