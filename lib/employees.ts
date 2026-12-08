@@ -1,4 +1,5 @@
 import { syncAccessCutoff } from "./access-cutoff-sync";
+import { resolveEmployeeWorkplace } from "./workplaces/resolve";
 import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cutoff";
 import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
@@ -86,7 +87,8 @@ const csvCell = (value: string) => {
 export type ShiftProblem = "shift-incomplete" | "shift-order" | "shift-days";
 /** A refusal HR can fix on the Biometric ID field: not digits, or the number belongs to another Employee. */
 export type BiometricProblem = "biometric-invalid" | "biometric-taken";
-export type FieldProblem = ShiftProblem | BiometricProblem;
+export type WorkplaceProblem = "workplace-invalid";
+export type FieldProblem = ShiftProblem | BiometricProblem | WorkplaceProblem;
 export class EmployeeError extends Error {
   /** `problem` is a sentence already written for Staff (an upload file-storage refused); `detail` names a field problem. */
   constructor(public readonly reason: "denied" | "invalid" | "unavailable" | "validation" | "not-found", public readonly detail?: FieldProblem, public readonly problem?: string) {
@@ -560,11 +562,19 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         const { rows: stored } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);
         if (!contactEditAllowed(input, stored[0] ?? null)) throw new EmployeeError('validation');
       }
+      // The Branch is a Workplace: it is saved with the workplace's id and its canonical name, and a closed or unknown workplace is refused.
+      const branchEntry = section === 'employment' ? entries.find(([key]) => key === 'branch') : undefined;
+      const workplace = branchEntry ? await resolveEmployeeWorkplace(db,id,String(branchEntry[1])) : undefined;
+      if (branchEntry) {
+        if (!workplace) throw new EmployeeError('validation','workplace-invalid');
+        branchEntry[1] = workplace.name;
+      }
       const values: unknown[] = [id,staff.id ?? staff.username,staff.name,effectiveDate ?? today];
       const columns = entries.map(([key,value]) => {
         values.push(typeof value === 'string' ? (section === 'emergencyContact' && (CONTACT_NAME_KEYS as readonly string[]).includes(key) ? cleanText(value) : value.trim()) : key === 'workingDays' && Array.isArray(value) ? [...new Set(value as number[])].sort((a,b) => a-b) : value);
         return { column: fields[key], parameter: `$${values.length}${key === 'workingDays' ? '::smallint[]' : ''}` };
       });
+      if (workplace?.workplaceId != null) { values.push(workplace.workplaceId); columns.push({ column: 'workplace_id', parameter: '$' + values.length }); }
       const actor = `WITH actor AS MATERIALIZED (SELECT set_config('hrms.actor_id',$2,true),set_config('hrms.actor_name',$3,true),set_config('hrms.effective_date',$4,true))`;
       const sql = section === 'emergencyContact'
         ? `${actor} INSERT INTO public.hrms_employee_emergency_contacts(employee_id,${columns.map(c => c.column).join(',')})

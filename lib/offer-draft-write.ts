@@ -19,8 +19,9 @@ export async function insertDraft(db: Database, applicationId: number, terms: Of
     const { rows } = await db.query<{ id: number | null; known: boolean }>(`
       WITH inserted AS (
         INSERT INTO public.hrms_offers
-          (application_id, monthly_salary, start_date, employment_type, schedule, probation, reports_to, work_days, shift_start, shift_end, branch, created_by_name)
-        SELECT a.id, $2, $3::date, $4, $5, $6, $7, $8::smallint[], $9::time, $10::time, a.location, $11
+          (application_id, monthly_salary, start_date, employment_type, schedule, probation, reports_to, work_days, shift_start, shift_end, branch, workplace_id, created_by_name)
+        SELECT a.id, $2, $3::date, $4, $5, $6, $7, $8::smallint[], $9::time, $10::time, a.location,
+          (SELECT j.workplace_id FROM public.job_postings j WHERE j.id = a.job_posting_id), $11
         FROM public.hrms_all_applications a
         WHERE a.id = $1 AND a.stage = 'Offer'
           AND NOT EXISTS (SELECT 1 FROM public.hrms_offers o WHERE o.application_id = a.id)
