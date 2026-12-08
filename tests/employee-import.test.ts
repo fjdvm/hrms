@@ -25,6 +25,7 @@ class FakeFiles implements ImportFiles {
 }
 let files: FakeFiles;
 const importer = (session = handle) => employeeImportFor(session, db, files);
+const opened = async () => { const result = await importer().open("f1"); if (result.kind !== "preview") throw new Error("expected a preview"); return result.preview; };
 const reason = async (work: Promise<unknown>) => work.then(() => "no error", (error: unknown) => error instanceof EmployeeImportError ? `${error.reason}:${error.problem ?? ""}` : String(error));
 
 const HEADINGS = IMPORT_COLUMNS.map((column) => column.heading);
@@ -70,7 +71,7 @@ describe("opening the file", () => {
 
   it("previews the counts and each rejection reason and creates nothing", async () => {
     put([row(), row({ "Employee number": "BR-EMP-0001" }), row({ "Employee number": "E-101", Branch: "Makati", "Biometric ID": "" }), row({ "Employee number": "E-102", "Biometric ID": "" })]);
-    const preview = await importer().open("f1");
+    const preview = await opened();
     expect(preview).toMatchObject({ total: 4, ready: 2, rejected: 2, withoutBiometricId: 1 });
     expect(preview.rejectedList.map((item) => item.reason)).toEqual(["Already exists", expect.stringContaining("Branch must be one of: Cainta")]);
     expect(await count(`SELECT count(*)::int AS n FROM hrms_employees`)).toBe(1);
@@ -78,7 +79,8 @@ describe("opening the file", () => {
 
   it("explains a file that is not the template, a safety refusal, an unreadable file and an empty one", async () => {
     put([row()], HEADINGS.filter((heading) => heading !== "Shift"));
-    expect(await reason(importer().open("f1"))).toBe("validation:not-template");
+    expect(await importer().open("f1")).toMatchObject({ kind: "columns" });
+    expect(await reason(importer().confirm("f1"))).toBe("validation:not-template");
     files.problem = "malware";
     expect(await reason(importer().open("f1"))).toBe("validation:malware");
     files.problem = null;
@@ -132,7 +134,7 @@ describe("confirming", () => {
 
   it("gives back every rejected row with its original cells, including a row that could not be saved", async () => {
     put([row({ "Employee number": "E-1", "Biometric ID": "5" }), row({ "Employee number": "E-2", "Biometric ID": "6" }), row({ "Employee number": "E-3", Branch: "Nowhere" })]);
-    const preview = await importer().open("f1");
+    const preview = await opened();
     expect(preview.rejectedRows).toEqual([expect.objectContaining({ line: 3, reason: expect.stringContaining("Branch must be one of"), values: expect.objectContaining({ employeeNumber: "E-3", firstName: "Maria" }) })]);
     await db.query(`CREATE OR REPLACE FUNCTION take_six() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.employee_number = 'E-2' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$`);
     await db.query(`CREATE TRIGGER take_six BEFORE INSERT ON hrms_employees FOR EACH ROW EXECUTE FUNCTION take_six()`);
