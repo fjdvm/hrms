@@ -84,6 +84,7 @@ export function EmployeeList({ title, subtitle, rows, branches, branch, search, 
   return (
     <>
       <PageHeader title={title} subtitle={subtitle}>
+        <Button asChild variant="outline"><Link href="/employee-information/workplaces">Workplaces</Link></Button>
         <EmployeeExport status={status} branch={branch} search={search} />
         <ImportEmployees />
       </PageHeader>
