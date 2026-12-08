@@ -14,6 +14,10 @@ Employee number, First name, Middle name, Last name, Email, Phone, Branch, Posit
 
 The preview and the result offer Download rejected rows. `open` and `confirm` return every rejected row with its original cells (a row that could not be saved at confirm is included). The dialog POSTs those rows to `/api/employees/import-rejected`, which checks Employee Information on the server, validates the list (at most 2,000 rows, 500 characters a cell), and builds an Excel file with Row, Reason and the template headings, so it can be fixed and uploaded again. A cell starting with `=`, `+`, `-` or `@` is written as plain text. Nothing is stored and no Audit Event is recorded.
 
+## Other headings: Map columns
+
+A file whose headings are not the template's gets the shared Map columns step (the attendance step, with the employee column labels). `open` returns `{kind:"columns"}` with the headings, three example rows and a suggested mapping; Branch, Position, Status, names, email, employee number and start date are required, the rest may be left out, and a column left as Ignore is not read. Continue calls `preview` through the mapping; `confirm` sends it again and, when "Remember this mapping" is ticked, stores it in `hrms_employee_import_column_mappings` under the signature of the normalised headings (column positions only, no heading text, value or file name). A file with the same headings then goes straight to the preview with that mapping applied. A file that matches the template never shows the step, and the template always wins over a remembered mapping.
+
 ## Flow
 
 1. `start`: upload address from file-storage (type and 25 MB checked); the browser PUTs the file straight to it.

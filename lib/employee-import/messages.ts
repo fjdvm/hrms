@@ -1,10 +1,11 @@
 import type { FileProblem } from "../attendance-import/file-messages";
 
-export type EmployeeImportProblem = FileProblem | "not-template" | "no-rows" | "too-many-rows" | "nothing-ready" | "name-invalid";
+export type EmployeeImportProblem = FileProblem | "not-template" | "mapping-invalid" | "no-rows" | "too-many-rows" | "nothing-ready" | "name-invalid";
 
 /** What HR reads when the file itself cannot be used. Plain words; nothing was created in any of these cases. */
 export const EMPLOYEE_IMPORT_MESSAGES: Record<EmployeeImportProblem, string> = {
   "not-template": "This is not the Employee template: some columns are missing. Nothing was imported.",
+  "mapping-invalid": "These column choices cannot be used. Pick a column for every required field, each only once.",
   "no-rows": "The file has no Employees in it. Nothing was imported.",
   "too-many-rows": "The file has too many rows for one import. Split it into smaller files.",
   "nothing-ready": "No row in this file can be imported, so nothing was created. Check the rejected rows in the preview.",

@@ -27,6 +27,7 @@ class FakeFiles implements ImportFiles {
 }
 let files: FakeFiles;
 const importer = (session = handle) => employeeImportFor(session, db, files);
+const opened = async () => { const result = await importer().open("f1"); if (result.kind !== "preview") throw new Error("expected a preview"); return result.preview; };
 const reason = async (work: Promise<unknown>) => work.then(() => "no error", (error: unknown) => error instanceof EmployeeImportError ? `${error.reason}:${error.problem ?? ""}` : String(error));
 
 const count = async (sql: string) => (await db.query<{ n: number }>(sql)).rows[0].n;
@@ -78,7 +79,7 @@ describe("the template", () => {
 
   it("is rejected when uploaded as it is, and creates nothing", async () => {
     files.bytes.set("f1", (await importer().template()).body);
-    const preview = await importer().open("f1");
+    const preview = await opened();
     expect(preview).toMatchObject({ total: 1, ready: 0, rejected: 1 });
     expect(preview.rejectedList[0].reason).toContain("example row");
     expect(await count(`SELECT count(*)::int AS n FROM hrms_employees`)).toBe(1);
