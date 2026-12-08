@@ -10,6 +10,8 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/coe/")) return NextResponse.next();
   // Careers calls these as a service (ADR-0002); each route checks the Careers caller key itself.
   if (pathname.startsWith("/api/careers/")) return NextResponse.next();
+  // The POS calls this as a service when a store or bazaar changes; the route checks the POS key (POS_SYNC_KEY) itself.
+  if (pathname === "/api/pos/branches/changed") return NextResponse.next();
   const returnTo = `${pathname}${search}`;
 
   if (!devBypassEnabled() && !request.cookies.get(SESSION_COOKIE)?.value) {
