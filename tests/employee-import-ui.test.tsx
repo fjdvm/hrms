@@ -20,7 +20,7 @@ const preview = (over: Partial<Preview> = {}): Preview => ({
     { line: 3, reason: "Already exists" }, { line: 9, reason: "Already exists" },
     { line: 12, reason: "Branch must be one of: Main kitchen, Cainta branch." }, { line: 20, reason: "Start date must be a real date written like 2026-03-16." },
     { line: 31, reason: "Biometric ID appears twice in the file." },
-  ], ...over,
+  ], rejectedRows: [{ line: 3, reason: "Already exists", values: { employeeNumber: "BR-1" } as never }], ...over,
 });
 
 beforeEach(() => {
@@ -28,7 +28,7 @@ beforeEach(() => {
   start.mockResolvedValue({ fileId: "f1", uploadUrl: "https://files.example/put" });
   put.mockResolvedValue({ ok: true, status: 200 });
   open.mockResolvedValue({ preview: preview() });
-  confirm.mockResolvedValue({ result: { created: 45, rejected: 5, total: 50, withoutBiometricId: 2 } });
+  confirm.mockResolvedValue({ result: { created: 45, rejected: 5, total: 50, withoutBiometricId: 2, rejectedRows: preview().rejectedRows } });
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
@@ -112,4 +112,25 @@ it("offers the template as a download on the first step only", async () => {
   await screen.findByText("Employee template detected");
   await user.click(screen.getByRole("button", { name: "Continue" }));
   expect(screen.queryByRole("link", { name: "Download template" })).toBeNull();
+});
+
+it("offers the rejected rows in the preview and the result, and sends the rows held to the server for the file", async () => {
+  const fetchMock = vi.fn().mockResolvedValue(({ ok: true, blob: async () => new Blob(["x"]) }));
+  vi.stubGlobal("fetch", fetchMock);
+  URL.createObjectURL = vi.fn(() => "blob:x"); URL.revokeObjectURL = vi.fn();
+  await openAndChoose();
+  await user.click(await screen.findByRole("button", { name: "Continue" }));
+  await user.click(screen.getByRole("button", { name: "Download rejected rows" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/employees/import-rejected", expect.objectContaining({ method: "POST" })));
+  expect(JSON.parse(fetchMock.mock.calls[0][1].body).rows[0]).toMatchObject({ line: 3, reason: "Already exists" });
+  await user.click(screen.getByRole("button", { name: "Create 45 Employees" }));
+  await user.click(await screen.findByRole("button", { name: "Download rejected rows" }));
+  await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+});
+
+it("offers no rejected-rows download when nothing was rejected", async () => {
+  open.mockResolvedValue({ preview: preview({ rejected: 0, rejectedList: [], rejectedRows: [] }) });
+  await openAndChoose();
+  await user.click(await screen.findByRole("button", { name: "Continue" }));
+  expect(screen.queryByRole("button", { name: "Download rejected rows" })).toBeNull();
 });

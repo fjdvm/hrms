@@ -56,7 +56,8 @@ describe("a row that is rejected, for one plain reason", () => {
     expect(reasonOf({ biometricId: "101" })).toBe("Already used by another Employee.");
     const twice = check({ employeeNumber: "A1", biometricId: "5" }, { employeeNumber: "a1", biometricId: "6" }, { employeeNumber: "A3", biometricId: "5" });
     expect(twice.ready.map((row) => row.employeeNumber)).toEqual(["A1"]);
-    expect(twice.rejected).toEqual([{ line: 2, reason: "Employee number appears twice in the file." }, { line: 3, reason: "Biometric ID appears twice in the file." }]);
+    expect(twice.rejected.map(({ line, reason }) => ({ line, reason }))).toEqual([{ line: 2, reason: "Employee number appears twice in the file." }, { line: 3, reason: "Biometric ID appears twice in the file." }]);
+    expect(twice.rejected[0].values.employeeNumber).toBe("a1");
   });
   it("counts every row once, whichever way it goes", () => {
     const result = check({ employeeNumber: "N1" }, { employeeNumber: "N2", branch: "x" }, { employeeNumber: "N3" });

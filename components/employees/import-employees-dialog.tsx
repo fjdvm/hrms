@@ -8,6 +8,7 @@ import { MAX_FILE_BYTES, contentTypeFor } from "@/lib/attendance-import/file-mes
 import { EMPLOYEE_IMPORT_MESSAGES } from "@/lib/employee-import/messages";
 import type { ImportResult, Preview } from "@/lib/employee-import/service";
 import { putWithProgress } from "@/lib/loading-bar/upload";
+import { DownloadRejectedRows } from "./download-rejected-rows";
 import { ImportEmployeesFileStep } from "./import-employees-file-step";
 import { ImportEmployeesPreviewStep, ImportEmployeesResultStep } from "./import-employees-preview-step";
 
@@ -78,7 +79,12 @@ export function ImportEmployees() {
         <DialogFooter>
           {(step === "file" || step === "checking") && <a href="/api/employees/import-template" download className="mr-auto self-center text-xs font-medium text-[#5b2a86] underline underline-offset-2">Download template</a>}
           {step === "preview" || step === "saving" ? <span className="mr-auto self-center text-xs text-zinc-500">Nothing is created until you confirm</span> : null}
-          {step === "done" ? <Button type="button" onClick={() => setOpen(false)} className="shadow-none">Done</Button> : (
+          {step === "done" ? (
+            <>
+              {result && result.rejectedRows.length > 0 && <DownloadRejectedRows rows={result.rejectedRows} />}
+              <Button type="button" onClick={() => setOpen(false)} className="shadow-none">Done</Button>
+            </>
+          ) : (
             <>
               <Button type="button" variant="outline" disabled={busy} onClick={() => setOpen(false)} className="shadow-none">Cancel</Button>
               {(step === "preview" || step === "saving") && <Button type="button" variant="outline" disabled={busy} onClick={() => setStep("file")} className="shadow-none">Back</Button>}

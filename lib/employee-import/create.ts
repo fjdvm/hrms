@@ -3,7 +3,7 @@ import type { Database } from "../database";
 import type { Staff } from "../portal/client";
 import type { ReadyRow } from "./rules";
 
-export type CreateResult = { created: number; failed: number };
+export type CreateResult = { created: number; failed: number; failedLines: number[] };
 export const IMPORT_MODULE = "Employee Information";
 
 /**
@@ -24,15 +24,15 @@ async function createOne(db: Database, staff: Pick<Staff, "id" | "username" | "n
 }
 
 export async function createEmployees(db: Database, staff: Pick<Staff, "id" | "username" | "name">, ready: readonly ReadyRow[]): Promise<CreateResult> {
-  let created = 0;
+  const failedLines: number[] = [];
   for (const row of ready) {
     try {
-      if (await createOne(db, staff, row)) created += 1;
+      if (!(await createOne(db, staff, row))) failedLines.push(row.line);
     } catch {
-      // This row could not be saved (a rule in the database refused it); the rest carry on.
+      failedLines.push(row.line); // This row could not be saved (a rule in the database refused it); the rest carry on.
     }
   }
-  return { created, failed: ready.length - created };
+  return { created: ready.length - failedLines.length, failed: failedLines.length, failedLines };
 }
 
 /** The one summary event for the whole import: counts only, never a name, number, contact detail, Biometric ID or file name. */

@@ -10,6 +10,10 @@ Employee number, First name, Middle name, Last name, Email, Phone, Branch, Posit
 
 `GET /api/employees/import-template` (Employee Information checked on the server) builds the template on demand and sends it; nothing is stored. The Employees sheet has the exact headings and one fake example row (employee number `EXAMPLE-DELETE-ME`, rejected with "This is the example row"). The Notes sheet lists the statuses, the branches and positions HRMS allows at that moment, and the shifts Employees have now.
 
+## Rejected rows download
+
+The preview and the result offer Download rejected rows. `open` and `confirm` return every rejected row with its original cells (a row that could not be saved at confirm is included). The dialog POSTs those rows to `/api/employees/import-rejected`, which checks Employee Information on the server, validates the list (at most 2,000 rows, 500 characters a cell), and builds an Excel file with Row, Reason and the template headings, so it can be fixed and uploaded again. A cell starting with `=`, `+`, `-` or `@` is written as plain text. Nothing is stored and no Audit Event is recorded.
+
 ## Flow
 
 1. `start`: upload address from file-storage (type and 25 MB checked); the browser PUTs the file straight to it.

@@ -130,6 +130,17 @@ describe("confirming", () => {
     expect((await db.query<{ employee_number: string }>(`SELECT employee_number FROM hrms_employees WHERE employee_number LIKE 'E-%' ORDER BY 1`)).rows.map((r) => r.employee_number)).toEqual(["E-1", "E-3"]);
   });
 
+  it("gives back every rejected row with its original cells, including a row that could not be saved", async () => {
+    put([row({ "Employee number": "E-1", "Biometric ID": "5" }), row({ "Employee number": "E-2", "Biometric ID": "6" }), row({ "Employee number": "E-3", Branch: "Nowhere" })]);
+    const preview = await importer().open("f1");
+    expect(preview.rejectedRows).toEqual([expect.objectContaining({ line: 3, reason: expect.stringContaining("Branch must be one of"), values: expect.objectContaining({ employeeNumber: "E-3", firstName: "Maria" }) })]);
+    await db.query(`CREATE OR REPLACE FUNCTION take_six() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.employee_number = 'E-2' THEN RAISE EXCEPTION 'boom'; END IF; RETURN NEW; END $$`);
+    await db.query(`CREATE TRIGGER take_six BEFORE INSERT ON hrms_employees FOR EACH ROW EXECUTE FUNCTION take_six()`);
+    const result = await importer().confirm("f1");
+    expect(result.rejected).toBe(2);
+    expect(result.rejectedRows.map((item) => [item.line, item.values.employeeNumber])).toEqual([[2, "E-2"], [3, "E-3"]]);
+  });
+
   it("never reads government numbers, bank details, addresses or emergency contacts, even from extra columns", async () => {
     put([[...row(), "123-45", "12 Rizal St"]], [...HEADINGS, "SSS", "Address"]);
     await importer().confirm("f1");
@@ -152,6 +163,17 @@ describe("an imported Employee in the rest of HRMS", () => {
     const { rows } = await employees.list({});
     expect(rows.find((item) => item.employeeNumber === "E-100")).toMatchObject({ imported: true, manager: "" });
     expect(rows.find((item) => item.employeeNumber === "BR-EMP-0001")?.imported).toBe(false);
+  });
+});
+
+describe("the rejected-rows file", () => {
+  const rows = [{ line: 4, reason: "Already exists", values: Object.fromEntries(IMPORT_COLUMNS.map(({ key }) => [key, key === "firstName" ? "=SUM(1)" : "x"])) }];
+  it("is built on demand for Staff with Employee Information only, and refuses a malformed list", async () => {
+    const file = await importer().rejectedFile(rows);
+    expect(file.name).toBe("employee-import-rejected-rows.xlsx");
+    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Attendance"]);
+    for (const session of [other, "not-a-session"]) await expect(importer(session).rejectedFile(rows)).rejects.toBeInstanceOf(EmployeeImportError);
+    for (const bad of [null, "x", [{ line: 0, reason: "r", values: {} }], [{ ...rows[0], values: { employeeNumber: 5 } }], Array(2001).fill(rows[0])]) expect(await reason(importer().rejectedFile(bad))).toBe("validation:unreadable");
   });
 });
 

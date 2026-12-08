@@ -20,9 +20,13 @@ export type Known = {
 export type ReadyRow = {
   line: number; employeeNumber: string; firstName: string; middleName: string | null; lastName: string; fullName: string; email: string; phone: string | null;
   branch: string; position: string; status: "Probationary" | "Regular"; startDate: string; probationEndDate: string | null; biometricId: string | null; shift: WorkSchedule | null;
+  /** The cells as they were in the file, kept so a row that could not be saved can still be given back to HR. */
+  raw: RawRow;
 };
 export type Rejection = { line: number; reason: string };
-export type Checked = { total: number; ready: ReadyRow[]; rejected: Rejection[]; withoutBiometricId: number };
+/** A rejected row with its original cells, for the rejected-rows file. */
+export type RejectedRow = Rejection & { values: RawRow };
+export type Checked = { total: number; ready: ReadyRow[]; rejected: RejectedRow[]; withoutBiometricId: number };
 
 export const IMPORT_STATUSES = ["Probationary", "Regular"] as const;
 export const ALREADY_EXISTS = "Already exists";
@@ -33,7 +37,7 @@ const choices = (values: readonly string[]) => `${values.slice(0, SHOWN).join(",
 const allowed = (label: string, values: readonly string[]) => (values.length ? `${label} must be one of: ${choices(values)}.` : `${label} has no allowed values yet.`);
 const canonical = (values: readonly string[], cell: string) => values.find((value) => matchKey(value) === matchKey(cell)) ?? null;
 
-type Parsed = Omit<ReadyRow, "line">;
+type Parsed = Omit<ReadyRow, "line" | "raw">;
 
 /** The first rule a row breaks, in plain words, or the row ready to save. Everything is checked, never repaired. */
 function checkRow(raw: RawRow, known: Known): string | Parsed {
@@ -88,18 +92,19 @@ function checkRow(raw: RawRow, known: Known): string | Parsed {
  */
 export function checkRows(rows: readonly RawRow[], known: Known): Checked {
   const ready: ReadyRow[] = [];
-  const rejected: Rejection[] = [];
+  const rejected: RejectedRow[] = [];
   const numbers = new Set<string>();
   const biometrics = new Set<string>();
   rows.forEach((raw, index) => {
     const line = index + 1;
     const result = checkRow(raw, known);
-    if (typeof result === "string") return void rejected.push({ line, reason: result });
-    if (numbers.has(matchKey(result.employeeNumber))) return void rejected.push({ line, reason: "Employee number appears twice in the file." });
-    if (result.biometricId && biometrics.has(result.biometricId)) return void rejected.push({ line, reason: "Biometric ID appears twice in the file." });
+    const reject = (reason: string) => void rejected.push({ line, reason, values: raw });
+    if (typeof result === "string") return reject(result);
+    if (numbers.has(matchKey(result.employeeNumber))) return reject("Employee number appears twice in the file.");
+    if (result.biometricId && biometrics.has(result.biometricId)) return reject("Biometric ID appears twice in the file.");
     numbers.add(matchKey(result.employeeNumber));
     if (result.biometricId) biometrics.add(result.biometricId);
-    ready.push({ line, ...result });
+    ready.push({ line, ...result, raw });
   });
   return { total: rows.length, ready, rejected, withoutBiometricId: ready.filter((row) => !row.biometricId).length };
 }
