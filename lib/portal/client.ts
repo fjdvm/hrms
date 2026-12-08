@@ -172,11 +172,12 @@ export async function listModuleStaff(module: string): Promise<{ id: string; nam
 }
 
 /**
- * Every Staff member the Portal lists, as `{ id, name }`, for naming POS accounts. An entry without an id or a name is left out, never
+ * Staff names as `{ id, name }`, for naming POS accounts. With `ids` the Portal names exactly those users, whichever System they hold grants in
+ * (a POS-only cashier has no HRMS grant); without, it lists the Staff with an HRMS grant. An entry without an id or a name is left out, never
  * given a username. `null` means the Portal could not answer.
  */
-export async function listStaffDirectory(): Promise<{ id: string; name: string }[] | null> {
-  const response = await postJson("/api/integrations/recipients", {});
+export async function listStaffDirectory(ids?: readonly string[]): Promise<{ id: string; name: string }[] | null> {
+  const response = await postJson("/api/integrations/recipients", ids ? { ids } : {});
   if (!response?.ok) return null;
   const body: unknown = await response.json().catch(() => null);
   if (!body || typeof body !== "object" || !("staff" in body) || !Array.isArray(body.staff)) return null;

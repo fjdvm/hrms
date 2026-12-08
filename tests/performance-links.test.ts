@@ -170,6 +170,16 @@ describe("naming POS accounts", () => {
       { portalUserId: "u-pos-8", name: null, staffNumber: null, branch: null }]);
   });
 
+  it("asks the Portal for exactly these accounts by id, so a POS-only cashier is named without an HRMS grant", async () => {
+    const asked: (readonly string[] | undefined)[] = [];
+    const directory = async (ids?: readonly string[]) => { asked.push(ids); return [{ id: "u-pos-1", name: "Maria Santos" }]; };
+    const rows = await performanceFor(handle, db, () => clock, {}, directory).describePosAccounts([
+      { portalUserId: "u-pos-1", staffNumber: "1299" }, { portalUserId: "u-pos-1" }, { portalUserId: "u-pos-9", staffNumber: "1313" }]);
+
+    expect(asked).toEqual([["u-pos-1", "u-pos-9"]]);
+    expect(rows.map((row) => row.name)).toEqual(["Maria Santos", "Maria Santos", null]);
+  });
+
   it("falls back to the staff number and branch when the Portal cannot answer", async () => {
     const rows = await performanceFor(handle, db, () => clock, {}, async () => null).describePosAccounts([{ portalUserId: "u-pos-1", staffNumber: "S-1", branch: "Cainta" }]);
 
