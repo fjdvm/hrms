@@ -27,9 +27,9 @@ async function run(change: (workplaces: Awaited<ReturnType<typeof workplacesForR
   return {};
 }
 
-export const addWorkplace = (name: string) => run((w) => w.createSite(name));
-export const renameWorkplace = (id: number, name: string) => run((w) => w.renameSite(id, name));
-export const setWorkplaceActive = (id: number, active: boolean) => run((w) => w.setSiteActive(id, active));
+export async function addWorkplace(name: string) { return run((w) => w.createSite(name)); }
+export async function renameWorkplace(id: number, name: string) { return run((w) => w.renameSite(id, name)); }
+export async function setWorkplaceActive(id: number, active: boolean) { return run((w) => w.setSiteActive(id, active)); }
 
 /** The one read of the POS list when HR opens the screen. It never throws for a POS problem: the answer says what happened. */
 export async function refreshWorkplacesFromPos(): Promise<RefreshResult | { ok: false; reason: "failed" }> {
