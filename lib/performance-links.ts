@@ -41,7 +41,8 @@ export type LinkedEmployee = { employeeId: number; employeeNumber: string; name:
 
 /** A POS account for the Link dialog: the name from the Portal directory, or null with only the staff number and branch to go on. */
 export type DescribedAccount = { portalUserId: string; name: string | null; staffNumber: string | null; branch: string | null };
-export type Directory = () => Promise<{ id: string; name: string }[] | null>;
+/** Names the given Portal users (a POS account has no HRMS grant to be listed by); a fake may ignore `ids` and list everyone. */
+export type Directory = (ids?: readonly string[]) => Promise<{ id: string; name: string }[] | null>;
 
 const ACCOUNT_ID = /^[A-Za-z0-9._:@-]{1,100}$/;
 const COLUMNS = `id, portal_user_id AS "portalUserId", employee_id AS "employeeId", linked_by_name AS "linkedByName", linked_at::text AS "linkedAt", link_reason AS "linkReason",
@@ -85,9 +86,9 @@ export function linksModule(db: Database, now: () => Date, directory: Directory)
     return new Map(rows.map((row) => [row.portalUserId, row.employeeId]));
   }
 
-  /** Names POS accounts from the Portal directory. With no match (or no answer) a row carries the staff number and branch only. */
+  /** Names POS accounts from the Portal by their user ids. With no match (or no answer) a row carries the staff number and branch only. */
   async function describeAccounts(accounts: readonly { portalUserId: string; staffNumber?: string | null; branch?: string | null }[]): Promise<DescribedAccount[]> {
-    const names = new Map((await directory().catch(() => null))?.map((member) => [member.id, member.name]) ?? []);
+    const names = new Map((await directory([...new Set(accounts.map((account) => account.portalUserId))]).catch(() => null))?.map((member) => [member.id, member.name]) ?? []);
     return accounts.map((account) => ({ portalUserId: account.portalUserId, name: names.get(account.portalUserId) ?? null, staffNumber: account.staffNumber ?? null, branch: account.branch ?? null }));
   }
 
@@ -158,7 +159,7 @@ export function linksModule(db: Database, now: () => Date, directory: Directory)
           WHERE s.portal_user_id = l.portal_user_id ORDER BY s.business_date DESC, s.location_id LIMIT 1) AS branch
       FROM public.hrms_pos_account_links l JOIN public.hrms_employees e ON e.id = l.employee_id
       WHERE l.unlinked_at IS NULL ORDER BY e.full_name, e.id, l.linked_at DESC, l.id DESC`);
-    const names = new Map((await directory().catch(() => null))?.map((member) => [member.id, member.name]) ?? []);
+    const names = new Map((await directory([...new Set(rows.map((row) => row.portalUserId))]).catch(() => null))?.map((member) => [member.id, member.name]) ?? []);
     const byEmployee = new Map<number, LinkedEmployee>();
     for (const row of rows) {
       const person = byEmployee.get(row.employeeId) ?? { employeeId: row.employeeId, employeeNumber: row.employeeNumber, name: row.name, position: row.position, accounts: [] };
