@@ -20,6 +20,8 @@ export const POS_KEY_ENV = "POS_HRMS_SERVICE_KEY";
 export const POS_DEFINITION = "net-sales-v1";
 export const MAX_DAYS = 62;
 export const TIMEOUT_MS = 90_000;
+/** The branch list is read while HR waits on a screen, so it gives up sooner than the sales import. */
+export const BRANCHES_TIMEOUT_MS = 20_000;
 export const RETRY_WAITS_MS = [10_000, 30_000] as const;
 
 export type PosApiSettings = { url: string; key: string };
@@ -48,10 +50,10 @@ export function posApiClient(deps: PosApiDeps = {}) {
   const timeoutMs = deps.timeoutMs ?? TIMEOUT_MS;
   const settings = deps.settings ?? settingsFromEnv;
 
-  async function attempt(target: string, key: string): Promise<unknown> {
+  async function attempt(target: string, key: string, limit: number = timeoutMs): Promise<unknown> {
     let response: Response;
     try {
-      response = await doFetch(target, { method: "GET", headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(timeoutMs) });
+      response = await doFetch(target, { method: "GET", headers: { Authorization: `Bearer ${key}`, Accept: "application/json" }, cache: "no-store", signal: AbortSignal.timeout(limit) });
     } catch (error) {
       const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
       throw new PosReadError("unreachable", [], timedOut ? "timeout" : "network");
@@ -68,6 +70,15 @@ export function posApiClient(deps: PosApiDeps = {}) {
   }
 
   return {
+    /**
+     * The full list of POS stores and bazaars (`GET /api-pos/integrations/hrms/branches`), raw. One attempt and no retries: the Workplaces screen shows its
+     * stored list first and must not wait a minute for a sleeping POS. Shorter timeout, same typed errors.
+     */
+    branches: async (): Promise<unknown> => {
+      const configured = settings();
+      if (!configured) throw new PosReadError("not-configured");
+      return attempt(`${configured.url}/api-pos/integrations/hrms/branches`, configured.key, deps.timeoutMs ?? BRANCHES_TIMEOUT_MS);
+    },
     /** The raw body for the Manila days `from` to `to` (inclusive), after up to two retries of a timeout or 5xx. */
     cashierSales: async (range: { from: string; to: string }): Promise<unknown> => {
       const configured = settings();
