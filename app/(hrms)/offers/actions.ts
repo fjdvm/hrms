@@ -16,7 +16,7 @@ import { offersForRequest } from "@/lib/portal/offers";
 export type SaveOfferState = { error?: string; fieldErrors?: OfferFormErrors; values?: Record<string, string>; attempt?: number };
 
 const MESSAGES: Record<OfferError["reason"], string> = {
-  validation: "Check the offer's terms and try again.",
+  validation: "Check the offer's terms and workplace and try again.",
   "not-found": "That Application or Offer no longer exists.",
   conflict: "This Offer can no longer be changed. It may have been sent, deleted or withdrawn, or the Application may already have an Offer.",
   unavailable: "HRMS could not reach the Portal or database. Please try again in a moment.",
@@ -36,15 +36,17 @@ export async function saveOffer(previous: SaveOfferState, data: FormData): Promi
   const values = Object.fromEntries(TERM_FIELDS.map((name) => [name, (data.get(name) as string | null) ?? ""])) as Record<(typeof TERM_FIELDS)[number], string>;
   const attempt = (previous.attempt ?? 0) + 1;
   const { terms, errors } = readOfferForm(values);
-  if (!terms) return { fieldErrors: errors, values, attempt };
+  const typedWorkplace = data.get("workplace");
+  const shown: Record<string, string> = typeof typedWorkplace === "string" ? { ...values, workplace: typedWorkplace } : values;
+  if (!terms) return { fieldErrors: errors, values: shown, attempt };
   const offerId = Number(data.get("offerId"));
   const applicationId = Number(data.get("applicationId"));
   try {
     const offers = await offersForRequest();
-    if (data.get("offerId")) await offers.update(offerId, terms);
+    if (data.get("offerId")) await offers.update(offerId, terms, typeof data.get("workplace") === "string" ? (data.get("workplace") as string) : undefined);
     else await offers.create(applicationId, terms);
   } catch (error) {
-    return { error: fail(error), values, attempt };
+    return { error: fail(error), values: shown, attempt };
   }
   revalidatePath("/offers");
   redirect("/offers");
