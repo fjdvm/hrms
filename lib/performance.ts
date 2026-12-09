@@ -62,7 +62,7 @@ export type PerformanceAccess = { decision: "allowed"; staff: Staff } | { decisi
  * Server-side boundary. Rechecks the Portal on every operation; `db` and `now` are injectable so tests control the
  * database and the clock. Later domain modules take the same `db` and `now`.
  */
-export function performanceFor(sessionHandle: string | undefined, db: Database = database, now: () => Date = () => new Date(), ai: { client?: AiClient; config?: AiConfig } = {}, directory: Directory = listStaffDirectory, pos: ReturnType<typeof posReader> = posReader()) {
+export function performanceFor(sessionHandle: string | undefined, db: Database = database, now: () => Date = () => new Date(), ai: { client?: AiClient; config?: AiConfig } = {}, directory: Directory = listStaffDirectory, pos: ReturnType<typeof posReader> = posReader(), modules: ReturnType<typeof accessFor> = accessFor(sessionHandle)) {
   const kpis = kpiModule(db);
   const training = trainingCompletionModule(db, now);
   const periods = periodsModule(db);
@@ -85,7 +85,7 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
    * rejects or cannot answer for throws, so it is never read as "no access".
    */
   async function access(): Promise<PerformanceAccess> {
-    const result = await accessFor(sessionHandle).check("Performance");
+    const result = await modules.check("Performance");
     if (result.decision === "invalid" || result.decision === "unavailable") throw new PerformanceError(result.decision);
     return result.decision === "allowed" ? { decision: "allowed", staff: result.staff } : { decision: "denied" };
   }
@@ -96,7 +96,6 @@ export function performanceFor(sessionHandle: string | undefined, db: Database =
    * answer for throws, so it is never read as "no access".
    */
   async function readingCalendar(): Promise<void> {
-    const modules = accessFor(sessionHandle);
     for (const name of ["Training", "Performance"]) {
       const result = await modules.check(name);
       if (result.decision === "invalid" || result.decision === "unavailable") throw new PerformanceError(result.decision);
