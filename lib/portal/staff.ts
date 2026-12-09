@@ -8,7 +8,7 @@ import { LOGIN_PATH, NO_ACCESS_PATH, SESSION_COOKIE, UNAVAILABLE_PATH } from "./
 import { safeReturnTo } from "./return-to";
 
 /** One access checker per page load, so the Portal is asked once however many callers there are. */
-const requestAccess = cache(async () => {
+export const requestAccess = cache(async () => {
   // Access is per request, never decided at build time.
   await connection();
 
