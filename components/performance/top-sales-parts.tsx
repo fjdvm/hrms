@@ -55,7 +55,7 @@ function CashierRow({ row, branch, count, first }: { row: TopSalesRow; branch: s
       <td className="w-[250px] py-[11px] pr-2">
         <div className="flex items-center gap-[10px]">
           <Rank rank={row.rank} />
-          <div className="flex flex-col"><span className="text-sm font-medium text-primary">{row.name}</span><span className="text-xs text-[#6e6680]">{row.employeeNumber}</span></div>
+          <div className="flex flex-col"><span className="text-sm font-medium text-primary">{row.name}</span><span className="text-xs text-[#6e6680]">{row.employeeNumber}</span>{row.alsoSoldAt.length > 0 && <span className="text-xs text-[#6e6680]">Also sold at {row.alsoSoldAt.map((place) => `${place.branch} (${pesos(place.netSales)})`).join(", ")}</span>}</div>
         </div>
       </td>
       <td className="w-[130px] py-[11px] pr-2 text-sm font-medium text-[#1f1a2e]">{pesos(row.netSales)}</td>

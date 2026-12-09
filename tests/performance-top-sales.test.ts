@@ -82,8 +82,8 @@ describe("Top sales", () => {
     expect(top.range).toEqual({ from: "2026-11-01", to: "2026-11-30" });
     expect(top.branches.map((b) => [b.branch, b.mapped])).toEqual([["Antipolo branch", true], ["Cainta branch", true]]);
     expect(top.branches[1].ranking).toEqual([
-      { rank: 1, employeeId: ana, employeeNumber: "2026-001", name: "Ana Cruz", netSales: 10000, orders: 5, presentDays: 2 },
-      { rank: 2, employeeId: expect.any(Number), employeeNumber: "2026-002", name: "Ben Reyes", netSales: 7000, orders: 4, presentDays: 0 }]);
+      { rank: 1, employeeId: ana, employeeNumber: "2026-001", name: "Ana Cruz", netSales: 10000, orders: 5, presentDays: 2, alsoSoldAt: [] },
+      { rank: 2, employeeId: expect.any(Number), employeeNumber: "2026-002", name: "Ben Reyes", netSales: 7000, orders: 4, presentDays: 0, alsoSoldAt: [] }]);
     expect(names(top.branches[0].ranking)).toEqual(["1 Cai Lim"]);
     expect(top.overall).toEqual([expect.objectContaining({ rank: 1, name: "Cai Lim", netSales: 12000 })]);
     expect(top.notShown).toEqual({ unlinkedAccounts: 0, notCashiers: 0 });
@@ -99,7 +99,7 @@ describe("Top sales", () => {
     expect(names(top.overall)).toEqual(["1 Ana Cruz", "1 Ben Reyes"]);
   });
 
-  it("ranks a cashier who sold at two branches under each with that branch's sales, and by their total overall", async () => {
+  it("shows a cashier who sold at two branches once, under the branch they sold most at until they have a workplace, with the other branch as a note", async () => {
     await cashier("Ana Cruz", ["u-ana"]); await cashier("Ben Reyes", ["u-ben"]);
     await sell("u-ana", 1, "2026-11-03", 4000, 2); await sell("u-ana", 2, "2026-11-04", 3000, 1);
     await sell("u-ben", 1, "2026-11-03", 5000, 3);
@@ -107,8 +107,23 @@ describe("Top sales", () => {
     const top = await performance().topSales(NOV);
 
     expect(top.branches.map((b) => [b.branch, ...b.ranking.map((r) => `${r.rank} ${r.name} ${r.netSales}/${r.orders}`)])).toEqual([
-      ["Antipolo branch", "1 Ana Cruz 3000/1"], ["Cainta branch", "1 Ben Reyes 5000/3", "2 Ana Cruz 4000/2"]]);
+      ["Cainta branch", "1 Ana Cruz 7000/3", "2 Ben Reyes 5000/3"]]);
+    expect(top.branches[0].ranking[0].alsoSoldAt).toEqual([{ branch: "Antipolo branch", netSales: 3000 }]);
     expect(top.overall).toEqual([expect.objectContaining({ name: "Ana Cruz", netSales: 7000, orders: 3 })]);
+  });
+
+  it("shows a cashier once under their current workplace, even when most sales were at another branch (the Dandasan case)", async () => {
+    await db.query(`INSERT INTO hrms_workplaces (name, source, pos_branch_id, pos_branch_type) VALUES ('Antipolo Store Branch', 'pos', 2, 'Store'), ('TriNoma', 'pos', 3, 'Store')`);
+    await cashier("Dee Dandasan", ["u-dee"]); await cashier("Ben Reyes", ["u-ben"]);
+    await db.query(`UPDATE hrms_employees SET workplace_id = (SELECT id FROM hrms_workplaces WHERE name = 'Antipolo Store Branch') WHERE full_name = 'Dee Dandasan'`);
+    await sell("u-dee", 2, "2026-11-03", 1000); await sell("u-dee", 3, "2026-11-04", 6000);
+    await sell("u-ben", 2, "2026-11-03", 3000);
+
+    const top = await performance().topSales(NOV);
+
+    expect(top.branches.map((b) => [b.branch, b.mapped, ...b.ranking.map((r) => `${r.rank} ${r.name} ${r.netSales}`)])).toEqual([["Antipolo Store Branch", true, "1 Dee Dandasan 7000", "2 Ben Reyes 3000"]]);
+    expect(top.branches[0].ranking[0].alsoSoldAt).toEqual([{ branch: "TriNoma", netSales: 6000 }]);
+    expect(top.branches.flatMap((b) => b.ranking).filter((r) => r.name === "Dee Dandasan")).toHaveLength(1);
   });
 
   it("adds an Employee's accounts together, and POS branches mapped to one HRMS branch are one group", async () => {

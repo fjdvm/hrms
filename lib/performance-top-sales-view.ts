@@ -52,11 +52,12 @@ export function initialsOf(name: string): string {
   return ((parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
 }
 
-/** The branches the top seller sold at, as the panel's line under the net sales. */
+/** Where the top seller sold, as the panel's line under the net sales: their own group, and how many other branches they also sold at. */
 export function soldAtText(data: TopSales, seller: TopSalesRow): string {
-  const branches = data.branches.filter((branch) => branch.ranking.some((row) => row.employeeId === seller.employeeId)).map((branch) => branch.branch);
-  if (branches.length === 0) return "";
-  return branches.length === 1 ? `Sold at ${branches[0]}` : `Sold at ${branches.length} branches`;
+  const own = data.branches.find((branch) => branch.ranking.some((row) => row.employeeId === seller.employeeId))?.branch;
+  if (!own) return "";
+  const others = seller.alsoSoldAt.length;
+  return others === 0 ? `Sold at ${own}` : `Sold at ${own} and ${others} other ${others === 1 ? "branch" : "branches"}`;
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

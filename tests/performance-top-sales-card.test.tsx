@@ -20,7 +20,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-const row = (rank: number, id: number, name: string, netSales: number, orders: number, presentDays: number): TopSalesRow => ({ rank, employeeId: id, employeeNumber: `BR-EMP-00${id}`, name, netSales, orders, presentDays });
+const row = (rank: number, id: number, name: string, netSales: number, orders: number, presentDays: number): TopSalesRow => ({ rank, employeeId: id, employeeNumber: `BR-EMP-00${id}`, name, netSales, orders, presentDays, alsoSoldAt: [] });
 const CARLA = row(1, 17, "Carla Mendoza", 186420.5, 412, 26);
 const RANKED: TopSales = {
   month: "2026-11", range: { from: "2026-11-01", to: "2026-11-30" }, positionDate: "2026-11-16", provisional: true,
