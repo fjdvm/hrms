@@ -198,7 +198,7 @@ A summary block on the Dashboard that belongs to exactly one Module (Upcoming Ev
 _Avoid_: Tile, panel
 
 **Key Summary Card**:
-A kind of Widget that shows one headline figure at the top of the Dashboard, with an optional line of detail beneath it. The Key Summary Cards are Open jobs, Applicants, Interviews this week, Offer acceptance, Average time to hire, Total Employee, and Attendance Rate. The hiring cards (owned by Job Postings, Applications, Interviews and Offers, Average time to hire cross-cutting) sit in a row of their own above the rest. Attendance Rate has no owning Module; its audience is every Dashboard holder. Average time to hire and Attendance Rate are hidden: they stay defined but are not drawn on the Dashboard or written by the Export.
+A kind of Widget that shows one headline figure at the top of the Dashboard, with an optional line of detail beneath it. The Key Summary Cards are Open jobs, Applicants, Interviews this week, Offer acceptance, Average time to hire, Total Employee, and Attendance Rate. The hiring cards (owned by Job Postings, Applications, Interviews and Offers, Average time to hire cross-cutting) sit in a row of their own above the rest. Attendance Rate has no owning Module; its audience is every Dashboard holder. Average time to hire and Attendance Rate are hidden: they stay defined but are not drawn on the Dashboard or written by the CSV Export (the HR Report's Excel and PDF may carry them as figures for the range).
 _Avoid_: KPI, stat tile, Open Positions (replaced by Open jobs)
 
 **Open jobs**:
@@ -276,3 +276,11 @@ A flag on an Application saying its Applicant may be a former Employee. It is ra
 ## UI design reference
 
 The Figma file [Bren Raphael's CRM - Orders Prototype](https://www.figma.com/design/76nS6Pw2TXA6fWfUvTmzJ1/Bren-Raphael-s-CRM---Orders-Prototype?node-id=0-1&p=f&t=ZlW5bZYq2Dp1w315-0) is the reference for all UI design in HRMS. Always check it before building or changing any UI.
+
+## HR Report
+
+A branded report of the selected Dashboard Range against the Previous period, with one numbered section per Module the Staff member holds, numbered notes, the **Prepared by** Staff member and their signature. Exported as PDF (signed), Excel or CSV from the Dashboard, only by a few named roles (ADR 0013). Each export is an Audit Event. "Export" alone still means a plain data file such as Export payroll inputs.
+
+**Prepared by**: the Staff member who exports the HR Report. They certify it by signing.
+
+**Saved signature**: the one signature a Staff member chose to keep for next time, held as a Private File and deletable by them.

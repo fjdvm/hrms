@@ -28,5 +28,8 @@ export const HRMS_ATTENDANCE_ACTIONS = ["attendance_file.imported", "biometric_i
 /** The Employee import Action (`hrmsEmployeeImportActions`, added by fjdvm/brenraphaels-audit-logs#76). One event per import, Module "Employee Information". Metadata is `ready_count`, `created_count` and `rejected_count` only: never a name, number, contact detail, Biometric ID or file name. Each person created also has the ordinary Employee-creation entry. */
 export const HRMS_EMPLOYEE_IMPORT_ACTIONS = ["employees.imported"] as const;
 
+/** The HR Report Action (`hrmsHrReportActions`, added by fjdvm/brenraphaels-audit-logs). One event per export, Module "Dashboard". Metadata is `range_start`, `range_end`, `format`, `signed` and `section_count` only: never a name, count of people, signature or file name. */
+export const HRMS_HR_REPORT_ACTIONS = ["hr_report.exported"] as const;
+
 /** Workplace Actions (`hrmsWorkplaceActions`, added by fjdvm/brenraphaels-audit-logs#98). Ids, counts and a source code only, never a workplace name. */
 export const HRMS_WORKPLACE_ACTIONS = ["workplaces.synced_from_pos", "workplace.created", "workplace.renamed", "workplace.closed", "workplace.reopened", "workplaces.linked_existing"] as const;

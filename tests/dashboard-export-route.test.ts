@@ -10,7 +10,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => (state.handl
 
 let db: PGlite;
 let portal: FakePortal;
-const staff = { name: "Ada", username: "ada", email: "ada@example.test", role: "HR Officer" };
+const staff = { name: "Ada", username: "ada", email: "ada@example.test", role: "HRMS Manager" };
 
 beforeEach(async () => {
   db = new PGlite();
@@ -32,12 +32,13 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-28T12:05:00Z"));
   portal = new FakePortal();
-  state.handle = portal.signIn(staff, ["Job Postings", "Applications", "Interviews", "Offers"]);
+  state.handle = portal.signIn(staff, ["Dashboard", "Job Postings", "Applications", "Interviews", "Offers"]);
   vi.stubGlobal("fetch", portalFetch(portal));
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL);
   vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM);
   vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");
+  vi.stubEnv("HR_REPORT_ROLES", "Admin, HRMS Manager");
 });
 
 afterEach(async () => {
@@ -50,11 +51,11 @@ afterEach(async () => {
 
 const request = (search = "") => GET(new Request(`https://hrms.test/api/dashboard/export${search}`));
 
-it("returns a CSV with one row per hiring card, matching the page for the same range", async () => {
+it("returns the CSV with one row per hiring card, matching the page for the same range", async () => {
   const response = await request("?range=this-month");
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("text/csv; charset=utf-8");
-  expect(response.headers.get("content-disposition")).toBe('attachment; filename="dashboard-hiring-2026-10-01_to_2026-10-28.csv"');
+  expect(response.headers.get("content-disposition")).toBe('attachment; filename="hr-report_2026-10-01_to_2026-10-28.csv"');
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect((await response.text()).split("\r\n")).toEqual([
     "Card,Value,Detail,Comparison",
@@ -68,7 +69,7 @@ it("returns a CSV with one row per hiring card, matching the page for the same r
 
 it("names the file for a valid Custom range and counts its Applications", async () => {
   const response = await request("?range=custom&from=2026-09-01&to=2026-09-30");
-  expect(response.headers.get("content-disposition")).toBe('attachment; filename="dashboard-hiring-2026-09-01_to_2026-09-30.csv"');
+  expect(response.headers.get("content-disposition")).toBe('attachment; filename="hr-report_2026-09-01_to_2026-09-30.csv"');
   expect(await response.text()).toContain("Applicants,1,,");
 });
 
@@ -81,7 +82,7 @@ it.each([
   "?range=custom&from=2025-01-01&to=2026-10-28",
 ])("falls back to This month for the invalid range %s", async (search) => {
   expect((await request(search)).headers.get("content-disposition")).toBe(
-    'attachment; filename="dashboard-hiring-2026-10-01_to_2026-10-28.csv"',
+    'attachment; filename="hr-report_2026-10-01_to_2026-10-28.csv"',
   );
 });
 
@@ -92,15 +93,44 @@ it("refuses a request without a session", async () => {
   expect(response.headers.get("content-type")).not.toContain("text/csv");
 });
 
-it("refuses Staff who hold none of the hiring Modules", async () => {
-  state.handle = portal.signIn(staff, ["Training"]);
+it("refuses a role that HR_REPORT_ROLES does not name, whatever Modules it holds", async () => {
+  state.handle = portal.signIn({ ...staff, role: "HR Officer" }, ["Dashboard", "Job Postings", "Applications", "Interviews", "Offers"]);
   const response = await request();
   expect(response.status).toBe(403);
   expect(response.headers.get("content-type")).not.toContain("text/csv");
 });
 
+it("refuses everyone when HR_REPORT_ROLES is not set", async () => {
+  vi.stubEnv("HR_REPORT_ROLES", "");
+  expect((await request()).status).toBe(403);
+});
+
+it("matches the role ignoring case and extra spaces", async () => {
+  vi.stubEnv("HR_REPORT_ROLES", "admin,  hrms   manager ");
+  expect((await request()).status).toBe(200);
+});
+
+it("refuses a Staff member who holds no Module that has a section", async () => {
+  state.handle = portal.signIn(staff, ["Dashboard"]);
+  expect((await request()).status).toBe(403);
+});
+
+it("queues one Audit Event with the range, format and section count, and nothing else", async () => {
+  await request("?range=this-month&format=csv");
+  const { rows } = await db.query<{ payload: { action: string; module: string; metadata: Record<string, unknown> } }>("SELECT payload FROM public.hrms_audit_outbox");
+  expect(rows).toHaveLength(1);
+  expect(rows[0].payload.action).toBe("hr_report.exported");
+  expect(rows[0].payload.module).toBe("Dashboard");
+  expect(rows[0].payload.metadata).toEqual({ range_start: "2026-10-01", range_end: "2026-10-28", format: "csv", signed: false, section_count: 1 });
+});
+
+it("rejects a format that is not offered", async () => {
+  expect((await request("?format=pdf")).status).toBe(400);
+  expect((await request("?format=docx")).status).toBe(400);
+});
+
 it("holds only the hiring cards the Staff member's Modules own", async () => {
-  state.handle = portal.signIn(staff, ["Interviews"]);
+  state.handle = portal.signIn(staff, ["Dashboard", "Interviews"]);
   expect((await (await request("?range=this-month")).text()).split("\r\n")).toEqual([
     "Card,Value,Detail,Comparison",
     "Interviews this week,0,None today,",

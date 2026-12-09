@@ -1,31 +1,23 @@
-import { cookies } from "next/headers";
-import { dashboardRange, exportFileName, hiringCardsCsv, hiringCardsFor } from "@/lib/dashboard";
-import { dashboardSummaryFor } from "@/lib/dashboard-data";
-import { accessFor } from "@/lib/portal/access";
-import { SESSION_COOKIE } from "@/lib/portal/config";
+import { HrReportError } from "@/lib/hr-report/service";
+import { hrReportForRequest } from "@/lib/portal/hr-report";
 
 const NO_STORE = { "Cache-Control": "private, no-store" };
+const STATUS = { denied: 403, invalid: 401, unavailable: 503, validation: 400 } as const;
 
+/**
+ * The HR Report as an Excel or CSV download (`?format=xlsx|csv`, CSV when none) for the Dashboard Range in the query. The PDF is made in the browser from the
+ * report's data (see the dialog). The role and every Module are checked with the Portal on each call; nothing is stored.
+ */
 export async function GET(request: Request) {
-  const access = await accessFor((await cookies()).get(SESSION_COOKIE)?.value).overview();
-  const pages = access.decision === "allowed" ? access.pages : [];
-  // The Export holds the hiring cards, so it is open to whoever may see at least one of them, and holds only those.
-  const probe = hiringCardsFor(pages, {}, dashboardRange(undefined, new Date()));
-  if (access.decision !== "allowed" || probe.length === 0) {
-    const decision = access.decision === "allowed" ? "denied" : access.decision;
-    const status = { denied: 403, invalid: 401, unavailable: 503 }[decision];
-    return Response.json({ error: decision }, { status, headers: NO_STORE });
-  }
-
   const params = new URL(request.url).searchParams;
-  const now = new Date();
-  const range = dashboardRange(params.get("range"), now, { from: params.get("from"), to: params.get("to") });
-  const hiringCards = hiringCardsFor(pages, await dashboardSummaryFor(pages, range, now), range);
-  return new Response(hiringCardsCsv(hiringCards), {
-    headers: {
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${exportFileName(range)}"`,
-      ...NO_STORE,
-    },
-  });
+  try {
+    const file = await (await hrReportForRequest()).download(
+      { range: params.get("range"), from: params.get("from"), to: params.get("to") }, params.get("format") ?? "csv");
+    return new Response(file.body as BodyInit, {
+      headers: { "Content-Type": file.type, "Content-Disposition": `attachment; filename="${file.name}"`, ...NO_STORE },
+    });
+  } catch (error) {
+    if (!(error instanceof HrReportError)) throw error;
+    return Response.json({ error: error.reason }, { status: STATUS[error.reason], headers: NO_STORE });
+  }
 }
