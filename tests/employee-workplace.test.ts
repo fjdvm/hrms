@@ -31,7 +31,7 @@ beforeEach(async () => {
   await db.exec(`INSERT INTO hrms_offers (application_id,monthly_salary,start_date,employment_type,schedule,probation,reports_to,branch,created_by_name)
     VALUES (-1,19000,'2026-01-01','Full-time','Mon-Fri','6 months','Liza','Cainta','Ada');
     INSERT INTO hrms_employees (employee_number,offer_id,application_id,full_name,email,position,branch,start_date,monthly_salary,employment_type,schedule,probation,reports_to,hired_by_name)
-    VALUES ('BR-EMP-0001',1,-1,'Maria Santos','maria@example.test','Cashier','Cainta','2026-01-01',19000,'Full-time','Mon-Fri','6 months','Liza','Ada');`);
+    VALUES ('BR-EMP-0001',1,-1,'Maria Santos','maria@example.test','POS Manager','Cainta','2026-01-01',19000,'Full-time','Mon-Fri','6 months','Liza','Ada');`);
 });
 afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -76,7 +76,17 @@ it("Custom: a role that is not a POS role can be placed at a new name, which is 
   expect(site[0].source).toBe("hrms");
   expect(await row()).toEqual({ branch: "Night Kitchen", workplace_id: site[0].id });
   await expect(employees().editSection(1, "employment", { branch: "Bad <place>" })).rejects.toMatchObject({ detail: "workplace-invalid" });
-  await db.exec(`UPDATE hrms_employees SET position = 'Cashier'`);
+  await db.exec(`UPDATE hrms_employees SET position = 'POS Manager'`);
   await expect(employees().editSection(1, "employment", { branch: "Another Kitchen" })).rejects.toMatchObject({ detail: "workplace-invalid" });
   expect((await db.query(`SELECT 1 FROM hrms_workplaces WHERE name = 'Another Kitchen'`)).rows).toHaveLength(0);
+});
+
+it("a Cashier's branch is set by the POS: HR cannot change it, but can change it with the position", async () => {
+  await db.exec(`UPDATE hrms_employees SET position = 'Cashier' WHERE id = 1`);
+  const id = await place("Antipolo Store Branch", true, "pos", 5);
+  await expect(employees().editSection(1, "employment", { branch: "Antipolo Store Branch" })).rejects.toMatchObject({ reason: "validation", detail: "branch-locked" });
+  expect((await row()).branch).toBe("Cainta");
+  // a move out of Cashier is free to take a new branch
+  await employees().editSection(1, "employment", { position: "POS Manager", branch: "Antipolo Store Branch" });
+  expect(await row()).toMatchObject({ branch: "Antipolo Store Branch", workplace_id: id });
 });

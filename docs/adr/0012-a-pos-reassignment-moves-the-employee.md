@@ -20,3 +20,4 @@ The POS answer is always 200 with an outcome, because the call was delivered and
 - No Audit event is sent to the audit-logs service. The move is recorded in the Employee audit trail and the employment history, as every Employee edit is.
 - The Portal account does not follow. The **Transfer** with a Portal push (ADR 0011) is still not built.
 - After a move the route revalidates the Employee Information pages, so the list, the profile card and the employment history show the new workplace on the next visit.
+- The Branch field of a Cashier is locked in the Employee edit form and refused by the server (`branch-locked`), because the POS is the source of truth for a Cashier's workplace. HR can change it only together with a position that is not Cashier.
