@@ -38,7 +38,7 @@ export default async function Page({
 
   if (!posting) notFound();
   const roles = await (await rolesForRequest()).list();
-  const workplaces = await postings.workplaceNames();
+  const [workplaces, sites] = await Promise.all([postings.workplaceNames(), postings.siteNames()]);
   const footer = editFooter(posting.status);
   const actions = statusActions(posting.status);
 
@@ -89,6 +89,7 @@ export default async function Page({
         posting={posting}
         roles={roles}
         workplaces={workplaces}
+        sites={sites}
         addRole={addJobRole}
         action={
           footer.saveAsDraft

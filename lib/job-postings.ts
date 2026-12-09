@@ -5,6 +5,8 @@ import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
 import { resolvePostingWorkplace } from "./workplaces/resolve";
 import { isPosRole } from "./pos-roles";
+import { ensureHrmsSite } from "./workplaces/ensure-site";
+import type { Staff } from "./portal/client";
 
 export type PostingSubmitOptions = { saveAsTemplate?: { name?: string } };
 
@@ -161,11 +163,17 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
 
   /** A POS role's Location is a POS workplace; any other role's is free text, linked to a workplace only when it names one. The typed name becomes the
    * workplace's canonical name and its id is saved beside it. An undefined id means Location is not being changed. */
-  async function withWorkplace(postingId: string | null, fields: Partial<JobPostingFields>): Promise<{ fields: Partial<JobPostingFields>; workplaceId?: number | null }> {
+  async function withWorkplace(staff: Staff, postingId: string | null, fields: Partial<JobPostingFields>): Promise<{ fields: Partial<JobPostingFields>; workplaceId?: number | null }> {
     if (fields.location === undefined) return { fields };
     const title = fields.title ?? (postingId === null ? ""
       : (await db.query<{ title: string }>(`SELECT title FROM public.job_postings WHERE id::text = $1`, [postingId])).rows[0]?.title ?? "");
-    const resolved = await resolvePostingWorkplace(db, postingId, fields.location, isPosRole(title));
+    let resolved = await resolvePostingWorkplace(db, postingId, fields.location, isPosRole(title));
+    // "Custom" for a role that is not a POS role: a new place name is added as an HRMS site, so the next posting can pick it from the list.
+    if (resolved && resolved.workplaceId === null && resolved.name && !isPosRole(title)) {
+      const site = await ensureHrmsSite(db, staff, resolved.name);
+      if ("problem" in site) throw new JobPostingError("validation", { location: site.problem });
+      resolved = { name: site.name, workplaceId: site.id };
+    }
     if (!resolved) throw new JobPostingError("validation", { location: "Choose a POS branch from the list. POS roles work at a POS store or bazaar." });
     return { fields: { ...fields, location: resolved.name }, workplaceId: resolved.workplaceId };
   }
@@ -175,7 +183,7 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     const templateName = templateNameFor(options);
     validatePostingOpenings(fields);
     validateSalary(fields, JobPostingError);
-    const placed = await withWorkplace(id, fields);
+    const placed = await withWorkplace(staff, id, fields);
     fields = placed.fields;
     await expire();
     if (fields.deadline && !Number.isFinite(fields.deadline.getTime())) {
@@ -224,7 +232,7 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
   async function create(typed: Partial<JobPostingFields>, publish: boolean, options?: PostingSubmitOptions): Promise<JobPosting> {
     const staff = await authorize();
     const templateName = templateNameFor(options);
-    const { fields, workplaceId } = await withWorkplace(null, typed);
+    const { fields, workplaceId } = await withWorkplace(staff, null, typed);
     if (publish) {
       const errors = publicationErrors(fields);
       for (const validate of [() => validatePostingOpenings(fields), () => validateSalary(fields, JobPostingError)]) {
@@ -270,7 +278,7 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
       const templateName = templateNameFor(options);
       validatePostingOpenings(typed);
       validateSalary(typed, JobPostingError);
-      const { fields, workplaceId } = await withWorkplace(id, typed);
+      const { fields, workplaceId } = await withWorkplace(staff, id, typed);
       const names = postingFieldColumns;
       const values: unknown[] = [id];
       const updates: string[] = [`required_documents = ${normalisedDocuments("required_documents")}`];
@@ -296,6 +304,11 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     async workplaceNames(): Promise<string[]> {
       await authorize();
       return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'pos' ORDER BY lower(name)`)).rows.map((row) => row.name);
+    },
+    /** The open HRMS workplaces a role that is not a POS role can be placed at (the "Custom" choice adds to this list). */
+    async siteNames(): Promise<string[]> {
+      await authorize();
+      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'hrms' ORDER BY lower(name)`)).rows.map((row) => row.name);
     },
     async deleteDraft(id: string): Promise<void> {
       await authorize();

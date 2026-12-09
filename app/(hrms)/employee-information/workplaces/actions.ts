@@ -41,6 +41,16 @@ export async function workplaceChoices(): Promise<string[] | null> {
   }
 }
 
+/** The open workplaces split for the Branch dropdown: POS stores and bazaars for a POS role, HRMS sites (plus "Custom") for any other role. Null when they could not be loaded. */
+export async function workplaceGroups(): Promise<{ pos: string[]; sites: string[] } | null> {
+  try {
+    return await (await workplacesForRequest()).groups();
+  } catch (error) {
+    fail(error);
+    return null;
+  }
+}
+
 /** The one read of the POS list when HR opens the screen. It never throws for a POS problem: the answer says what happened. */
 export async function refreshWorkplacesFromPos(): Promise<RefreshResult | { ok: false; reason: "failed" }> {
   try {

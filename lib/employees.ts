@@ -1,5 +1,7 @@
 import { syncAccessCutoff } from "./access-cutoff-sync";
 import { resolveEmployeeWorkplace } from "./workplaces/resolve";
+import { ensureHrmsSite } from "./workplaces/ensure-site";
+import { isPosRole } from "./pos-roles";
 import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cutoff";
 import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
@@ -564,7 +566,15 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       }
       // The Branch is a Workplace: it is saved with the workplace's id and its canonical name, and a closed or unknown workplace is refused.
       const branchEntry = section === 'employment' ? entries.find(([key]) => key === 'branch') : undefined;
-      const workplace = branchEntry ? await resolveEmployeeWorkplace(db,id,String(branchEntry[1])) : undefined;
+      let workplace = branchEntry ? await resolveEmployeeWorkplace(db,id,String(branchEntry[1])) : undefined;
+      // "Custom" for a role that is not a POS role: an unknown name is added as an HRMS site (a POS role's Branch must come from the POS list).
+      if (branchEntry && !workplace) {
+        const position = typeof input.position === 'string' ? input.position : (await db.query<{ position: string }>(`SELECT position FROM public.hrms_employees WHERE id = $1`,[id])).rows[0]?.position;
+        if (!isPosRole(position)) {
+          const site = await ensureHrmsSite(db,staff,branchEntry[1]);
+          if ('id' in site) workplace = await resolveEmployeeWorkplace(db,id,site.name);
+        }
+      }
       if (branchEntry) {
         if (!workplace) throw new EmployeeError('validation','workplace-invalid');
         branchEntry[1] = workplace.name;

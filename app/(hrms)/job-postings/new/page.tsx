@@ -18,7 +18,8 @@ export default async function Page() {
   });
 
   const roles = await (await rolesForRequest()).list();
-  const workplaces = await (await postingsForRequest()).workplaceNames();
+  const postings = await postingsForRequest();
+  const [workplaces, sites] = await Promise.all([postings.workplaceNames(), postings.siteNames()]);
 
   return (
     <div className="flex flex-col gap-md px-md pt-[20px] sm:px-xl">
@@ -42,6 +43,7 @@ export default async function Page() {
         templates={templates}
         roles={roles}
         workplaces={workplaces}
+        sites={sites}
         addRole={addJobRole}
         canDraftWithAi={readAiConfig().enabled["job-draft"]}
       />

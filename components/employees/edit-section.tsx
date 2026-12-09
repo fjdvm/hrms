@@ -10,15 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
 import { positionChoices } from "@/app/(hrms)/employee-information/role-actions";
-import { workplaceChoices } from "@/app/(hrms)/employee-information/workplaces/actions";
+import { workplaceGroups } from "@/app/(hrms)/employee-information/workplaces/actions";
 import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
 import { formatIdAsTyped, isIdKind } from "@/lib/government-ids";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
+import { SitePicker } from "@/components/workplaces/site-picker";
+import { isPosRole } from "@/lib/pos-roles";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
-function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces, roles }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean; workplaces?: string[] | null; roles?: string[] | null }) {
+function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces, roles }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean; workplaces?: { pos: string[]; sites: string[] } | null; roles?: string[] | null }) {
   const spec = SECTION_FORMS[section];
   const [values, setValues] = useState<FormValues>({ ...initial, effectiveDate: "" });
   const [errors, setErrors] = useState<FormErrors>({});
@@ -47,8 +49,8 @@ function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces,
   };
 
   const fieldFor = (field: (typeof spec.fields)[number]) => {
-    // The Branch is a Workplace: a dropdown of open workplaces (the saved one stays even if it has closed or is not on the list yet).
-    const f = field.name === "branch" && workplaces ? { ...field, kind: "select" as const, options: () => workplaces, placeholder: "Choose a workplace" } : field;
+    // The Branch is a Workplace. A POS role picks a POS store or bazaar; any other role picks an HRMS site or "Custom" (the saved one stays even if it has closed or is not on the list yet).
+    const f = field.name === "branch" && workplaces ? { ...field, kind: "select" as const, options: () => workplaces.pos, placeholder: "Choose a workplace" } : field;
     // The Position is a Role: a dropdown of the default roles and the published Job Postings' titles (the saved one stays).
     const g = f.name === "position" && roles ? { ...f, kind: "select" as const, options: () => roles, placeholder: "Choose a role" } : f;
     return render(g);
@@ -64,7 +66,10 @@ function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces,
     return (
       <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || help || f.wide ? "sm:col-span-2" : ""}`}>
         <label htmlFor={id} className="text-[13px] font-medium text-zinc-800">{f.label}{f.required && <span className="text-red-600"> *</span>}</label>
-        {f.kind === "textarea"
+        {f.name === "branch" && workplaces && !isPosRole(values.position)
+          ? <SitePicker id={id} value={values.branch ?? ""} onChange={value => set("branch", value)} sites={workplaces.sites} placeholder="Choose a workplace" disabled={pending} invalid={hasError}
+              describedBy={describedBy} selectClassName={`${INPUT_BOX.replace("appearance-none ", "")} border ${border}`} />
+          : f.kind === "textarea"
           ? <Textarea {...common} onChange={e => set(f.name, e.target.value)} />
           : f.kind === "select"
               ? <select {...common} onChange={e => set(f.name, e.target.value)} className={`${INPUT_BOX.replace("appearance-none ", "")} border ${border}`}>
@@ -123,7 +128,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
   const [open, setOpen] = useState(false);
   const [loaded, setLoaded] = useState<FormValues>();
   const [loadError, setLoadError] = useState<string>();
-  const [workplaces, setWorkplaces] = useState<string[] | null>();
+  const [workplaces, setWorkplaces] = useState<{ pos: string[]; sites: string[] } | null>();
   const [roles, setRoles] = useState<string[] | null>();
   const needsReveal = section === "governmentIds";
 
@@ -131,7 +136,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
     setOpen(next);
     if (!next) { setLoaded(undefined); setLoadError(undefined); setWorkplaces(undefined); setRoles(undefined); return; }
     if (section === "employment") {
-      workplaceChoices().then(setWorkplaces, () => setWorkplaces(null));
+      workplaceGroups().then(setWorkplaces, () => setWorkplaces(null));
       positionChoices().then(setRoles, () => setRoles(null));
     }
     if (!needsReveal) return;

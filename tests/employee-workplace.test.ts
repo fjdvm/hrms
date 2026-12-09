@@ -67,3 +67,16 @@ it("keeps an Employee at a workplace that has since closed, but refuses moving a
   await db.exec(`UPDATE hrms_employees SET workplace_id = NULL, branch = 'Elsewhere'`);
   await expect(employees().editSection(1, "employment", { branch: "Cainta" })).rejects.toMatchObject({ detail: "workplace-invalid" });
 });
+
+it("Custom: a role that is not a POS role can be placed at a new name, which is added as an HRMS site; a POS role cannot", async () => {
+  await db.exec(`UPDATE hrms_employees SET position = 'HRMS Manager'`);
+  await employees().editSection(1, "employment", { branch: "  Night   Kitchen " });
+  const site = (await db.query<{ id: number; name: string; source: string }>(`SELECT id, name, source FROM hrms_workplaces WHERE name = 'Night Kitchen'`)).rows;
+  expect(site).toHaveLength(1);
+  expect(site[0].source).toBe("hrms");
+  expect(await row()).toEqual({ branch: "Night Kitchen", workplace_id: site[0].id });
+  await expect(employees().editSection(1, "employment", { branch: "Bad <place>" })).rejects.toMatchObject({ detail: "workplace-invalid" });
+  await db.exec(`UPDATE hrms_employees SET position = 'Cashier'`);
+  await expect(employees().editSection(1, "employment", { branch: "Another Kitchen" })).rejects.toMatchObject({ detail: "workplace-invalid" });
+  expect((await db.query(`SELECT 1 FROM hrms_workplaces WHERE name = 'Another Kitchen'`)).rows).toHaveLength(0);
+});
