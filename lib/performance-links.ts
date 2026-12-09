@@ -155,8 +155,8 @@ export function linksModule(db: Database, now: () => Date, directory: Directory)
     const { rows } = await db.query<{ linkId: number; portalUserId: string; employeeId: number; linkedByName: string; linkedAt: string; linkReason: string | null; employeeNumber: string; name: string; position: string; branch: string | null }>(`
       SELECT l.id AS "linkId", l.portal_user_id AS "portalUserId", l.employee_id AS "employeeId", l.linked_by_name AS "linkedByName", l.linked_at::text AS "linkedAt", l.link_reason AS "linkReason",
         e.employee_number AS "employeeNumber", e.full_name AS name, e.position,
-        (SELECT coalesce(pl.hrms_branch, pl.name) FROM public.hrms_pos_sales_daily s JOIN public.hrms_pos_locations pl ON pl.pos_location_id = s.location_id
-          WHERE s.portal_user_id = l.portal_user_id ORDER BY s.business_date DESC, s.location_id LIMIT 1) AS branch
+        (SELECT coalesce(w.name, pl.hrms_branch, pl.name) FROM public.hrms_pos_sales_daily s JOIN public.hrms_pos_locations pl ON pl.pos_location_id = s.location_id
+          LEFT JOIN public.hrms_workplaces w ON w.pos_branch_id = pl.pos_location_id WHERE s.portal_user_id = l.portal_user_id ORDER BY s.business_date DESC, s.location_id LIMIT 1) AS branch
       FROM public.hrms_pos_account_links l JOIN public.hrms_employees e ON e.id = l.employee_id
       WHERE l.unlinked_at IS NULL ORDER BY e.full_name, e.id, l.linked_at DESC, l.id DESC`);
     const names = new Map((await directory([...new Set(rows.map((row) => row.portalUserId))]).catch(() => null))?.map((member) => [member.id, member.name]) ?? []);

@@ -537,12 +537,14 @@ export interface NeedsAttentionCounts {
   holdsEnding?: { employee: number; applicant: number };
   /** Employees still working at, Draft Offers for and Open postings at a closed workplace. Present only when there is at least one. */
   closedWorkplaces?: { employees: number; offers: number; postings: number };
+  /** Working Employees whose latest POS sale was at a branch other than their workplace. Present only when there is at least one. */
+  salesElsewhere?: number;
   /** The day's AI budget, once 80% of it is used (and again when it is used up). Absent below that and when no budget is set. */
   aiBudget?: { used: number; budget: number; level: "warning" | "paused" };
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant" | "workplace-employees" | "workplace-offers" | "workplace-postings" | "ai-budget-warning" | "ai-budget-paused";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant" | "workplace-employees" | "workplace-offers" | "workplace-postings" | "workplace-sales" | "ai-budget-warning" | "ai-budget-paused";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -761,6 +763,7 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   "workplace-employees": "/employee-information",
   "workplace-offers": "/offers",
   "workplace-postings": "/job-postings",
+  "workplace-sales": "/employee-information",
   // Résumé prefill serves Applicants, so the people who see Applications see this notice.
   "ai-budget-warning": "/applicants",
   "ai-budget-paused": "/applicants",
@@ -857,6 +860,11 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
     ...(data.closedWorkplaces?.postings ? [{
       id: "workplace-postings" as const, title: "Open postings at a closed workplace", detail: "Close them or change the location",
       count: data.closedWorkplaces.postings, href: "/job-postings", muted: false,
+    }] : []),
+    // Problem-only line: POS sales say the Employee works at another branch. HRMS owns the workplace, so HR decides; nothing changes by itself.
+    ...(data.salesElsewhere ? [{
+      id: "workplace-sales" as const, title: "Sales at a different branch", detail: "Latest POS sales are not at their workplace. Confirm a transfer",
+      count: data.salesElsewhere, href: "/employee-information", muted: false,
     }] : []),
     // Problem-only lines: the day's AI budget is nearly used (80%) or used up. Read when the Dashboard opens, and gone the next Manila day.
     ...(data.aiBudget?.level === "warning" ? [{
