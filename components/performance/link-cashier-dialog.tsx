@@ -80,7 +80,7 @@ function Form({ account, candidates, onLinked }: { account: PosAccountNeedingLin
             </p>
           )}
           {listOpen && (
-            <ul id="link-employee-list" role="listbox" aria-label="Employees" className="overflow-hidden rounded-lg border border-[#e4e4e7] bg-white">
+            <ul id="link-employee-list" role="listbox" aria-label="Employees" className="max-h-[320px] overflow-y-auto rounded-lg border border-[#e4e4e7] bg-white">
               {matches.length === 0 && <li className="px-[14px] py-[12px] text-sm text-zinc-500">No employee matches.</li>}
               {matches.map((candidate) => {
                 const why = disabledReason(candidate);

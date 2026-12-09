@@ -19,8 +19,8 @@ describe("the employee picker", () => {
     expect(filterCandidates(ALL, "")).toEqual(ALL);
   });
 
-  it("lists at most a handful at once, in the order given", () => {
-    const many = Array.from({ length: 20 }, (_, i) => person(i + 1, `Employee ${i + 1}`));
+  it("lists at most the picker limit at once, in the order given", () => {
+    const many = Array.from({ length: PICKER_LIMIT + 12 }, (_, i) => person(i + 1, `Employee ${i + 1}`));
 
     expect(filterCandidates(many, "")).toHaveLength(PICKER_LIMIT);
     expect(filterCandidates(many, "employee")[0].name).toBe("Employee 1");
@@ -81,8 +81,8 @@ describe("the Add account picker", () => {
     expect(filterAccounts(all, "")).toEqual(all);
   });
 
-  it("lists at most a handful at once", () => {
-    const many = Array.from({ length: 20 }, (_, i) => account(`u-${i}`, `Account ${i}`));
+  it("lists at most the picker limit at once", () => {
+    const many = Array.from({ length: PICKER_LIMIT + 12 }, (_, i) => account(`u-${i}`, `Account ${i}`));
 
     expect(filterAccounts(many, "")).toHaveLength(PICKER_LIMIT);
   });
