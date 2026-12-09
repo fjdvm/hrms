@@ -240,6 +240,12 @@ _Avoid_: Total Employee trend
 **Branch Distribution**:
 A kind of Widget, owned by Employee Information, that shows how the company's current Employees (Onboarding, Probationary and Regular) split across Branches, from the Branch on each Employee record; its slices add up to Total Employee. Formerly called Department Distribution.
 
+**Workplace**:
+A place people work: a POS store or bazaar (mirrored from the POS, read-only in HRMS) or an HRMS-managed site such as the main kitchen or an office. An Employee, an Offer and a job posting each point at one Workplace; the Branch or Location text beside it holds its current name. HRMS owns the Employee's current Workplace; the POS owns the list of stores and bazaars. A Workplace is closed, never deleted, and a closed one is not offered in a dropdown. See ADR 0011.
+
+**Link existing records**:
+The panel on the Workplaces screen that attaches a Workplace to records whose Branch or Location was typed as text before Workplaces existed. HR confirms the suggested Workplace, picks another, creates an HRMS site, or skips. It changes neither the text nor the employment history, and it is not a transfer.
+
 **Recent Activity**:
 A kind of Widget, owned by Employee Information, that lists the latest employee-record events such as hires, transfers and status changes. It does not draw on other Modules.
 
