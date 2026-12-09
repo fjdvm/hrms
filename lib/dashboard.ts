@@ -535,12 +535,14 @@ export interface NeedsAttentionCounts {
   portalSuspended?: number;
   /** Retention holds that end within 14 days, by the kind of record. Present only when there is at least one. */
   holdsEnding?: { employee: number; applicant: number };
+  /** Employees still working at, Draft Offers for and Open postings at a closed workplace. Present only when there is at least one. */
+  closedWorkplaces?: { employees: number; offers: number; postings: number };
   /** The day's AI budget, once 80% of it is used (and again when it is used up). Absent below that and when no budget is set. */
   aiBudget?: { used: number; budget: number; level: "warning" | "paused" };
 }
 
 export interface NeedsAttentionRow {
-  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant" | "ai-budget-warning" | "ai-budget-paused";
+  id: "review" | "schedule" | "results" | "offers" | "documents" | "access" | "portal-suspended" | "holds-employee" | "holds-applicant" | "workplace-employees" | "workplace-offers" | "workplace-postings" | "ai-budget-warning" | "ai-budget-paused";
   title: string;
   /** Supporting line; null when there is nothing to say. */
   detail: string | null;
@@ -756,6 +758,9 @@ const NEEDS_ATTENTION_PAGE: Record<NeedsAttentionRow["id"], Module["href"]> = {
   "portal-suspended": "/employee-information",
   "holds-employee": "/employee-information",
   "holds-applicant": "/applicants",
+  "workplace-employees": "/employee-information",
+  "workplace-offers": "/offers",
+  "workplace-postings": "/job-postings",
   // Résumé prefill serves Applicants, so the people who see Applications see this notice.
   "ai-budget-warning": "/applicants",
   "ai-budget-paused": "/applicants",
@@ -839,6 +844,19 @@ function needsAttention(summary: DashboardSummary, now: Date, permittedPages: re
     ...(data.holdsEnding?.applicant ? [{
       id: "holds-applicant" as const, title: "Retention holds ending", detail: "Applications, within 14 days. Lift or let them end",
       count: data.holdsEnding.applicant, href: "/applicants", muted: false,
+    }] : []),
+    // Problem-only lines: a workplace was closed while people or postings still point at it. Each goes to the Module that fixes it, and goes when it is fixed.
+    ...(data.closedWorkplaces?.employees ? [{
+      id: "workplace-employees" as const, title: "Employees at a closed workplace", detail: "Move them to an open workplace",
+      count: data.closedWorkplaces.employees, href: "/employee-information", muted: false,
+    }] : []),
+    ...(data.closedWorkplaces?.offers ? [{
+      id: "workplace-offers" as const, title: "Draft offers at a closed workplace", detail: "Choose an open workplace before sending",
+      count: data.closedWorkplaces.offers, href: offersHref("Draft"), muted: false,
+    }] : []),
+    ...(data.closedWorkplaces?.postings ? [{
+      id: "workplace-postings" as const, title: "Open postings at a closed workplace", detail: "Close them or change the location",
+      count: data.closedWorkplaces.postings, href: "/job-postings", muted: false,
     }] : []),
     // Problem-only lines: the day's AI budget is nearly used (80%) or used up. Read when the Dashboard opens, and gone the next Manila day.
     ...(data.aiBudget?.level === "warning" ? [{

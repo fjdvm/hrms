@@ -1,4 +1,4 @@
-import { CalendarPlus, ChevronRight, ClipboardCheck, Clock, FileWarning, MailQuestion, ShieldAlert, Sparkles, UserSearch, type LucideIcon } from "lucide-react";
+import { Building2, CalendarPlus, ChevronRight, ClipboardCheck, Clock, FileWarning, MailQuestion, ShieldAlert, Sparkles, UserSearch, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { NeedsAttentionData, NeedsAttentionRow } from "@/lib/dashboard";
 
@@ -12,6 +12,9 @@ const ICON: Record<NeedsAttentionRow["id"], LucideIcon> = {
   "portal-suspended": ShieldAlert,
   "holds-employee": Clock,
   "holds-applicant": Clock,
+  "workplace-employees": Building2,
+  "workplace-offers": Building2,
+  "workplace-postings": Building2,
   "ai-budget-warning": Sparkles,
   "ai-budget-paused": Sparkles,
 };
@@ -27,6 +30,9 @@ const COUNT_COLOR: Record<NeedsAttentionRow["id"], string> = {
   "portal-suspended": "text-[#8a5a00]",
   "holds-employee": "text-[#8a5a00]",
   "holds-applicant": "text-[#8a5a00]",
+  "workplace-employees": "text-[#8a5a00]",
+  "workplace-offers": "text-[#8a5a00]",
+  "workplace-postings": "text-[#8a5a00]",
   "ai-budget-warning": "text-[#8a5a00]",
   "ai-budget-paused": "text-destructive",
 };
