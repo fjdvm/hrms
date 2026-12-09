@@ -18,21 +18,25 @@ export async function resolveEmployeeWorkplace(db: AuditDatabase, employeeId: nu
 }
 
 /**
- * The same rule for a job posting's Location. An empty Location is a draft not filled in yet. A name that is a workplace is saved with its id and
- * canonical spelling; a closed workplace is refused unless the posting already has it; an unknown name is refused unless it is the very text the
- * posting already holds. Returns null for a name HRMS cannot accept. `postingId` is null for a posting not saved yet.
+ * A job posting's Location. An empty Location is a draft not filled in yet.
+ * For a POS role (`posRole`) the Location must be a POS workplace: saved with its id and canonical spelling; a closed one is refused unless the
+ * posting already has it; any other name is refused unless it is the very text the posting already holds.
+ * For any other role the Location is free text: a name that is an open workplace (or the one the posting has) still links to it with its canonical
+ * spelling, and anything else is saved as typed with no workplace. Returns null for a name HRMS cannot accept. `postingId` is null for a posting not saved yet.
  */
-export async function resolvePostingWorkplace(db: AuditDatabase, postingId: string | null, typed: string): Promise<ResolvedWorkplace | null> {
+export async function resolvePostingWorkplace(db: AuditDatabase, postingId: string | null, typed: string, posRole: boolean): Promise<ResolvedWorkplace | null> {
   if (!typed.trim()) return { name: "", workplaceId: null };
-  const { rows } = await db.query<{ id: number | null; name: string | null; isActive: boolean | null; current: boolean; held: string | null }>(
-    `SELECT w.id, w.name, w.is_active AS "isActive",
+  const { rows } = await db.query<{ id: number | null; name: string | null; source: string | null; isActive: boolean | null; current: boolean; held: string | null }>(
+    `SELECT w.id, w.name, w.source, w.is_active AS "isActive",
             COALESCE(w.id = (SELECT p.workplace_id FROM public.job_postings p WHERE p.id::text = $1), false) AS current,
             (SELECT p.location FROM public.job_postings p WHERE p.id::text = $1) AS held
      FROM (SELECT 1) one LEFT JOIN public.hrms_workplaces w ON lower(btrim(w.name)) = lower(btrim($2))`, [postingId, typed]);
   const row = rows[0];
   if (!row) return null;
-  if (row.id === null || row.name === null) return row.held !== null && row.held.trim().toLowerCase() === typed.trim().toLowerCase() ? { name: row.held, workplaceId: null } : null;
-  return row.isActive || row.current ? { name: row.name, workplaceId: row.id } : null;
+  const usable = row.id !== null && row.name !== null && (row.isActive || row.current);
+  if (!posRole) return usable ? { name: row.name!, workplaceId: row.id } : { name: typed.trim(), workplaceId: null };
+  if (usable && row.source === "pos") return { name: row.name!, workplaceId: row.id };
+  return row.held !== null && row.held.trim().toLowerCase() === typed.trim().toLowerCase() ? { name: row.held, workplaceId: row.current ? row.id : null } : null;
 }
 
 /** The same rule for a Draft Offer's workplace: an open workplace (or the one the Offer already has), saved with its id and canonical name. Null for anything else. */
