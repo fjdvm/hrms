@@ -15,6 +15,7 @@ import type { AccountRequestOptions } from "@/lib/portal/account-requests";
 import { formatOfferDate } from "@/lib/offer-view";
 import { alreadyStarted, checkRequestForm, chosenModules, key, moduleKeysOfRole, toggleModule } from "@/lib/account-request-form";
 import { FIELD, LABEL, Problem, Required } from "./request-field-parts";
+import { modulesForPosition } from "@/lib/pos-role-modules";
 import { ModuleCheckboxes } from "./module-checkboxes";
 import { RoleSelect } from "./role-select";
 
@@ -26,7 +27,7 @@ function Form({ employee, options, onDone }: { employee: Employee; options: Acco
   const router = useRouter();
   const [workEmail, setWorkEmail] = useState(employee.workEmail);
   const [roleId, setRoleId] = useState("");
-  const [moduleIds, setModuleIds] = useState<Set<string>>(new Set());
+  const [moduleIds, setModuleIds] = useState<Set<string>>(() => modulesForPosition(employee.position, options));
   const [neededFrom, setNeededFrom] = useState(employee.startDate);
   const [note, setNote] = useState("");
   const [problems, setProblems] = useState<FieldProblems>({});
@@ -39,7 +40,8 @@ function Form({ employee, options, onDone }: { employee: Employee; options: Acco
   const chooseRole = (id: string) => {
     setRoleId(id);
     const role = options.roles.find(r => key(r.id) === id);
-    setModuleIds(moduleKeysOfRole(role));
+    // A POS role keeps its own Modules (Cashier, POS Manager, General Manager) beside the chosen Portal Role's template.
+    setModuleIds(new Set([...moduleKeysOfRole(role), ...modulesForPosition(employee.position, options)]));
     clear("roleId"); clear("moduleIds");
   };
   const toggle = (id: string, on: boolean) => {
