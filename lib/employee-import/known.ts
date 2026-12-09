@@ -8,12 +8,12 @@ import type { Known } from "./rules";
 export const manilaToday = (now: Date = new Date()) => now.toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
 /**
- * What a row is checked against, read from HRMS: the branches in use (Employees and Offers), the positions HR can pick elsewhere (the
+ * What a row is checked against, read from HRMS: the open workplaces (a row's Branch must be one), the positions HR can pick elsewhere (the
  * Job title list plus every title in use), and the Employee numbers and Biometric IDs already taken.
  */
 export async function readKnown(db: Database, now: Date = new Date()): Promise<Known> {
   const [branches, positions, people] = await Promise.all([
-    db.query<{ name: string }>(`SELECT branch AS name FROM public.hrms_employees UNION SELECT branch FROM public.hrms_offers`),
+    db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active`),
     db.query<{ name: string }>(`SELECT name FROM public.job_roles UNION ALL SELECT title FROM public.job_templates UNION ALL SELECT title FROM public.job_postings
       UNION ALL SELECT position FROM public.hrms_employees`),
     db.query<{ number: string; biometric: string | null }>(`SELECT employee_number AS number, biometric_id AS biometric FROM public.hrms_employees`),

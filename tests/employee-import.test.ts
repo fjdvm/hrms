@@ -54,7 +54,8 @@ beforeEach(async () => {
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");
   files = new FakeFiles();
-  await db.exec(`INSERT INTO hrms_offers (application_id,monthly_salary,start_date,employment_type,schedule,probation,reports_to,branch,created_by_name)
+  await db.exec(`INSERT INTO hrms_workplaces (name, source) VALUES ('Cainta', 'hrms'); INSERT INTO hrms_workplaces (name, source, is_active) VALUES ('Old Stall', 'hrms', false);
+    INSERT INTO hrms_offers (application_id,monthly_salary,start_date,employment_type,schedule,probation,reports_to,branch,created_by_name)
     VALUES (-1,19000,'2026-01-01','Full-time','Mon-Fri','6 months','Liza','Cainta','Ada');
     INSERT INTO hrms_employees (employee_number,offer_id,application_id,full_name,email,position,branch,start_date,monthly_salary,employment_type,schedule,probation,reports_to,hired_by_name,biometric_id,status)
     VALUES ('BR-EMP-0001',1,-1,'Maria Santos','maria@example.test','Cashier','Cainta','2026-01-01',19000,'Full-time','Mon-Fri','6 months','Liza','Ada','101','Regular');
@@ -91,6 +92,13 @@ describe("opening the file", () => {
 });
 
 describe("confirming", () => {
+  it("creates the Employee at the workplace, and refuses a closed one", async () => {
+    put([row({ "Employee number": "E-200", "Biometric ID": "" }), row({ "Employee number": "E-201", Branch: "Old Stall", "Biometric ID": "" })]);
+    expect(await importer().confirm("f1")).toMatchObject({ created: 1, rejected: 1 });
+    const { rows } = await db.query<{ branch: string; name: string }>(`SELECT e.branch, w.name FROM hrms_employees e JOIN hrms_workplaces w ON w.id = e.workplace_id WHERE e.employee_number = 'E-200'`);
+    expect(rows).toEqual([{ branch: "Cainta", name: "Cainta" }]);
+  });
+
   it("creates each ready row as an Employee with no Offer or Application, flagged imported, and keeps the file's values", async () => {
     put([row(), row({ "Employee number": "E-101", Status: "Probationary", "Probation end date": "2026-09-16", "Biometric ID": "" })]);
     expect(await importer().confirm("f1")).toMatchObject({ created: 2, rejected: 0, total: 2 });

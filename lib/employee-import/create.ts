@@ -14,9 +14,10 @@ export const IMPORT_MODULE = "Employee Information";
 async function createOne(db: Database, staff: Pick<Staff, "id" | "username" | "name">, row: ReadyRow): Promise<boolean> {
   const { rows } = await db.query<{ id: number }>(`
     WITH actor AS (SELECT set_config('hrms.actor_id', $1, true) AS id, set_config('hrms.actor_name', $2, true) AS name)
-    INSERT INTO public.hrms_employees (employee_number, full_name, email, mobile, branch, position, status, start_date, probation_end_date, biometric_id,
+    INSERT INTO public.hrms_employees (employee_number, full_name, email, mobile, branch, workplace_id, position, status, start_date, probation_end_date, biometric_id,
       shift_start, shift_end, working_days, hired_by_name, imported_at)
-    SELECT $3, $4, $5, $6, $7, $8, $9, $10::date, $11::date, $12, $13::time, $14::time, $15::smallint[], actor.name, clock_timestamp() FROM actor
+    SELECT $3, $4, $5, $6, w.name, w.id, $8, $9, $10::date, $11::date, $12, $13::time, $14::time, $15::smallint[], actor.name, clock_timestamp()
+    FROM actor JOIN public.hrms_workplaces w ON lower(btrim(w.name)) = lower(btrim($7))
     ON CONFLICT DO NOTHING RETURNING id`,
   [staff.id ?? staff.username, staff.name, row.employeeNumber, row.fullName, row.email, row.phone, row.branch, row.position, row.status, row.startDate, row.probationEndDate,
     row.biometricId, row.shift?.start ?? null, row.shift?.end ?? null, row.shift ? `{${row.shift.days.join(",")}}` : null]);
