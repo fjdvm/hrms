@@ -26,6 +26,7 @@ const PROBLEM_MESSAGES: Record<FieldProblem, string> = {
   "shift-incomplete": "Set the Shift start, Shift end and Working days together, or clear all three.",
   "shift-order": SHIFT_ORDER_MESSAGE,
   "shift-days": "Choose at least one Working day.",
+  "branch-locked": "A Cashier's branch is set by the POS. Assign the cashier to a store or bazaar in the POS and it updates here.",
   "workplace-invalid": "Choose an open workplace from the list. Closed workplaces and names that are not on the Workplaces page can't be used.",
 };
 

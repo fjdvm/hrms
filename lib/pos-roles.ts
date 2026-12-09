@@ -8,3 +8,6 @@ const posKeys = new Set(POS_ROLES.map(key));
 export function isPosRole(title: string | null | undefined): boolean {
   return Boolean(title) && posKeys.has(key(title!));
 }
+
+/** Whether a job title is Cashier. A Cashier's workplace follows the POS (ADR 0012), so HR does not set it by hand. */
+export const isCashier = (title: string | null | undefined): boolean => Boolean(title) && key(title!) === "cashier";

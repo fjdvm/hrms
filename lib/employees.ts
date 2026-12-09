@@ -1,7 +1,7 @@
 import { syncAccessCutoff } from "./access-cutoff-sync";
 import { resolveEmployeeWorkplace } from "./workplaces/resolve";
 import { ensureHrmsSite } from "./workplaces/ensure-site";
-import { isPosRole } from "./pos-roles";
+import { isCashier, isPosRole } from "./pos-roles";
 import { portalAccessCutOff, type AccessCutOffPortal } from "./portal/access-cutoff";
 import { readReplacedFiles } from "./document-replacement-read";
 import { documentZip } from "./employee-document-zip";
@@ -89,7 +89,7 @@ const csvCell = (value: string) => {
 export type ShiftProblem = "shift-incomplete" | "shift-order" | "shift-days";
 /** A refusal HR can fix on the Biometric ID field: not digits, or the number belongs to another Employee. */
 export type BiometricProblem = "biometric-invalid" | "biometric-taken";
-export type WorkplaceProblem = "workplace-invalid";
+export type WorkplaceProblem = "workplace-invalid" | "branch-locked";
 export type FieldProblem = ShiftProblem | BiometricProblem | WorkplaceProblem;
 export class EmployeeError extends Error {
   /** `problem` is a sentence already written for Staff (an upload file-storage refused); `detail` names a field problem. */
@@ -566,6 +566,12 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
       }
       // The Branch is a Workplace: it is saved with the workplace's id and its canonical name, and a closed or unknown workplace is refused.
       const branchEntry = section === 'employment' ? entries.find(([key]) => key === 'branch') : undefined;
+      // A Cashier's workplace is set by the POS (ADR 0012): HR cannot change it by hand while the Employee stays a Cashier.
+      if (branchEntry) {
+        const stored = (await db.query<{ position: string; branch: string }>(`SELECT position, branch FROM public.hrms_employees WHERE id = $1`,[id])).rows[0];
+        const staysCashier = isCashier(typeof input.position === 'string' ? input.position : stored?.position);
+        if (stored && isCashier(stored.position) && staysCashier && String(branchEntry[1]).trim() !== stored.branch) throw new EmployeeError('validation','branch-locked');
+      }
       let workplace = branchEntry ? await resolveEmployeeWorkplace(db,id,String(branchEntry[1])) : undefined;
       // "Custom" for a role that is not a POS role: an unknown name is added as an HRMS site (a POS role's Branch must come from the POS list).
       if (branchEntry && !workplace) {

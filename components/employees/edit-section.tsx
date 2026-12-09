@@ -15,7 +15,7 @@ import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, sel
 import { formatIdAsTyped, isIdKind } from "@/lib/government-ids";
 import { ERROR_BORDER, INPUT_BOX } from "./edit-field-styles";
 import { SitePicker } from "@/components/workplaces/site-picker";
-import { isPosRole } from "@/lib/pos-roles";
+import { isCashier, isPosRole } from "@/lib/pos-roles";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
@@ -61,13 +61,14 @@ function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces,
     const help = helpFor(f, initial);
     const flagged = !hasError && Boolean(f.flagged?.(initial, values));
     const border = hasError ? ERROR_BORDER : flagged ? "border-amber-500" : "";
-    const describedBy = [hasError ? `${id}-error` : "", help ? `${id}-help` : ""].filter(Boolean).join(" ") || undefined;
-    const common = { id, value: values[f.name] ?? "", disabled: pending, "aria-invalid": hasError || undefined, "aria-describedby": describedBy };
+    const locked = f.name === "branch" && isCashier(initial.position) && isCashier(values.position);
+    const describedBy = [hasError ? `${id}-error` : "", help || locked ? `${id}-help` : ""].filter(Boolean).join(" ") || undefined;
+    const common = { id, value: values[f.name] ?? "", disabled: pending || locked, "aria-invalid": hasError || undefined, "aria-describedby": describedBy };
     return (
       <div key={f.name} className={`flex flex-col gap-[6px] ${f.kind === "textarea" || help || f.wide ? "sm:col-span-2" : ""}`}>
         <label htmlFor={id} className="text-[13px] font-medium text-zinc-800">{f.label}{f.required && <span className="text-red-600"> *</span>}</label>
         {f.name === "branch" && workplaces && !isPosRole(values.position)
-          ? <SitePicker id={id} value={values.branch ?? ""} onChange={value => set("branch", value)} sites={workplaces.sites} placeholder="Choose a workplace" disabled={pending} invalid={hasError}
+          ? <SitePicker id={id} value={values.branch ?? ""} onChange={value => set("branch", value)} sites={workplaces.sites} placeholder="Choose a workplace" disabled={pending || locked} invalid={hasError}
               describedBy={describedBy} selectClassName={`${INPUT_BOX.replace("appearance-none ", "")} border ${border}`} />
           : f.kind === "textarea"
           ? <Textarea {...common} onChange={e => set(f.name, e.target.value)} />
@@ -80,7 +81,8 @@ function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces,
                   inputMode={f.kind === "number" || f.name === "addressZip" || (section === "governmentIds" && isIdKind(f.name)) ? "numeric" : undefined} maxLength={f.name === "addressZip" ? 4 : undefined}
                   placeholder={f.placeholder} className={`${INPUT_BOX} ${border}`} onChange={e => set(f.name, e.target.value)} />}
         {hasError && <p id={`${id}-error`} role="alert" className="text-xs text-destructive">{errors[f.name]}</p>}
-        {help && <p id={`${id}-help`} className="text-xs text-zinc-500">{help}</p>}
+        {locked ? <p id={`${id}-help`} className="text-xs text-zinc-500">Set by the POS. A Cashier&apos;s branch follows their POS assignment, so it can&apos;t be changed here.</p>
+          : help && <p id={`${id}-help`} className="text-xs text-zinc-500">{help}</p>}
       </div>
     );
   };
