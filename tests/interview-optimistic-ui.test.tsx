@@ -10,6 +10,7 @@ const recordInterviewResult = vi.fn();
 vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({
   saveInterview: (...args: unknown[]) => saveInterview(...args),
   recordInterviewResult: (...args: unknown[]) => recordInterviewResult(...args),
+  interviewerLoads: () => Promise.resolve({}),
 }));
 
 beforeEach(() => {

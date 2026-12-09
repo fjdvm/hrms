@@ -4,7 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ScheduleInterview } from "@/components/hiring/schedule-interview";
 
-vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn() }));
+vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), interviewerLoads: vi.fn().mockResolvedValue({}) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 beforeEach(() => {

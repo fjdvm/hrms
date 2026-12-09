@@ -5,7 +5,7 @@ import { ApplicationInterviews } from "@/components/hiring/application-interview
 import type { ApplicationInterview, ApplicationStage } from "@/lib/applications";
 import { JUSTIFY_COLUMNS } from "@/components/ui/table";
 
-vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), recordInterviewResult: vi.fn() }));
+vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), recordInterviewResult: vi.fn(), interviewerLoads: vi.fn().mockResolvedValue({}) }));
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener: () => {}, removeEventListener: () => {} }));
