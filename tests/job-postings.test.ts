@@ -23,6 +23,7 @@ beforeEach(async () => {
   await db.exec(await readFile(new URL("../migrations/0008-job-work-schedule.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/0009-job-template-name.sql", import.meta.url), "utf8"));
   await db.exec(await readFile(new URL("../migrations/0010-job-template-lists.sql", import.meta.url), "utf8"));
+  await db.exec(await readFile(new URL("./fixtures/workplaces-minimal.sql", import.meta.url), "utf8"));
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY, email text, "emailVerified" boolean);
     CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, job_alerts_opt_in boolean);`);
   await db.exec(await readFile(new URL("./fixtures/careers-applications.sql", import.meta.url), "utf8"));

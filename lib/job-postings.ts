@@ -3,6 +3,7 @@ import { auditedMutation, deliverAuditEvents } from "./audit";
 import { randomUUID } from "node:crypto";
 import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
+import { resolvePostingWorkplace } from "./workplaces/resolve";
 
 export type PostingSubmitOptions = { saveAsTemplate?: { name?: string } };
 
@@ -157,11 +158,21 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
 
   const expire = () => closeExpiredJobPostings(db);
 
+  /** Location is a workplace: the typed name becomes the workplace's canonical name and its id is saved beside it. An undefined id means Location is not being changed. */
+  async function withWorkplace(postingId: string | null, fields: Partial<JobPostingFields>): Promise<{ fields: Partial<JobPostingFields>; workplaceId?: number | null }> {
+    if (fields.location === undefined) return { fields };
+    const resolved = await resolvePostingWorkplace(db, postingId, fields.location);
+    if (!resolved) throw new JobPostingError("validation", { location: "Choose a workplace from the list. Add it on the Workplaces page first if it is missing." });
+    return { fields: { ...fields, location: resolved.name }, workplaceId: resolved.workplaceId };
+  }
+
   async function change(id: string, status: "draft" | "open", fields: Partial<JobPostingFields>, target: JobPostingStatus, options?: PostingSubmitOptions) {
     const staff = await authorize();
     const templateName = templateNameFor(options);
     validatePostingOpenings(fields);
     validateSalary(fields, JobPostingError);
+    const placed = await withWorkplace(id, fields);
+    fields = placed.fields;
     await expire();
     if (fields.deadline && !Number.isFinite(fields.deadline.getTime())) {
       throw new JobPostingError("validation", { deadline: "deadline must be a valid future date" });
@@ -184,6 +195,7 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     if (fields.requiredDocuments === undefined) {
       updates.push(`required_documents = ${normalisedDocuments("required_documents")}`);
     }
+    if (placed.workplaceId !== undefined) { values.push(placed.workplaceId); updates.push(`workplace_id = $${values.length}::integer`); }
     const required = requiredPostingFields;
     // Validate the resulting row inside the write, including concurrent edits.
     const validation = target === "open"
@@ -205,9 +217,10 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     throw new JobPostingError("validation", publicationErrors(candidate));
   }
 
-  async function create(fields: Partial<JobPostingFields>, publish: boolean, options?: PostingSubmitOptions): Promise<JobPosting> {
+  async function create(typed: Partial<JobPostingFields>, publish: boolean, options?: PostingSubmitOptions): Promise<JobPosting> {
     const staff = await authorize();
     const templateName = templateNameFor(options);
+    const { fields, workplaceId } = await withWorkplace(null, typed);
     if (publish) {
       const errors = publicationErrors(fields);
       for (const validate of [() => validatePostingOpenings(fields), () => validateSalary(fields, JobPostingError)]) {
@@ -224,14 +237,14 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     const { rows } = await salaryMutation<JobPosting>(db, staff, publish ? "job_posting.published" : "job_posting.created",
       `INSERT INTO public.job_postings
         (id, title, department, employment_type, location, description, requirements,
-         required_documents, screening_criteria, openings, salary_from, salary_to, work_schedule, deadline, status, first_published_at, responsibilities, benefits)
-       SELECT $1,$2,$3,$4,$5,$6,$7,${normalisedDocuments("$8::jsonb")},$9::jsonb,$10,$11,$12,$13,$14,$15,CASE WHEN $15 = 'open' THEN clock_timestamp() END,$16::jsonb,$17::jsonb
+         required_documents, screening_criteria, openings, salary_from, salary_to, work_schedule, deadline, status, first_published_at, responsibilities, benefits, workplace_id)
+       SELECT $1,$2,$3,$4,$5,$6,$7,${normalisedDocuments("$8::jsonb")},$9::jsonb,$10,$11,$12,$13,$14,$15,CASE WHEN $15 = 'open' THEN clock_timestamp() END,$16::jsonb,$17::jsonb,$18::integer
        WHERE $15 = 'draft' OR $14::timestamptz > clock_timestamp() RETURNING ${columns}`,
       [randomUUID(), fields.title ?? "", fields.department ?? "", fields.employmentType ?? "",
         fields.location ?? "", fields.description ?? "", fields.requirements ?? "",
         JSON.stringify(fields.requiredDocuments ?? []), JSON.stringify(fields.screeningCriteria ?? []),
         fields.openings ?? null, fields.salaryFrom ?? null, fields.salaryTo ?? null, fields.workSchedule ?? null, fields.deadline ?? null, publish ? "open" : "draft",
-        JSON.stringify(fields.responsibilities ?? []), JSON.stringify(fields.benefits ?? [])], templateName,
+        JSON.stringify(fields.responsibilities ?? []), JSON.stringify(fields.benefits ?? []), workplaceId ?? null], templateName,
     );
     if (!rows[0]) throw new JobPostingError("validation", { deadline: "deadline must be a valid future date" });
     return rows[0];
@@ -248,11 +261,12 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
     },
     saveDraft: (fields: Partial<JobPostingFields>, options?: PostingSubmitOptions) => create(fields, false, options),
     createAndPublish: (fields: Partial<JobPostingFields>, options?: PostingSubmitOptions) => create(fields, true, options),
-    async editDraft(id: string, fields: Partial<JobPostingFields>, options?: PostingSubmitOptions): Promise<JobPosting> {
+    async editDraft(id: string, typed: Partial<JobPostingFields>, options?: PostingSubmitOptions): Promise<JobPosting> {
       const staff = await authorize();
       const templateName = templateNameFor(options);
-      validatePostingOpenings(fields);
-      validateSalary(fields, JobPostingError);
+      validatePostingOpenings(typed);
+      validateSalary(typed, JobPostingError);
+      const { fields, workplaceId } = await withWorkplace(id, typed);
       const names = postingFieldColumns;
       const values: unknown[] = [id];
       const updates: string[] = [`required_documents = ${normalisedDocuments("required_documents")}`];
@@ -264,6 +278,7 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
         if (field === "requiredDocuments") updates[0] = `required_documents = ${normalisedDocuments(expression)}`;
         else updates.push(`${names[field]} = ${expression}`);
       }
+      if (workplaceId !== undefined) { values.push(workplaceId); updates.push(`workplace_id = $${values.length}::integer`); }
       const updatedAt = values.length > 1 ? "clock_timestamp()"
         : `CASE WHEN required_documents IS DISTINCT FROM ${normalisedDocuments("required_documents")}
            THEN clock_timestamp() ELSE updated_at END`;
@@ -272,6 +287,11 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
       const { rows } = await salaryMutation<JobPosting>(db, staff, "job_posting.updated", sql, values, templateName);
       if (!rows[0]) await draftMissing(id);
       return rows[0];
+    },
+    /** The open workplaces a Location can be, POS stores and bazaars first. Needs only the Job Postings Module. */
+    async workplaceNames(): Promise<string[]> {
+      await authorize();
+      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active ORDER BY source DESC, lower(name)`)).rows.map((row) => row.name);
     },
     async deleteDraft(id: string): Promise<void> {
       await authorize();
@@ -375,9 +395,10 @@ export function jobTemplatesFor(sessionHandle: string | undefined, db: PostingDa
       const { rows } = await salaryMutation<JobPosting>(db, staff, "job_posting.created",
         `INSERT INTO public.job_postings
           (id, title, department, employment_type, location, description, requirements,
-           required_documents, screening_criteria, openings, salary_from, salary_to, work_schedule, responsibilities, benefits, deadline, status)
+           required_documents, screening_criteria, openings, salary_from, salary_to, work_schedule, responsibilities, benefits, deadline, status, workplace_id)
          SELECT $2, title, department, employment_type, location, description, requirements,
-           ${normalisedDocuments("required_documents")}, screening_criteria, openings, salary_from, salary_to, work_schedule, responsibilities, benefits, NULL, 'draft'
+           ${normalisedDocuments("required_documents")}, screening_criteria, openings, salary_from, salary_to, work_schedule, responsibilities, benefits, NULL, 'draft',
+           (SELECT w.id FROM public.hrms_workplaces w WHERE lower(btrim(w.name)) = lower(btrim(job_templates.location)))
          FROM public.job_templates WHERE id = $1 RETURNING ${columns}`, [id, randomUUID()],
       );
       if (!rows[0]) throw new JobTemplateError("not-found");

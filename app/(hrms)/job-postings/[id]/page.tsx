@@ -33,10 +33,12 @@ export default async function Page({
 }: PageProps<"/job-postings/[id]">) {
   await requireModule("Job Postings");
   const { id } = await params;
-  const posting = await (await postingsForRequest()).read(id);
+  const postings = await postingsForRequest();
+  const posting = await postings.read(id);
 
   if (!posting) notFound();
   const roles = await (await rolesForRequest()).list();
+  const workplaces = await postings.workplaceNames();
   const footer = editFooter(posting.status);
   const actions = statusActions(posting.status);
 
@@ -86,6 +88,7 @@ export default async function Page({
       <JobPostingForm
         posting={posting}
         roles={roles}
+        workplaces={workplaces}
         addRole={addJobRole}
         action={
           footer.saveAsDraft
