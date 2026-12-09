@@ -9,6 +9,8 @@ const actions = vi.hoisted(() => ({ previewPosSales: vi.fn(), confirmPosImport: 
 vi.mock("@/app/(hrms)/performance/actions", () => actions);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
+const router = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const AT = "2026-11-22T07:10:00Z"; // 3:10 PM in Manila
 const PREVIEW: ImportPreview = {
@@ -136,6 +138,8 @@ describe("Import POS sales: reading and Preview", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(actions.confirmPosImport).toHaveBeenCalledTimes(1);
     expect(toast.success).toHaveBeenCalledWith("POS sales imported");
+    // The dashboard shows the new sales at once, with no manual page refresh.
+    expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 });
 

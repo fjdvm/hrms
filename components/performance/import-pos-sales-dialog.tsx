@@ -2,6 +2,7 @@
 
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
 import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ const PRIMARY = "h-auto gap-[6px] rounded-lg bg-[#5b2a86] px-[14px] py-[9px] sha
  */
 export function ImportPosSalesDialog({ goLiveDate, today, variant = "outline" }: { goLiveDate: string | null; today: string; variant?: "outline" | "primary" }) {
   const [open, setOpen] = useState(false);
+  const router = useRouter();
   const [stage, setStage] = useState<Stage>({ name: "ready" });
   const [saving, startSaving] = useTrackedTransition();
   // A read that was cancelled or closed finishes on its own, and its answer is dropped.
@@ -64,7 +66,7 @@ export function ImportPosSalesDialog({ goLiveDate, today, variant = "outline" }:
     startSaving(async () => {
       const result = await confirmPosImport();
       // A saved import is reported even if the dialog was closed meanwhile; a failure is shown only while the dialog is still waiting for it.
-      if (result.ok && "saved" in result) { toast.success("POS sales imported"); change(false); return; }
+      if (result.ok && "saved" in result) { toast.success("POS sales imported"); change(false); router.refresh(); return; }
       settle(token, result);
     });
   };

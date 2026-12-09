@@ -220,7 +220,8 @@ export async function previewPosSales(): Promise<PosImportResult> {
 /** Reads the POS again and saves it, in one transaction. Only the Confirm import button calls this. */
 export async function confirmPosImport(): Promise<PosImportResult> {
   const result = await runPosImport(async (performance) => ({ saved: await performance.importPosSales() }));
-  if (result.ok) for (const path of PERIOD_PATHS) revalidatePath(path);
+  // Everything under Performance shows the imported sales (the dashboard, Top sales, each evaluation), so the whole section is refreshed.
+  if (result.ok && "saved" in result) revalidatePath("/performance", "layout");
   return result;
 }
 
