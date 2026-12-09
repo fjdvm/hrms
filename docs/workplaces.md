@@ -67,6 +67,30 @@ The POS does not retry on its own. A missed call is fixed by the next Sync branc
 | A POS branch has the same name as an HRMS workplace. Rename the HRMS one. | A name clash, as with the 409 above. |
 | The POS is not set up for HRMS yet. | `POS_API_URL` or `POS_HRMS_SERVICE_KEY` is not set. |
 
+## Staff reassignments from the POS
+
+When a staff member is assigned to another store or bazaar in the POS, the POS calls `POST /api/pos/staff/reassigned` with the same key. HRMS then moves the linked Employee to that workplace (ADR 0012). The code is in `lib/workplaces/pos-staff-move.ts` and `app/api/pos/staff/reassigned/route.ts`.
+
+```json
+{ "sentAt": "2026-12-09T06:30:00Z", "portalUserId": "8b1f…", "branchId": 5, "previousBranchId": 2, "assignedAt": "2026-12-09T06:30:00Z" }
+```
+
+- HRMS finds the Employee through the account's active POS account link, and the workplace by `pos_branch_id`.
+- It writes `workplace_id` and the Branch text together as the actor **POS**. The employment history then shows "Changed branch" by POS, effective the Manila day of `assignedAt`.
+- Every outcome is a `200 { "outcome": … }`, so the POS counts the call as delivered:
+
+| `outcome` | What happened | What HR does |
+| --- | --- | --- |
+| `moved` | The Employee now works at the new workplace. | Nothing. |
+| `unchanged` | They were already there. | Nothing. |
+| `not-linked` | No Employee holds this POS account. | Link the account under POS account links. The next reassignment then applies. |
+| `unknown-workplace` | HRMS has no workplace for the branch. | Ask the POS admin to click Sync branches and assign again, or open Workplaces. |
+| `closed-workplace` | The workplace is closed in HRMS. | Nothing changes. Check the branch with the POS team. |
+| `not-working` | The Employee has resigned, been terminated or is AWOL. | Nothing changes. |
+
+- It answers `401` for a missing or wrong key, `400` for a body that fails validation (a missing or extra field, an id that is not a positive whole number, an empty Portal user id, or a time that is not a date), and `503` when the database fails.
+- The POS doesn't send a call for an assignment to the Commissary, for re-saving the same branch, or for removing an assignment. It doesn't retry. **Sales at a different branch** in Needs attention still catches a missed move.
+
 ## The settings
 
 | Variable | Meaning | Secret |
@@ -106,8 +130,10 @@ Remove `POS_SYNC_KEY` and redeploy, and every change call gets a 401. Alternativ
 - [ ] Reopen it. It is back in the dropdowns, and the Needs attention item clears.
 - [ ] Toggle "Allow multiple employees" in the POS. The POS shows `X-Hrms-Sync: skipped`, and HRMS receives nothing.
 - [ ] Use a wrong key. The POS save still succeeds and the admin sees "HRMS sync failed". After the key is fixed, Sync branches succeeds.
+- [ ] Assign a cashier whose POS account is linked to another store in the POS. The POS shows `X-Hrms-Outcome: moved`, and the Employee's Branch changes, with an employment-history entry by POS.
+- [ ] Assign a cashier whose POS account isn't linked. The POS shows `X-Hrms-Outcome: not-linked`, and nothing changes in HRMS.
 - [ ] Draft Offer: change its workplace (audited as `offer.workplace_changed`), then send it. The workplace is then locked, and the job posting is unchanged.
 
 ## Not built yet
 
-The **Transfer** (HR records a new workplace with an effective date, and the Portal account follows) and any automatic update when a cashier is reassigned in the POS. See the last section of ADR 0011. Until then, "Sales at a different branch" in Needs attention is how HR finds out, and HR changes the Branch on the Employee.
+The **Transfer** (HR records a new workplace with an effective date, and the Portal account follows). See the last section of ADR 0011. A POS reassignment moves the Employee in HRMS (ADR 0012), but it doesn't move the Portal account.

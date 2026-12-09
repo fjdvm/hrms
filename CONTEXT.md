@@ -241,7 +241,10 @@ _Avoid_: Total Employee trend
 A kind of Widget, owned by Employee Information, that shows how the company's current Employees (Onboarding, Probationary and Regular) split across Branches, from the Branch on each Employee record; its slices add up to Total Employee. Formerly called Department Distribution.
 
 **Workplace**:
-A place people work: a POS store or bazaar (mirrored from the POS, read-only in HRMS) or an HRMS-managed site such as the main kitchen or an office. An Employee, an Offer and a job posting each point at one Workplace; the Branch or Location text beside it holds its current name. HRMS owns the Employee's current Workplace; the POS owns the list of stores and bazaars. A Workplace is closed, never deleted, and a closed one is not offered in a dropdown. See ADR 0011.
+A place people work: a POS store or bazaar (mirrored from the POS, read-only in HRMS) or an HRMS-managed site such as the main kitchen or an office. An Employee, an Offer and a job posting each point at one Workplace; the Branch or Location text beside it holds its current name. HRMS owns the Employee's current Workplace, except that a POS reassignment to a store or bazaar moves the linked Employee there (ADR 0012); the POS owns the list of stores and bazaars. A Workplace is closed, never deleted, and a closed one is not offered in a dropdown. See ADR 0011.
+
+**POS reassignment**:
+A staff member assigned to another store or bazaar in the POS. The POS tells HRMS straight away, and HRMS moves the Employee linked to that POS account to the matching Workplace, with an employment-history entry by POS. Nothing changes when the account is not linked, the Workplace is unknown or closed, or the Employee has left. See ADR 0012.
 
 **Link existing records**:
 The panel on the Workplaces screen that attaches a Workplace to records whose Branch or Location was typed as text before Workplaces existed. HR confirms the suggested Workplace, picks another, creates an HRMS site, or skips. It changes neither the text nor the employment history, and it is not a transfer.
