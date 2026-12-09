@@ -47,6 +47,8 @@ type Props = {
   /** The Job title is a dropdown of these roles with "Add a new role…"; without them it is a plain text field. */
   roles?: string[];
   addRole?: (name: string) => Promise<AddRoleResult>;
+  /** The open workplaces Location can be; Location is a dropdown of these. Without them it stays a plain text field. */
+  workplaces?: string[];
 };
 
 const noAction = async (): Promise<FormState> => ({});
@@ -247,6 +249,7 @@ export function JobPostingForm({
   canDraftWithAi,
   roles,
   addRole,
+  workplaces,
 }: Props) {
   // Choosing a template refills the fields below; the deadline stays as it was.
   const [deadline, setDeadline] = useState(posting?.deadline ?? null);
@@ -333,14 +336,28 @@ export function JobPostingForm({
                   />
                 </Field>
                 <Field name="location" label="Location" required error={errors.location}>
-                  <Input
-                    id="location"
-                    name="location"
-                    {...invalid("location")}
-                    placeholder="e.g. Main kitchen · Antipolo"
-                    className={controlClass}
-                    defaultValue={values?.location}
-                  />
+                  {workplaces ? (
+                    <select
+                      id="location"
+                      name="location"
+                      {...invalid("location")}
+                      className={cn(controlClass, "w-full bg-white")}
+                      defaultValue={values?.location ?? ""}
+                    >
+                      <option value="">Select a workplace</option>
+                      {values?.location && !workplaces.includes(values.location) && <option value={values.location}>{values.location} (not a listed workplace)</option>}
+                      {workplaces.map((name) => <option key={name} value={name}>{name}</option>)}
+                    </select>
+                  ) : (
+                    <Input
+                      id="location"
+                      name="location"
+                      {...invalid("location")}
+                      placeholder="e.g. Main kitchen · Antipolo"
+                      className={controlClass}
+                      defaultValue={values?.location}
+                    />
+                  )}
                 </Field>
               </div>
               <Field name="employmentType" label="Employment type" required error={errors.employmentType}>

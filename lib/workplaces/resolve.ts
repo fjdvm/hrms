@@ -16,3 +16,21 @@ export async function resolveEmployeeWorkplace(db: AuditDatabase, employeeId: nu
   if (row.id === null || row.name === null) return row.branch.trim().toLowerCase() === typed.trim().toLowerCase() ? { name: row.branch, workplaceId: null } : null;
   return row.isActive || row.current ? { name: row.name, workplaceId: row.id } : null;
 }
+
+/**
+ * The same rule for a job posting's Location. An empty Location is a draft not filled in yet. A name that is a workplace is saved with its id and
+ * canonical spelling; a closed workplace is refused unless the posting already has it; an unknown name is refused unless it is the very text the
+ * posting already holds. Returns null for a name HRMS cannot accept. `postingId` is null for a posting not saved yet.
+ */
+export async function resolvePostingWorkplace(db: AuditDatabase, postingId: string | null, typed: string): Promise<ResolvedWorkplace | null> {
+  if (!typed.trim()) return { name: "", workplaceId: null };
+  const { rows } = await db.query<{ id: number | null; name: string | null; isActive: boolean | null; current: boolean; held: string | null }>(
+    `SELECT w.id, w.name, w.is_active AS "isActive",
+            COALESCE(w.id = (SELECT p.workplace_id FROM public.job_postings p WHERE p.id::text = $1), false) AS current,
+            (SELECT p.location FROM public.job_postings p WHERE p.id::text = $1) AS held
+     FROM (SELECT 1) one LEFT JOIN public.hrms_workplaces w ON lower(btrim(w.name)) = lower(btrim($2))`, [postingId, typed]);
+  const row = rows[0];
+  if (!row) return null;
+  if (row.id === null || row.name === null) return row.held !== null && row.held.trim().toLowerCase() === typed.trim().toLowerCase() ? { name: row.held, workplaceId: null } : null;
+  return row.isActive || row.current ? { name: row.name, workplaceId: row.id } : null;
+}

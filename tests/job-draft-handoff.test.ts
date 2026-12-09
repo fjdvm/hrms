@@ -24,6 +24,7 @@ beforeEach(async () => {
   await db.exec(`CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text NOT NULL, email text NOT NULL UNIQUE, job_alerts_opt_in boolean)`);
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
+  await db.exec(await readFile(new URL("./fixtures/workplaces-minimal.sql", import.meta.url), "utf8"));
   await db.exec(`CREATE SCHEMA IF NOT EXISTS neon_auth; CREATE TABLE IF NOT EXISTS neon_auth."user" (id text PRIMARY KEY, email text, "emailVerified" boolean);`);
   const portal = new FakePortal();
   handle = portal.signIn(ada, ["Job Postings"]);
