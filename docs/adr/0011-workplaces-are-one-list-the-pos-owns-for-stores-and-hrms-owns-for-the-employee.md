@@ -17,3 +17,4 @@ Who owns what:
 - Audit events carry ids and counts only, never a workplace name.
 - Not built yet: the **Transfer** (HR records a new workplace and effective date, with a push to the Portal so the account follows), which needs a new Portal call agreed with the Portal developer. The POS's proposal to update HRMS automatically when a cashier is reassigned in the POS conflicts with HRMS owning the current workplace and is to be settled with the POS before it is built.
 - The change call is authenticated with `POS_SYNC_KEY` (equal to the POS's `HRMS_API_KEY`). Without it the call is refused and the screen's read of the POS list still works.
+- Setup, key rotation and the joint test checklist are in `docs/workplaces.md`.
