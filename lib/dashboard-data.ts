@@ -1,7 +1,7 @@
 import { countPendingCutOffs } from "./access-cutoff-read";
 import { countActiveNotices } from "./portal-access-notice";
 import { countHoldsEnding } from "./retention/holds-read";
-import { countClosedWorkplaceUse } from "./workplaces/attention";
+import { countClosedWorkplaceUse, countSalesAtOtherBranch } from "./workplaces/attention";
 import { readAiConfig } from "./ai/config";
 import { readAiBudgetUse } from "./ai/budget-use";
 import { database, type Database } from "./database";
@@ -93,6 +93,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
   const suspended = await countActiveNotices(db);
   const holdsEnding = await countHoldsEnding(db, manilaToday(now));
   const closedWorkplaces = await countClosedWorkplaceUse(db);
+  const salesElsewhere = await countSalesAtOtherBranch(db, manilaToday(now));
   const aiBudget = await readAiBudgetUse(db, readAiConfig().budget, now);
   const [review, schedule, results, pastReply, missing] = await Promise.all([
     db.query<{ count: number; oldest: string | null }>(
@@ -139,6 +140,7 @@ export async function needsAttentionSummary(now: Date, db: Database = database):
     ...(suspended > 0 ? { portalSuspended: suspended } : {}),
     ...(holdsEnding.employee + holdsEnding.applicant > 0 ? { holdsEnding } : {}),
     ...(closedWorkplaces.employees + closedWorkplaces.offers + closedWorkplaces.postings > 0 ? { closedWorkplaces } : {}),
+    ...(salesElsewhere > 0 ? { salesElsewhere } : {}),
     ...(aiBudget ? { aiBudget } : {}),
   };
 }

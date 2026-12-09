@@ -45,3 +45,18 @@ it("adds nothing once the workplace is open again", async () => {
   await db.exec(`UPDATE hrms_workplaces SET is_active = true`);
   expect(await view(["/applicants", "/offers", "/employee-information", "/job-postings"])).toEqual([]);
 });
+
+it("flags a working Employee whose latest POS sale was at another branch, and clears when sales return to their workplace", async () => {
+  await db.exec(`INSERT INTO hrms_workplaces (name, source, pos_branch_id, pos_branch_type) VALUES ('Store A', 'pos', 5, 'Store'), ('Store B', 'pos', 6, 'Store');
+    UPDATE hrms_employees SET workplace_id = (SELECT id FROM hrms_workplaces WHERE name = 'Store A') WHERE employee_number = 'BR-EMP-0003';
+    INSERT INTO hrms_pos_account_links (portal_user_id, employee_id, linked_by_id, linked_by_name) VALUES ('u-3', (SELECT id FROM hrms_employees WHERE employee_number = 'BR-EMP-0003'), 'u', 'U');
+    INSERT INTO hrms_pos_imports (range_from, range_to, days, orders, net_sales, unlinked_accounts, imported_by_id, imported_by_name, imported_at) VALUES ('2026-11-20', '2026-12-05', 0, 0, 0, 0, 'u', 'U', '2026-12-06T01:00:00Z')`);
+  const sell = (location: number, date: string) => db.query(`INSERT INTO hrms_pos_sales_daily VALUES ('u-3', $1, $2, 1, 100, 0, 100, (SELECT max(id) FROM hrms_pos_imports))`, [location, date]);
+  await sell(5, "2026-12-01"); await sell(6, "2026-12-04");
+  const flag = async () => (await view(["/employee-information"])).filter((row) => row.id === "workplace-sales").map((row) => [row.count, row.href]);
+  expect(await flag()).toEqual([[1, "/employee-information"]]);
+  await sell(5, "2026-12-05");
+  expect(await flag()).toEqual([]);
+  await db.exec(`DELETE FROM hrms_pos_sales_daily WHERE location_id = 5; UPDATE hrms_pos_sales_daily SET business_date = '2026-10-01'`);
+  expect(await flag()).toEqual([]);
+});

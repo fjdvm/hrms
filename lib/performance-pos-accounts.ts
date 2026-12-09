@@ -27,7 +27,8 @@ export function posAccountsModule(db: Database, now: () => Date, deps: { links: 
   async function needingLink(): Promise<PosAccountNeedingLink[]> {
     const { rows } = await db.query<{ portalUserId: string; staffNumber: number | null; branch: string | null; orders: number; netSales: number; from: string; to: string }>(`
       SELECT d.portal_user_id AS "portalUserId", a.staff_number AS "staffNumber",
-        (SELECT coalesce(l.hrms_branch, l.name) FROM public.hrms_pos_sales_daily d2 JOIN public.hrms_pos_locations l ON l.pos_location_id = d2.location_id
+        (SELECT coalesce(w.name, l.hrms_branch, l.name) FROM public.hrms_pos_sales_daily d2 JOIN public.hrms_pos_locations l ON l.pos_location_id = d2.location_id
+          LEFT JOIN public.hrms_workplaces w ON w.pos_branch_id = l.pos_location_id
           WHERE d2.portal_user_id = d.portal_user_id GROUP BY 1 ORDER BY sum(d2.net_sales) DESC, 1 LIMIT 1) AS branch,
         sum(d.orders)::int AS orders, sum(d.net_sales)::float8 AS "netSales", min(d.business_date)::text AS "from", max(d.business_date)::text AS "to"
       FROM public.hrms_pos_sales_daily d LEFT JOIN public.hrms_pos_accounts a ON a.portal_user_id = d.portal_user_id

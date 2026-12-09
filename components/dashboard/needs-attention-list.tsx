@@ -15,6 +15,7 @@ const ICON: Record<NeedsAttentionRow["id"], LucideIcon> = {
   "workplace-employees": Building2,
   "workplace-offers": Building2,
   "workplace-postings": Building2,
+  "workplace-sales": Building2,
   "ai-budget-warning": Sparkles,
   "ai-budget-paused": Sparkles,
 };
@@ -33,6 +34,7 @@ const COUNT_COLOR: Record<NeedsAttentionRow["id"], string> = {
   "workplace-employees": "text-[#8a5a00]",
   "workplace-offers": "text-[#8a5a00]",
   "workplace-postings": "text-[#8a5a00]",
+  "workplace-sales": "text-[#8a5a00]",
   "ai-budget-warning": "text-[#8a5a00]",
   "ai-budget-paused": "text-destructive",
 };
