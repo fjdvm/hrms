@@ -19,6 +19,7 @@ import { DeleteDraftButton } from "./delete-draft-button";
 import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
 import { RoleSelect } from "./role-select";
+import { isPosRole } from "@/lib/pos-roles";
 import type { AddRoleResult } from "@/lib/job-roles-store";
 import { TemplatePicker } from "./template-picker";
 
@@ -47,7 +48,8 @@ type Props = {
   /** The Job title is a dropdown of these roles with "Add a new role…"; without them it is a plain text field. */
   roles?: string[];
   addRole?: (name: string) => Promise<AddRoleResult>;
-  /** The open workplaces Location can be; Location is a dropdown of these. Without them it stays a plain text field. */
+  /** The open POS branches a POS role's Location can be; for a POS role (Cashier, POS Manager, General Manager) Location is a dropdown of these.
+   * Any other role, or a form without them, keeps Location a plain text field. */
   workplaces?: string[];
 };
 
@@ -336,7 +338,7 @@ export function JobPostingForm({
                   />
                 </Field>
                 <Field name="location" label="Location" required error={errors.location}>
-                  {workplaces ? (
+                  {workplaces && isPosRole(title) ? (
                     <select
                       id="location"
                       name="location"
@@ -344,8 +346,8 @@ export function JobPostingForm({
                       className={cn(controlClass, "w-full bg-white")}
                       defaultValue={values?.location ?? ""}
                     >
-                      <option value="">Select a workplace</option>
-                      {values?.location && !workplaces.includes(values.location) && <option value={values.location}>{values.location} (not a listed workplace)</option>}
+                      <option value="">Select a POS branch</option>
+                      {values?.location && !workplaces.includes(values.location) && <option value={values.location}>{values.location} (not a POS branch)</option>}
                       {workplaces.map((name) => <option key={name} value={name}>{name}</option>)}
                     </select>
                   ) : (

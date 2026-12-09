@@ -122,3 +122,24 @@ describe("Job title role dropdown", () => {
     expect(screen.getByRole("textbox", { name: /job title/i })).toBeTruthy();
   });
 });
+
+describe("Location by role", () => {
+  const location = () => document.querySelector('[name="location"]') as HTMLElement;
+
+  it("is a POS branch dropdown only for a POS role, and free text for any other role", async () => {
+    renderForm({ workplaces: ["Antipolo Store Branch", "Cainta Bazaar"] });
+    expect(location().tagName).toBe("INPUT");
+    await open();
+    await userEvent.click(screen.getByRole("option", { name: "Cashier" }));
+    expect(location().tagName).toBe("SELECT");
+    expect([...(location() as HTMLSelectElement).options].map((option) => option.textContent)).toEqual(["Select a POS branch", "Antipolo Store Branch", "Cainta Bazaar"]);
+    await open();
+    await userEvent.click(screen.getByRole("option", { name: "Head Cook" }));
+    expect(location().tagName).toBe("INPUT");
+    await userEvent.type(location(), "Commissary, Cainta");
+    expect((location() as HTMLInputElement).value).toBe("Commissary, Cainta");
+    await open();
+    await userEvent.click(screen.getByRole("option", { name: "General Manager" }));
+    expect(location().tagName).toBe("SELECT");
+  });
+});

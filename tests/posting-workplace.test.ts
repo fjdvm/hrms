@@ -31,33 +31,45 @@ beforeEach(async () => {
 });
 afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
-it("saves the workplace's canonical name and id, and offers only open workplaces to a Staff member with just the Job Postings Module", async () => {
+it("offers only open POS branches, and saves a POS role's branch with its canonical name and id", async () => {
   const postings = jobPostingsFor(handle, db);
-  expect(await postings.workplaceNames()).toEqual(["Antipolo Store Branch", "Main Kitchen"]);
+  expect(await postings.workplaceNames()).toEqual(["Antipolo Store Branch"]);
   const saved = await postings.saveDraft({ title: "Cashier", location: "  antipolo store BRANCH " });
   expect(saved.location).toBe("Antipolo Store Branch");
   expect(await rows(`SELECT w.name FROM job_postings p JOIN hrms_workplaces w ON w.id = p.workplace_id`)).toEqual([{ name: "Antipolo Store Branch" }]);
-  const moved = await postings.editDraft(saved.id, { location: "Main Kitchen" });
-  expect(moved.location).toBe("Main Kitchen");
-  expect(await rows(`SELECT w.name FROM job_postings p JOIN hrms_workplaces w ON w.id = p.workplace_id`)).toEqual([{ name: "Main Kitchen" }]);
 });
 
-it("refuses a place that is not a workplace or is closed, but lets a posting keep the text it already holds", async () => {
+it("refuses a POS role a place that is not a POS branch, but lets a posting keep the text it already holds", async () => {
   const postings = jobPostingsFor(handle, db);
-  expect(await refusal(postings.saveDraft({ title: "Cashier", location: "Somewhere else" }))).toMatch(/Choose a workplace/);
-  expect(await refusal(postings.saveDraft({ title: "Cashier", location: "Old Stall" }))).toMatch(/Choose a workplace/);
-  const legacy = (await postings.saveDraft({ title: "Baker", location: "Main Kitchen" })).id;
-  await db.exec(`UPDATE job_postings SET location = 'Taytay stall', workplace_id = NULL WHERE id = '${legacy}'`);
-  expect((await postings.editDraft(legacy, { title: "Head baker", location: "Taytay stall" })).location).toBe("Taytay stall");
-  expect(await refusal(postings.editDraft(legacy, { location: "Another stall" }))).toMatch(/Choose a workplace/);
+  for (const title of ["Cashier", " pos  manager ", "General Manager"]) {
+    expect(await refusal(postings.saveDraft({ title, location: "Somewhere else" }))).toMatch(/POS branch/);
+    expect(await refusal(postings.saveDraft({ title, location: "Main Kitchen" }))).toMatch(/POS branch/);
+  }
+  const saved = await postings.saveDraft({ title: "Cashier", location: "Antipolo Store Branch" });
+  expect(await refusal(postings.editDraft(saved.id, { location: "Main Kitchen" }))).toMatch(/POS branch/);
+  await db.exec(`UPDATE job_postings SET location = 'Taytay stall', workplace_id = NULL WHERE id = '${saved.id}'`);
+  expect((await postings.editDraft(saved.id, { title: "Cashier", location: "Taytay stall" })).location).toBe("Taytay stall");
+});
+
+it("takes any other role's Location as free text, linking it to a workplace only when it names an open one", async () => {
+  const postings = jobPostingsFor(handle, db);
+  const typed = await postings.saveDraft({ title: "Head Cook", location: "  Commissary, Cainta " });
+  expect(typed.location).toBe("Commissary, Cainta");
+  expect(await rows(`SELECT workplace_id FROM job_postings WHERE id = '${typed.id}'`)).toEqual([{ workplace_id: null }]);
+  const kitchen = await postings.saveDraft({ title: "Baker", location: "main kitchen" });
+  expect(kitchen.location).toBe("Main Kitchen");
+  expect((await postings.saveDraft({ title: "Baker", location: "Old Stall" })).location).toBe("Old Stall");
+  const moved = await postings.editDraft(kitchen.id, { location: "Taytay stall" });
+  expect(moved.location).toBe("Taytay stall");
+  expect(await rows(`SELECT workplace_id FROM job_postings WHERE id = '${kitchen.id}'`)).toEqual([{ workplace_id: null }]);
 });
 
 it("keeps a posting on a workplace that closed, and a draft started from a template picks up its workplace", async () => {
   const postings = jobPostingsFor(handle, db);
-  const saved = await postings.saveDraft({ title: "Cashier", location: "Main Kitchen" });
-  await db.exec(`UPDATE hrms_workplaces SET is_active = false WHERE name = 'Main Kitchen'`);
-  expect((await postings.editDraft(saved.id, { title: "Senior cashier", location: "Main Kitchen" })).location).toBe("Main Kitchen");
-  await db.exec(`UPDATE hrms_workplaces SET is_active = true WHERE name = 'Main Kitchen'`);
+  const saved = await postings.saveDraft({ title: "Cashier", location: "Antipolo Store Branch" });
+  await db.exec(`UPDATE hrms_workplaces SET is_active = false WHERE name = 'Antipolo Store Branch'`);
+  expect((await postings.editDraft(saved.id, { title: "Cashier", location: "Antipolo Store Branch" })).location).toBe("Antipolo Store Branch");
+  expect(await rows(`SELECT workplace_id IS NOT NULL AS linked FROM job_postings WHERE id = '${saved.id}'`)).toEqual([{ linked: true }]);
   const template = await jobTemplatesFor(handle, db).create({ title: "Cook", location: "Main Kitchen" });
   const started = await jobTemplatesFor(handle, db).startPosting(template.id);
   expect(await rows(`SELECT workplace_id IS NOT NULL AS linked FROM job_postings WHERE id = '${started.id}'`)).toEqual([{ linked: true }]);

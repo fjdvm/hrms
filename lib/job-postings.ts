@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
 import { resolvePostingWorkplace } from "./workplaces/resolve";
+import { isPosRole } from "./pos-roles";
 
 export type PostingSubmitOptions = { saveAsTemplate?: { name?: string } };
 
@@ -158,11 +159,14 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
 
   const expire = () => closeExpiredJobPostings(db);
 
-  /** Location is a workplace: the typed name becomes the workplace's canonical name and its id is saved beside it. An undefined id means Location is not being changed. */
+  /** A POS role's Location is a POS workplace; any other role's is free text, linked to a workplace only when it names one. The typed name becomes the
+   * workplace's canonical name and its id is saved beside it. An undefined id means Location is not being changed. */
   async function withWorkplace(postingId: string | null, fields: Partial<JobPostingFields>): Promise<{ fields: Partial<JobPostingFields>; workplaceId?: number | null }> {
     if (fields.location === undefined) return { fields };
-    const resolved = await resolvePostingWorkplace(db, postingId, fields.location);
-    if (!resolved) throw new JobPostingError("validation", { location: "Choose a workplace from the list. Add it on the Workplaces page first if it is missing." });
+    const title = fields.title ?? (postingId === null ? ""
+      : (await db.query<{ title: string }>(`SELECT title FROM public.job_postings WHERE id::text = $1`, [postingId])).rows[0]?.title ?? "");
+    const resolved = await resolvePostingWorkplace(db, postingId, fields.location, isPosRole(title));
+    if (!resolved) throw new JobPostingError("validation", { location: "Choose a POS branch from the list. POS roles work at a POS store or bazaar." });
     return { fields: { ...fields, location: resolved.name }, workplaceId: resolved.workplaceId };
   }
 
@@ -288,10 +292,10 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
       if (!rows[0]) await draftMissing(id);
       return rows[0];
     },
-    /** The open workplaces a Location can be, POS stores and bazaars first. Needs only the Job Postings Module. */
+    /** The open POS stores and bazaars a POS role's Location can be. Needs only the Job Postings Module. */
     async workplaceNames(): Promise<string[]> {
       await authorize();
-      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active ORDER BY source DESC, lower(name)`)).rows.map((row) => row.name);
+      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'pos' ORDER BY lower(name)`)).rows.map((row) => row.name);
     },
     async deleteDraft(id: string): Promise<void> {
       await authorize();
