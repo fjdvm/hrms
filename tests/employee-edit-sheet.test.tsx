@@ -67,14 +67,17 @@ describe("the no-shift warning", () => {
 describe("the fields", () => {
   it("says Not set in an empty Department", async () => {
     const dialog = await open(EMPLOYMENT);
-    expect(within(dialog).getByLabelText("Department").getAttribute("placeholder")).toBe("Not set");
+    const department = within(dialog).getByLabelText("Department") as HTMLSelectElement;
+    expect(department.tagName).toBe("SELECT");
+    expect(within(department).getByRole("option", { name: "Not set" })).toBeTruthy();
+    expect([...department.options].map((option) => option.text)).toEqual(["Not set", "Retail", "Production"]);
   });
 
   it("gives text and date fields one height, width and shape", async () => {
     const dialog = await open(WITH_SHIFT);
-    const fields = [/Position/, /Department/, /Branch/, /Employment type/, /Start date/, /Probation ends/, /Reports to/, "Effective date"]
+    const fields = [/Position/, /Branch/, /Employment type/, /Start date/, /Probation ends/, /Reports to/, "Effective date"]
       .map((label) => within(dialog).getByLabelText(label));
-    expect(fields).toHaveLength(8);
+    expect(fields).toHaveLength(7);
     for (const field of fields) has(field, "h-[40px]", "w-full", "min-w-0", "max-w-full", "appearance-none", "rounded-lg", "shadow-none");
     expect(within(dialog).queryByLabelText(/Work schedule/, { selector: "input[type=text]" })).toBeNull();
   });

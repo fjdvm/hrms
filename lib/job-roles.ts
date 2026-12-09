@@ -10,6 +10,9 @@ const ROLE_ERRORS = {
   excluded: "That role can't be used for a Job Posting.",
 };
 
+/** The company's default roles: always in the Role dropdowns. Other roles are listed only while a published Job Posting uses them. */
+export const DEFAULT_ROLES = ["General Manager", "CREOMS Manager", "IMS Manager", "HRMS Manager", "POS Manager", "Staff/Employee", "Cashier", "QA Officer", "Head Cook"];
+
 /** Admin, the CEO and any VP role are never offered as a Job title, whatever the list holds. */
 export function isExcludedRole(title: string): boolean {
   const key = matchKey(title);

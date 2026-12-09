@@ -39,7 +39,7 @@ describe("jobRolesFor", () => {
 
   beforeEach(async () => {
     db = new PGlite();
-    await db.exec(`CREATE TABLE public.job_postings (title text); CREATE TABLE public.job_templates (title text);`);
+    await db.exec(`CREATE TABLE public.job_postings (title text, status text DEFAULT 'open'); CREATE TABLE public.job_templates (title text);`);
     await db.exec(await readFile(new URL("../migrations/0072-job-roles.sql", import.meta.url), "utf8"));
     portal = new FakePortal();
     vi.stubGlobal("fetch", portalFetch(portal));
@@ -56,26 +56,28 @@ describe("jobRolesFor", () => {
     expect(await roles().list()).toEqual(SEEDED);
   });
 
-  it("adds the titles already in Job Templates and Job Postings, merged and without excluded roles", async () => {
-    await db.exec(`INSERT INTO public.job_postings VALUES ('cashier'), ('Barista'), ('CEO'), ('VP Sales');
+  it("adds only the titles of published postings, merged and without excluded roles", async () => {
+    await db.exec(`INSERT INTO public.job_postings VALUES ('cashier', 'open'), ('Barista', 'open'), ('CEO', 'open'), ('VP Sales', 'open'),
+      ('sfdsf', 'draft'), ('Old Role', 'closed'), ('Filled Role', 'filled');
       INSERT INTO public.job_templates VALUES ('  Barista '), ('Admin'), ('Baker'), ('');`);
     const list = await roles().list();
-    expect(list).toEqual([...SEEDED, "Barista", "Baker"].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
-    expect(list).not.toContain("CEO");
+    expect(list).toEqual([...SEEDED, "Barista"].sort((a, b) => a.localeCompare(b, "en", { sensitivity: "base" })));
+    for (const gone of ["CEO", "sfdsf", "Old Role", "Filled Role", "Baker"]) expect(list).not.toContain(gone);
     expect(list.filter((role) => role.toLowerCase() === "cashier")).toEqual(["Cashier"]);
   });
 
-  it("saves a valid new role, lists it next time, and returns it as typed (cleaned)", async () => {
+  it("saves a valid new role and returns it as typed (cleaned), but lists it only once a posting is published", async () => {
     const store = roles();
     expect(await store.add("  Production   Supervisor ")).toEqual({ ok: true, role: "Production Supervisor" });
+    expect(await store.list()).not.toContain("Production Supervisor");
+    await db.exec(`INSERT INTO public.job_postings VALUES ('Production Supervisor', 'open')`);
     expect(await store.list()).toContain("Production Supervisor");
   });
 
-  it("does not list a role twice when it is added again in another case, and returns the one already saved", async () => {
+  it("returns the role already saved when it is added again in another case", async () => {
     const store = roles();
     await store.add("Production Supervisor");
     expect(await store.add("production  supervisor")).toEqual({ ok: true, role: "Production Supervisor" });
-    expect((await store.list()).filter((role) => role.toLowerCase() === "production supervisor")).toHaveLength(1);
     const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM public.job_roles WHERE key = 'production supervisor'`);
     expect(rows[0].n).toBe(1);
   });

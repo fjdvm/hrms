@@ -162,7 +162,7 @@ describe("the preview", () => {
 describe("Use this draft", () => {
   it("fills only Summary, Responsibilities, Qualifications and Benefits, and keeps every other value as typed", async () => {
     renderForm({ posting: { id: "n", title: "Branch Cashier" } });
-    await userEvent.type(field("department"), "Retail");
+    await userEvent.selectOptions(field("department"), "Retail");
     await userEvent.type(field("location"), "Cainta branch");
     await userEvent.click(screen.getByLabelText("Part-time"));
     await userEvent.type(field("openings"), "3");
@@ -215,7 +215,7 @@ describe("Use this draft", () => {
       renderForm({ posting: { id: "n", title: "Branch Cashier" } });
       await userEvent.type(field("summary"), "My own summary");
       await userEvent.type(field("benefits"), "My own perk");
-      await userEvent.type(field("department"), "Retail");
+      await userEvent.selectOptions(field("department"), "Retail");
       await openAndGenerate();
       await useDraft();
     });
