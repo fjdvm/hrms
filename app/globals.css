@@ -155,6 +155,23 @@
   }
 }
 
+/*
+ * Every dropdown in HRMS shares one style: 16px text (it also stops iOS zooming into a field), taller rows, and a list that scrolls
+ * after about eight rows. Native selects scroll in the browser's own list, so this sets their text size and row height; the
+ * Radix Select in components/ui/select.tsx carries the same sizes. Unlayered on purpose, so it wins over a utility such as text-sm.
+ */
+select {
+  font-size: 16px;
+}
+select option {
+  font-size: 16px;
+  padding-block: 8px;
+}
+select[multiple] {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+
 body {
   background: var(--color-background);
   color: var(--color-foreground);
