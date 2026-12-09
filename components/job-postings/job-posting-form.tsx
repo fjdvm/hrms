@@ -19,6 +19,7 @@ import { DeleteDraftButton } from "./delete-draft-button";
 import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
 import { RoleSelect } from "./role-select";
+import { SitePicker } from "@/components/workplaces/site-picker";
 import { DEPARTMENTS } from "@/lib/departments";
 import { isPosRole } from "@/lib/pos-roles";
 import type { AddRoleResult } from "@/lib/job-roles-store";
@@ -52,6 +53,8 @@ type Props = {
   /** The open POS branches a POS role's Location can be; for a POS role (Cashier, POS Manager, General Manager) Location is a dropdown of these.
    * Any other role, or a form without them, keeps Location a plain text field. */
   workplaces?: string[];
+  /** The open HRMS workplaces a role that is not a POS role can be placed at. */
+  sites?: string[];
 };
 
 const noAction = async (): Promise<FormState> => ({});
@@ -253,6 +256,7 @@ export function JobPostingForm({
   roles,
   addRole,
   workplaces,
+  sites,
 }: Props) {
   // Choosing a template refills the fields below; the deadline stays as it was.
   const [deadline, setDeadline] = useState(posting?.deadline ?? null);
@@ -261,6 +265,7 @@ export function JobPostingForm({
   // Using an AI draft refills the four description fields through the same path as a template, after merging in what is on the form now.
   const formRef = useRef<HTMLFormElement>(null);
   const [title, setTitle] = useState(posting?.title ?? "");
+  const [location, setLocation] = useState(posting?.location ?? "");
   const [aiNote, setAiNote] = useState(false);
   const [templateChoice, setTemplateChoice] = useState<{ saveAsTemplate: boolean; templateName: string }>();
   const offerDrafter = Boolean(canDraftWithAi) && !readOnly && !published;
@@ -315,6 +320,7 @@ export function JobPostingForm({
                       onPick={(chosen) => {
                         setTitle(chosen.title);
                         setPicked((previous) => ({ template: chosen, count: (previous?.count ?? 0) + 1 }));
+                        setLocation(chosen.location ?? "");
                       }}
                     />
                   )}
@@ -355,13 +361,15 @@ export function JobPostingForm({
                       {workplaces.map((name) => <option key={name} value={name}>{name}</option>)}
                     </select>
                   ) : (
-                    <Input
+                    <SitePicker
                       id="location"
                       name="location"
-                      {...invalid("location")}
-                      placeholder="e.g. Main kitchen · Antipolo"
-                      className={controlClass}
-                      defaultValue={values?.location}
+                      value={location}
+                      onChange={setLocation}
+                      sites={sites ?? []}
+                      invalid={Boolean(errors.location)}
+                      selectClassName={cn(controlClass, "w-full border bg-white")}
+                      inputClassName={controlClass}
                     />
                   )}
                 </Field>

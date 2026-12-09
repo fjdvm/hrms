@@ -51,17 +51,20 @@ it("refuses a POS role a place that is not a POS branch, but lets a posting keep
   expect((await postings.editDraft(saved.id, { title: "Cashier", location: "Taytay stall" })).location).toBe("Taytay stall");
 });
 
-it("takes any other role's Location as free text, linking it to a workplace only when it names an open one", async () => {
+it("takes any other role's Location as a place: an open workplace links to it, a new name is added as an HRMS site (Custom)", async () => {
   const postings = jobPostingsFor(handle, db);
   const typed = await postings.saveDraft({ title: "Head Cook", location: "  Commissary, Cainta " });
   expect(typed.location).toBe("Commissary, Cainta");
-  expect(await rows(`SELECT workplace_id FROM job_postings WHERE id = '${typed.id}'`)).toEqual([{ workplace_id: null }]);
+  expect(await rows(`SELECT source, is_active FROM hrms_workplaces WHERE name = 'Commissary, Cainta'`)).toEqual([{ source: "hrms", is_active: true }]);
+  expect(await rows(`SELECT (workplace_id = (SELECT id FROM hrms_workplaces WHERE name = 'Commissary, Cainta')) AS linked FROM job_postings WHERE id = '${typed.id}'`)).toEqual([{ linked: true }]);
+  expect((await postings.siteNames())).toContain("Commissary, Cainta");
   const kitchen = await postings.saveDraft({ title: "Baker", location: "main kitchen" });
   expect(kitchen.location).toBe("Main Kitchen");
-  expect((await postings.saveDraft({ title: "Baker", location: "Old Stall" })).location).toBe("Old Stall");
+  expect(await refusal(postings.saveDraft({ title: "Baker", location: "Old Stall" }))).toMatch(/closed/);
   const moved = await postings.editDraft(kitchen.id, { location: "Taytay stall" });
   expect(moved.location).toBe("Taytay stall");
-  expect(await rows(`SELECT workplace_id FROM job_postings WHERE id = '${kitchen.id}'`)).toEqual([{ workplace_id: null }]);
+  expect(await rows(`SELECT w.name FROM job_postings p JOIN hrms_workplaces w ON w.id = p.workplace_id WHERE p.id = '${kitchen.id}'`)).toEqual([{ name: "Taytay stall" }]);
+  await expect(postings.saveDraft({ title: "Baker", location: "Bad <place>" })).rejects.toMatchObject({ reason: "validation", fieldErrors: { location: expect.stringContaining("letters") } });
 });
 
 it("keeps a posting on a workplace that closed, and a draft started from a template picks up its workplace", async () => {

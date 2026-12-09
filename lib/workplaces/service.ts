@@ -50,6 +50,12 @@ export function workplacesFor(sessionHandle: string | undefined, db: Database = 
     return rows.map((row) => row.name);
   }
 
+  async function groups(): Promise<{ pos: string[]; sites: string[] }> {
+    await authorise();
+    const { rows } = await db.query<{ name: string; source: string }>(`SELECT name, source FROM public.hrms_workplaces WHERE is_active ORDER BY lower(name)`);
+    return { pos: rows.filter((row) => row.source === "pos").map((row) => row.name), sites: rows.filter((row) => row.source === "hrms").map((row) => row.name) };
+  }
+
   /** Reads the POS list once and applies it. A POS that is down, slow or sends a bad list leaves the stored list as it was; this never throws for that. */
   async function refreshFromPos(): Promise<RefreshResult> {
     await authorise();
@@ -151,5 +157,5 @@ export function workplacesFor(sessionHandle: string | undefined, db: Database = 
     return applyBackfill(db, staff, links, created);
   }
 
-  return { list, choices, refreshFromPos, createSite, renameSite, setSiteActive, backfillPlan, linkExisting };
+  return { list, choices, groups, refreshFromPos, createSite, renameSite, setSiteActive, backfillPlan, linkExisting };
 }

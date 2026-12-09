@@ -163,7 +163,8 @@ describe("Use this draft", () => {
   it("fills only Summary, Responsibilities, Qualifications and Benefits, and keeps every other value as typed", async () => {
     renderForm({ posting: { id: "n", title: "Branch Cashier" } });
     await userEvent.selectOptions(field("department"), "Retail");
-    await userEvent.type(field("location"), "Cainta branch");
+    await userEvent.selectOptions(field("location"), "Custom…");
+    await userEvent.type(field("location-custom"), "Cainta branch");
     await userEvent.click(screen.getByLabelText("Part-time"));
     await userEvent.type(field("openings"), "3");
     await userEvent.type(field("salaryFrom"), "15000");
