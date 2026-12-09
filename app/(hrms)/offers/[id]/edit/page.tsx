@@ -18,8 +18,9 @@ export default async function Page({ params }: PageProps<"/offers/[id]/edit">) {
 
   let offer: OfferDraft;
   let staff: string[];
+  let workplaceNames: string[];
   try {
-    [offer, staff] = await Promise.all([offers.read(Number(id)), offers.staff()]);
+    [offer, staff, workplaceNames] = await Promise.all([offers.read(Number(id)), offers.staff(), offers.workplaceNames()]);
   } catch (error) {
     if (!(error instanceof OfferError)) throw error;
     if (error.reason === "denied") redirect(NO_ACCESS_PATH);
@@ -49,6 +50,7 @@ export default async function Page({ params }: PageProps<"/offers/[id]/edit">) {
         staff={staff}
         initial={{ monthlySalary: offer.monthlySalary, startDate: offer.startDate, employmentType: offer.employmentType, schedule: offer.schedule, workSchedule: offer.workSchedule, probation: offer.probation, reportsTo: offer.reportsTo }}
         today={today()}
+        workplaces={{ current: offer.branch, names: workplaceNames }}
       />
     </div>
   );

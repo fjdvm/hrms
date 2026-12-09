@@ -34,3 +34,12 @@ export async function resolvePostingWorkplace(db: AuditDatabase, postingId: stri
   if (row.id === null || row.name === null) return row.held !== null && row.held.trim().toLowerCase() === typed.trim().toLowerCase() ? { name: row.held, workplaceId: null } : null;
   return row.isActive || row.current ? { name: row.name, workplaceId: row.id } : null;
 }
+
+/** The same rule for a Draft Offer's workplace: an open workplace (or the one the Offer already has), saved with its id and canonical name. Null for anything else. */
+export async function resolveOfferWorkplace(db: AuditDatabase, offerId: number, typed: string): Promise<{ name: string; workplaceId: number } | null> {
+  const { rows } = await db.query<{ id: number; name: string; isActive: boolean; current: boolean }>(
+    `SELECT w.id, w.name, w.is_active AS "isActive", COALESCE(w.id = o.workplace_id, false) AS current
+     FROM public.hrms_workplaces w LEFT JOIN public.hrms_offers o ON o.id = $1 WHERE lower(btrim(w.name)) = lower(btrim($2))`, [offerId, typed]);
+  const row = rows[0];
+  return row && (row.isActive || row.current) ? { name: row.name, workplaceId: row.id } : null;
+}

@@ -8,6 +8,7 @@ import { accessFor } from "./portal/access";
 import { listStaffNames } from "./portal/client";
 import { isValidDate } from "./offer-terms";
 import { insertDraft, updateDraft } from "./offer-draft-write";
+import { changeDraftWorkplace, checkOfferWorkplace, offerWorkplaceNames } from "./offer-workplace";
 import { runHire } from "./offer-hire";
 import { readDeadline } from "./offer-deadline-read";
 import type { DocumentDeadline, ExtensionInput } from "./offer-deadline";
@@ -551,10 +552,18 @@ export function offersFor(sessionHandle: string | undefined, db: Database = data
       return insertDraft(db, applicationId, terms, staff.name);
     },
     /** Edits a Draft. Once sent the terms are locked, and a Withdrawn Application's Offer allows no action. */
-    async update(id: number, terms: OfferTerms): Promise<void> {
-      await authorise();
+    async update(id: number, terms: OfferTerms, workplace?: string): Promise<void> {
+      const staff = await authorise();
       if (!validId(id) || Object.keys(termsProblems(terms)).length > 0) throw new OfferError("validation");
+      // The workplace is checked first so a refused one saves nothing; it is changed (and audited) only when it really differs.
+      const placed = workplace === undefined ? undefined : await checkOfferWorkplace(db, id, workplace);
       await updateDraft(db, id, terms);
+      if (placed) await changeDraftWorkplace(db, staff, id, placed);
+    },
+    /** The open workplaces a Draft Offer can be moved to. */
+    async workplaceNames(): Promise<string[]> {
+      await authorise();
+      return offerWorkplaceNames(db);
     },
     /** Deletes a Draft; its Application goes back to the New offer picker. */
     async delete(id: number): Promise<void> {

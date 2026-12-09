@@ -36,10 +36,12 @@ type Props = {
   /** The Draft's terms; an Offer written before structured schedules has no `workSchedule` and is asked for one on save. */
   initial?: Omit<OfferTerms, "workSchedule"> & { schedule: string; workSchedule: WorkSchedule | null };
   today: string;
+  /** The open workplaces a Draft can be moved to (editing only); the select shows the Draft's current workplace first, even if it has since closed. */
+  workplaces?: { current: string; names: string[] };
 };
 
 /** The Draft form: terms only, in the same visual language as the other HRMS forms. Saving returns to the list. */
-export function OfferForm({ target, applicant, staff, initial, today }: Props) {
+export function OfferForm({ target, applicant, staff, initial, today, workplaces }: Props) {
   const [state, submit, pending] = useActionState(saveOffer, {} as SaveOfferState);
   const errors = state.fieldErrors ?? {};
   const value = (name: TermField, fallback: string) => state.values?.[name] ?? fallback;
@@ -110,6 +112,16 @@ export function OfferForm({ target, applicant, staff, initial, today }: Props) {
               </select>
             </div>
           </Labelled>
+          {workplaces && (
+            <Labelled label="Workplace" htmlFor="offer-workplace">
+              <div className={box("reportsTo").replace("border-destructive", "border-zinc-200")}>
+                <select key={state.attempt} id="offer-workplace" name="workplace" defaultValue={state.values?.workplace ?? workplaces.current} className={cn(INPUT, "appearance-none")}>
+                  {!workplaces.names.includes(workplaces.current) && <option value={workplaces.current}>{workplaces.current}</option>}
+                  {workplaces.names.map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </div>
+            </Labelled>
+          )}
           {state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}
         </div>
         <div className="flex items-center gap-sm border-t border-[#ebebeb] px-[24px] py-[14px]">
