@@ -55,6 +55,17 @@ it("changes nothing for an unlinked account, an unknown or closed branch, or som
   expect(await rows(`SELECT 1 FROM hrms_employee_history WHERE kind = 'Changed' AND field = 'branch'`)).toEqual([]);
 });
 
+it("moves only a Cashier: any other position stays where HR put them, with no history", async () => {
+  await db.exec(`UPDATE hrms_employees SET position = 'HRMS Manager'`);
+  expect(await applyPosStaffMove(db, move())).toBe("not-cashier");
+  await db.exec(`UPDATE hrms_employees SET position = 'POS Manager'`);
+  expect(await applyPosStaffMove(db, move())).toBe("not-cashier");
+  expect(await rows(`SELECT branch, workplace_id FROM hrms_employees`)).toEqual([{ branch: "Cainta Branch", workplace_id: 1 }]);
+  expect(await rows(`SELECT 1 FROM hrms_employee_history WHERE kind = 'Changed' AND field = 'branch'`)).toEqual([]);
+  await db.exec(`UPDATE hrms_employees SET position = '  cashier '`);
+  expect(await applyPosStaffMove(db, move())).toBe("moved");
+});
+
 it("dates the change on the Manila day", () => {
   expect(manilaDay("2026-12-09T15:59:00Z")).toBe("2026-12-09");
   expect(manilaDay("2026-12-09T16:00:00Z")).toBe("2026-12-10");
