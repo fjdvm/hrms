@@ -19,7 +19,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 const EMPLOYMENT: FormValues = {
-  position: "Branch Cashier", department: "Branches", branch: "Cainta branch", employmentType: "Full-time", startDate: "2026-11-10",
+  position: "Branch Cashier", department: "Retail", branch: "Cainta branch", employmentType: "Full-time", startDate: "2026-11-10",
   probationEndDate: "", reportsTo: "Paolo Garcia", schedule: "Mon-Sat, 6 AM-2 PM", shiftStart: "", shiftEnd: "", workingDays: "",
 };
 const WITH_SHIFT: FormValues = { ...EMPLOYMENT, shiftStart: "06:00", shiftEnd: "14:00", workingDays: "1,2,3,4,5,6" };

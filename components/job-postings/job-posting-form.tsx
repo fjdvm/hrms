@@ -19,6 +19,7 @@ import { DeleteDraftButton } from "./delete-draft-button";
 import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
 import { RoleSelect } from "./role-select";
+import { DEPARTMENTS } from "@/lib/departments";
 import { isPosRole } from "@/lib/pos-roles";
 import type { AddRoleResult } from "@/lib/job-roles-store";
 import { TemplatePicker } from "./template-picker";
@@ -328,14 +329,17 @@ export function JobPostingForm({
               </Field>
               <div className="grid gap-md sm:grid-cols-2">
                 <Field name="department" label="Department" required error={errors.department}>
-                  <Input
+                  <select
                     id="department"
                     name="department"
                     {...invalid("department")}
-                    placeholder="e.g. Production"
-                    className={controlClass}
-                    defaultValue={values?.department}
-                  />
+                    className={`${controlClass} w-full border`}
+                    defaultValue={values?.department ?? ""}
+                  >
+                    <option value="" disabled>Choose a department</option>
+                    {values?.department && !DEPARTMENTS.includes(values.department) && <option value={values.department}>{values.department}</option>}
+                    {DEPARTMENTS.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
                 </Field>
                 <Field name="location" label="Location" required error={errors.location}>
                   {workplaces && isPosRole(title) ? (

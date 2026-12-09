@@ -1,7 +1,23 @@
 import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
-import { buildRoleList, checkRole } from "./job-roles";
+import { buildRoleList, checkRole, DEFAULT_ROLES } from "./job-roles";
 import { matchKey } from "./validators/text";
+
+/** The Role dropdown's choices: the default roles plus the titles of published Job Postings. */
+export async function roleChoices(db: Database): Promise<string[]> {
+  const { rows } = await db.query<{ title: string }>(`SELECT title FROM public.job_postings WHERE status = 'open'`);
+  return buildRoleList(DEFAULT_ROLES, rows.map((row) => row.title));
+}
+
+/** The same choices for the Employee Information Module, which has its own grant. */
+export function employeeRolesFor(sessionHandle: string | undefined, db: Database = database) {
+  return {
+    async list(): Promise<string[]> {
+      if ((await accessFor(sessionHandle).check("Employee Information")).decision !== "allowed") return [];
+      return roleChoices(db);
+    },
+  };
+}
 
 export type AddRoleResult = { ok: true; role: string } | { ok: false; error: string };
 
@@ -12,14 +28,10 @@ export function jobRolesFor(sessionHandle: string | undefined, db: Database = da
   }
 
   return {
-    /** Saved and seeded roles plus every title in Job Templates and Job Postings, merged and sorted. */
+    /** The default roles plus the title of every published (open) Job Posting, merged and sorted. Test roles and old drafts never show. */
     async list(): Promise<string[]> {
       if (!(await allowed())) return [];
-      const { rows } = await db.query<{ name: string }>(
-        `SELECT name FROM public.job_roles
-         UNION ALL SELECT title FROM public.job_templates
-         UNION ALL SELECT title FROM public.job_postings`);
-      return buildRoleList(rows.map((row) => row.name));
+      return roleChoices(db);
     },
 
     /** Saves a new role to the list, or finds the one already there (ignoring case and extra spaces). */
