@@ -20,7 +20,7 @@ export default async function Loading() {
         {permittedPages.includes("/job-postings") && (
           <div className="flex flex-col gap-2 sm:flex-row">
             <Skeleton className="h-[34px] w-full rounded-lg sm:w-64" />
-            <Skeleton className="h-[34px] w-full rounded-lg sm:w-[84px]" />
+            <Skeleton className="h-[34px] w-full rounded-lg sm:w-[132px]" />
           </div>
         )}
       </div>

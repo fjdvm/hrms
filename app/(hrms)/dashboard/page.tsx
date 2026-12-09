@@ -1,12 +1,14 @@
-import { Download } from "lucide-react";
+import { HrReportDialog } from "@/components/dashboard/hr-report-dialog";
 import { KeySummaryCard } from "@/components/dashboard/key-summary-card";
 import { DashboardGrid } from "@/components/dashboard/dashboard-grid";
 import { DetailWidget } from "@/components/dashboard/detail-widget";
 import { DETAIL_WIDGET_HEIGHT } from "@/components/dashboard/detail-widget-card";
 import { DateRangeSelect } from "@/components/dashboard/date-range-select";
 import { RangeDependent, RangeProvider } from "@/components/dashboard/range-pending";
-import { dashboardLayoutFor, dashboardRange, hiringCardsFor, manilaToday, rangeSearch, showsRange } from "@/lib/dashboard";
+import { dashboardLayoutFor, dashboardRange, manilaToday, rangeSearch, showsRange } from "@/lib/dashboard";
 import { dashboardSummaryFor } from "@/lib/dashboard-data";
+import { mayExportReport } from "@/lib/hr-report/config";
+import { reportModulesFor } from "@/lib/hr-report/modules";
 import { getShell, requireModule } from "@/lib/portal/staff";
 
 const firstValue = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
@@ -21,8 +23,10 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
   const summary = await dashboardSummaryFor(permittedPages, range, now);
   const layout = dashboardLayoutFor(permittedPages, summary, range, now);
   const empty = layout.cards.length === 0 && layout.rows.length === 0;
-  const exportable = hiringCardsFor(permittedPages, summary, range).length > 0;
-  // The Range selector shows whenever any range-dependent card or Widget is drawn; Export writes the hiring cards.
+  // The HR Report is for the roles named in HR_REPORT_ROLES, and holds a section for each Module the Staff member holds (checked again on every export).
+  const reportModules = reportModulesFor(permittedPages);
+  const exportable = mayExportReport(staff.role) && reportModules.length > 0;
+  // The Range selector shows whenever any range-dependent card or Widget is drawn.
   const rangeShown = showsRange(layout);
 
   return (
@@ -44,13 +48,12 @@ export default async function Page({ searchParams }: PageProps<"/dashboard">) {
                 />
               )}
               {exportable && (
-                <a
-                  href={`/api/dashboard/export?${rangeSearch(range)}`}
-                  className="flex h-[34px] items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 text-sm font-medium hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                >
-                  <Download className="size-4 shrink-0" aria-hidden />
-                  Export
-                </a>
+                <HrReportDialog
+                  query={rangeSearch(range)}
+                  range={{ id: range.id, start: range.start, end: range.end, label: range.label }}
+                  staffName={staff.name}
+                  modules={reportModules}
+                />
               )}
             </div>
           )}
