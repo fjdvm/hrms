@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { Card } from "@/components/ui/card";
 import { PAGE, PageHeader } from "@/components/hiring/parts";
 import { AddWorkplace } from "@/components/workplaces/add-workplace";
+import { LinkExisting } from "@/components/workplaces/link-existing";
 import { WorkplacesTable } from "@/components/workplaces/workplaces-table";
 import { WorkplacesBodySkeleton } from "@/components/workplaces/workplaces-skeleton";
 import { workplacesForRequest } from "@/lib/portal/workplaces";
@@ -13,8 +14,10 @@ const SUBTITLE = "Stores and bazaars come from the POS and are read-only here. O
 /** Everything that waits for the database sits here, behind the Suspense skeleton; the title and button are already on screen. */
 async function Body() {
   let rows: Awaited<ReturnType<Awaited<ReturnType<typeof workplacesForRequest>>["list"]>>;
+  let plan: Awaited<ReturnType<Awaited<ReturnType<typeof workplacesForRequest>>["backfillPlan"]>>;
   try {
-    rows = await (await workplacesForRequest()).list();
+    const workplaces = await workplacesForRequest();
+    [rows, plan] = await Promise.all([workplaces.list(), workplaces.backfillPlan()]);
   } catch (error) {
     if (!(error instanceof WorkplaceError)) throw error;
     return (
@@ -23,7 +26,12 @@ async function Body() {
       </Card>
     );
   }
-  return <WorkplacesTable rows={rows} />;
+  return (
+    <div className="flex flex-col gap-[20px]">
+      <LinkExisting groups={plan} workplaces={rows.filter((row) => row.isActive).map((row) => ({ id: row.id, name: row.name }))} />
+      <WorkplacesTable rows={rows} />
+    </div>
+  );
 }
 
 export default async function Page() {

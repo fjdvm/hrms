@@ -52,3 +52,14 @@ export async function refreshWorkplacesFromPos(): Promise<RefreshResult | { ok: 
     return { ok: false, reason: "failed" };
   }
 }
+
+/** HR's choices from the "Link existing records" panel. The records' text is not changed and no employment history is written. */
+export async function linkExistingRecords(choices: { key: string; workplaceId?: number; create?: string }[]): Promise<{ error?: string; linked?: { employees: number; offers: number; postings: number } }> {
+  try {
+    const summary = await (await workplacesForRequest()).linkExisting(choices);
+    revalidatePath(PATH);
+    return { linked: { employees: summary.employees, offers: summary.offers, postings: summary.postings } };
+  } catch (error) {
+    return { error: fail(error) };
+  }
+}

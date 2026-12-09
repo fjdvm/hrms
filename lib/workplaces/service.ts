@@ -5,6 +5,7 @@ import { posApiClient, PosReadError } from "../pos-api-client";
 import { applyPosBranches, WorkplaceNameClash, type ApplySummary } from "./apply-pos-branches";
 import { parsePosBranches, PosBranchListError } from "./pos-branches";
 import { cleanSiteName } from "./site-name";
+import { applyBackfill, planBackfill, type BackfillGroup, type BackfillSummary } from "./backfill";
 
 /** The Module that opens the Workplaces screen and every change on it. */
 export const WORKPLACES_MODULE = "Employee Information";
@@ -116,5 +117,39 @@ export function workplacesFor(sessionHandle: string | undefined, db: Database = 
     return rows[0];
   }
 
-  return { list, choices, refreshFromPos, createSite, renameSite, setSiteActive };
+  /** Dry run: the text on records with no workplace yet, and the workplace each most likely means. Changes nothing. */
+  async function backfillPlan(): Promise<BackfillGroup[]> {
+    await authorise();
+    return planBackfill(db);
+  }
+
+  /**
+   * HR's choices for the dry run: a workplace id links the records holding that text; "create" adds an HRMS site named like the text first (or
+   * uses the site that already has that name), then links. Anything not listed is skipped. The text on the records is not changed.
+   */
+  async function linkExisting(choices: { key: string; workplaceId?: number; create?: string }[]): Promise<BackfillSummary> {
+    const staff = await authorise();
+    if (!Array.isArray(choices) || choices.length > 500) throw new WorkplaceError("validation");
+    const links: { key: string; workplaceId: number }[] = [];
+    let created = 0;
+    for (const choice of choices) {
+      if (typeof choice?.key !== "string" || !choice.key) throw new WorkplaceError("validation");
+      if (links.some((link) => link.key === choice.key)) continue;
+      if (choice.create !== undefined) {
+        const cleaned = cleanSiteName(choice.create);
+        if ("problem" in cleaned) throw new WorkplaceError("validation", `${choice.create}: ${cleaned.problem}`);
+        try { links.push({ key: choice.key, workplaceId: await createSite(cleaned.name) }); created += 1; } catch (error) {
+          if (!(error instanceof WorkplaceError) || error.reason !== "name-taken") throw error;
+          const { rows } = await db.query<{ id: number }>(`SELECT id FROM public.hrms_workplaces WHERE lower(btrim(name)) = lower($1) LIMIT 1`, [cleaned.name]);
+          if (!rows.length) throw error;
+          links.push({ key: choice.key, workplaceId: rows[0].id });
+        }
+      } else if (Number.isSafeInteger(choice.workplaceId) && (choice.workplaceId as number) > 0) links.push({ key: choice.key, workplaceId: choice.workplaceId as number });
+      else throw new WorkplaceError("validation");
+    }
+    if (!links.length) return { groups: 0, employees: 0, offers: 0, postings: 0 };
+    return applyBackfill(db, staff, links, created);
+  }
+
+  return { list, choices, refreshFromPos, createSite, renameSite, setSiteActive, backfillPlan, linkExisting };
 }
