@@ -53,7 +53,7 @@ function Form({ person, accounts, onAdded }: { person: LinkedEmployee; accounts:
         <div className="flex flex-col gap-[6px]">
           <FieldLabel id="add-account-search" required>POS account</FieldLabel>
           <Input id="add-account-search" value={search} disabled={pending} autoComplete="off" placeholder="Search by name, staff number or branch" onChange={(event) => setSearch(event.target.value)} className={BOX} />
-          <ul role="listbox" aria-label="POS accounts not linked to anyone" className="overflow-hidden rounded-lg border border-[#e4e4e7] bg-white">
+          <ul role="listbox" aria-label="POS accounts not linked to anyone" className="max-h-[320px] overflow-y-auto rounded-lg border border-[#e4e4e7] bg-white">
             {accounts.length === 0 && <li className="px-[14px] py-[12px] text-sm text-zinc-500">No POS account with sales is waiting to be linked.</li>}
             {accounts.length > 0 && matches.length === 0 && <li className="px-[14px] py-[12px] text-sm text-zinc-500">No POS account matches.</li>}
             {matches.map((account) => (

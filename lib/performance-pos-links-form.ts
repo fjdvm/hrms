@@ -7,8 +7,8 @@ import { matchKey } from "./validators/text";
  * what is still needed as the Staff member works, and the server still has the final say.
  */
 
-/** How many matches the picker lists at once. */
-export const PICKER_LIMIT = 8;
+/** How many matches the pickers list at once (the list scrolls; typing narrows it). */
+export const PICKER_LIMIT = 50;
 
 /** Employees who match what was typed (name, number, position or branch, ignoring case and extra spaces), in the order given, up to the limit. */
 export function filterCandidates(candidates: readonly LinkCandidate[], search: string): LinkCandidate[] {
