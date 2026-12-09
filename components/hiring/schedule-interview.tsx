@@ -1,7 +1,7 @@
 "use client";
 
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertCircle, Calendar as CalendarIcon, Clock, Link2, Mail, Map as MapIcon, MapPin, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { CUSTOM, DEFAULT_INTERVIEW_MINUTES, choiceFor, endAfterChange, initialCh
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { saveInterview } from "@/app/(hrms)/applicants/[id]/actions";
+import { interviewerLoads, saveInterview } from "@/app/(hrms)/applicants/[id]/actions";
 import type { ApplicationInterview, ApplicationStage, InterviewInput } from "@/lib/applications";
 import type { InterviewPatch } from "@/lib/interview-optimistic";
 import type { Interviewer } from "@/lib/interviewers";
@@ -21,6 +21,7 @@ import {
   dateToDay, dayToDate, formatDay, formatTimeRange, interviewFormErrors, interviewInputFrom, invitePreview, manilaParts, manilaToday,
   slotLabel, unbookableDays, type InterviewField, type InterviewFormValues,
 } from "@/lib/interview-form";
+import { MAX_INTERVIEWS_PER_DAY } from "@/lib/interviewer-load";
 import { cn } from "@/lib/utils";
 import { OptionGroup } from "./dialog-parts";
 
@@ -62,6 +63,14 @@ type Draft = ReturnType<typeof useDraft>;
 function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, location, interviewers, today, draft, onSubmit }: Pick<Props, "interview" | "applicantName" | "applicantEmail" | "jobTitle" | "location" | "interviewers"> & { today: string; draft: Draft; onSubmit: (form: InterviewFormValues, interviewer: Interviewer) => void }) {
   const { form, setForm, shown, setShown, conflict, setConflict, failure, setFailure, choice, setChoice } = draft;
   const [pickingDate, setPickingDate] = useState(false);
+  // Who already has the most Interviews allowed on the chosen day, read when the day changes (a user action, never on a timer).
+  const [loads, setLoads] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let current = true;
+    if (!form.date) return;
+    interviewerLoads(form.date, interview?.id).then((counts) => { if (current) setLoads(counts); }, () => { if (current) setLoads({}); });
+    return () => { current = false; };
+  }, [form.date, interview?.id]);
   const errors = shown ? interviewFormErrors(form) : {};
   const interviewer = interviewers.find((item) => item.id === form.interviewerId);
   const preview = invitePreview(form, applicantName, jobTitle, interviewer?.name ?? "");
@@ -154,7 +163,12 @@ function ScheduleForm({ interview, applicantName, applicantEmail, jobTitle, loca
         <Labelled label="Interviewer" required error={errors.interviewerId}>
           <Select value={form.interviewerId} onValueChange={(interviewerId) => change({ interviewerId })}>
             <SelectTrigger aria-label="Interviewer" className={cn("h-auto rounded-lg bg-white px-[12px] py-[9px] shadow-none", border("interviewerId"))}><SelectValue placeholder="Choose from Staff" /></SelectTrigger>
-            <SelectContent>{interviewers.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+            <SelectContent>
+              {interviewers.map((item) => {
+                const full = (loads[item.id] ?? 0) >= MAX_INTERVIEWS_PER_DAY;
+                return <SelectItem key={item.id} value={item.id} disabled={full}>{item.name}{full ? ` · ${MAX_INTERVIEWS_PER_DAY} of ${MAX_INTERVIEWS_PER_DAY} that day` : ""}</SelectItem>;
+              })}
+            </SelectContent>
           </Select>
         </Labelled>
         {conflict && (

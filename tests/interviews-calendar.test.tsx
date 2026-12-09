@@ -7,7 +7,7 @@ import { InterviewsViewSwitch } from "@/components/hiring/interviews-view-switch
 import type { CalendarConflict, CalendarInterview } from "@/lib/applications";
 
 const push = vi.fn();
-vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), recordInterviewResult: vi.fn() }));
+vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: vi.fn(), recordInterviewResult: vi.fn(), interviewerLoads: vi.fn().mockResolvedValue({}) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push }) }));
 
 beforeEach(() => {

@@ -98,6 +98,15 @@ const SCHEDULE_MESSAGES: Record<ApplicationError["reason"], string> = {
   denied: "",
 };
 
+/** How many Interviews each Interviewer has on a day, for the Interviewer dropdown. Empty when it cannot be read: the server still refuses a full day on save. */
+export async function interviewerLoads(date: string, exceptInterviewId?: number): Promise<Record<string, number>> {
+  try {
+    return await (await applicationsForRequest()).interviewerLoads(date, exceptInterviewId);
+  } catch {
+    return {};
+  }
+}
+
 /** Books an Interview, or moves the existing one when `interviewId` is given. The server rechecks every rule. */
 export async function saveInterview(applicationId: number, stage: ApplicationStage, interviewId: number | undefined, input: InterviewInput): Promise<SaveInterviewState> {
   try {

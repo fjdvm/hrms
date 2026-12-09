@@ -7,7 +7,7 @@ import { EditTrainingDialog } from "@/components/training/edit-training-dialog";
 import { TrainingForm } from "@/components/training/training-form";
 
 const actions = vi.hoisted(() => ({ saveInterview: vi.fn(), saveTraining: vi.fn(), updateTraining: vi.fn(), requestMaterialUpload: vi.fn(), confirmMaterialUpload: vi.fn(), deleteTrainingMaterial: vi.fn() }));
-vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: actions.saveInterview }));
+vi.mock("@/app/(hrms)/applicants/[id]/actions", () => ({ saveInterview: actions.saveInterview, interviewerLoads: vi.fn().mockResolvedValue({}) }));
 vi.mock("@/app/(hrms)/training/actions", () => actions);
 vi.mock("@/app/(hrms)/training/date-actions", () => ({ nonWorkingDayFor: vi.fn().mockResolvedValue({ ok: true, day: null }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));

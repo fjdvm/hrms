@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { invitePreview, manilaParts } from "./interview-form";
 import { interviewValidation, freeInterviewSlots, TAKES_PLACE, type InterviewConflict, type FreeInterviewSlot } from "./interview-booking";
 import { listModuleStaff } from "./portal/client";
+import { interviewsOnDay, isFullDay, MAX_INTERVIEWS_PER_DAY } from "./interviewer-load";
 import { INTERVIEWER_COLOURS, type Interviewer } from "./interviewers";
 import { gatewayDocumentFiles, type DocumentFiles } from "@/lib/document-files";
 import { MANUAL_SOURCES, type ApplicationSource, type ManualSource } from "./application-sources";
@@ -218,6 +219,8 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
     if (!staff) throw new ApplicationError("unavailable");
     const interviewer = staff.find(member => member.id === input.interviewerId);
     if (!interviewer) throw new ApplicationError("validation", "Interviewer must hold Interviews.");
+    const fullDay = await interviewsOnDay(db, manilaParts(input.startsAt).date, interviewId);
+    if (isFullDay(fullDay, interviewer.id)) throw new ApplicationError("validation", `${interviewer.name} already has ${MAX_INTERVIEWS_PER_DAY} interviews that day. Choose another Interviewer or day.`);
     const { rows: applicants } = await db.query<{ applicant_name: string; job_posting_title: string }>(
       "SELECT applicant_name, job_posting_title FROM public.hrms_all_applications WHERE id = $1", [id]);
     if (!applicants[0]) throw new ApplicationError("not-found");
@@ -243,6 +246,13 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
   }
 
   return {
+    /** How many Interviews each Interviewer already has on a Manila day, for greying out those who are full. */
+    async interviewerLoads(date: string, exceptInterviewId?: number): Promise<Record<string, number>> {
+      const access = await accessFor(sessionHandle).check("Interviews");
+      if (access.decision !== "allowed") throw new ApplicationError(access.decision);
+      return interviewsOnDay(db, date, exceptInterviewId);
+    },
+
     /** Current eligible Interviewers; unavailable data is never cached or returned as an empty directory. */
     async interviewers(): Promise<Interviewer[]> {
       const access = await accessFor(sessionHandle).check("Interviews");
