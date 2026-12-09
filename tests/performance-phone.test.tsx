@@ -175,7 +175,7 @@ describe("the evaluation list on a phone", () => {
 });
 
 describe("Top sales on a phone", () => {
-  const person = (rank: number, id: number, name: string, sales: number) => ({ rank, employeeId: id, employeeNumber: `BR-EMP-000${id}`, name, netSales: sales, orders: 120, presentDays: 20 });
+  const person = (rank: number, id: number, name: string, sales: number) => ({ rank, employeeId: id, employeeNumber: `BR-EMP-000${id}`, name, netSales: sales, orders: 120, presentDays: 20, alsoSoldAt: [] });
   const data: TopSales = {
     month: "2026-11", range: { from: "2026-11-01", to: "2026-11-30" }, positionDate: "2026-11-16", provisional: false, overall: [person(1, 1, "Maria Santos", 48250)],
     branches: [{ branch: "Cainta branch", mapped: true, ranking: [person(1, 1, "Maria Santos", 48250), person(2, 5, "Liza Bautista", 41900)] }, { branch: "Antipolo branch", mapped: true, ranking: [person(1, 6, "Carlo Ramos", 44120), person(2, 7, "Mia Rivera", 39300)] }],

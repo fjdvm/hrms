@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { TopSales, TopSalesRow } from "@/lib/performance-top-sales";
 import { emptyTitle, footerNote, initialsOf, monthChoices, perPresentDay, pickSalesMonth, presentDaysText, salesMonthHref, soldAtText } from "@/lib/performance-top-sales-view";
 
-const row = (id: number, name: string, netSales: number, extra: Partial<TopSalesRow> = {}): TopSalesRow => ({ rank: 1, employeeId: id, employeeNumber: `BR-EMP-00${id}`, name, netSales, orders: 10, presentDays: 5, ...extra });
+const row = (id: number, name: string, netSales: number, extra: Partial<TopSalesRow> = {}): TopSalesRow => ({ rank: 1, employeeId: id, employeeNumber: `BR-EMP-00${id}`, name, netSales, orders: 10, presentDays: 5, alsoSoldAt: [], ...extra });
 const data = (extra: Partial<TopSales> = {}): TopSales => ({
   month: "2026-11", range: { from: "2026-11-01", to: "2026-11-30" }, positionDate: "2026-11-30", provisional: true,
   branches: [{ branch: "Cainta branch", mapped: true, ranking: [row(17, "Carla Mendoza", 100)] }], overall: [row(17, "Carla Mendoza", 100)],
@@ -45,8 +45,10 @@ describe("Top sales wording", () => {
   it("says where the top seller sold", () => {
     const seller = row(17, "Carla Mendoza", 100);
     expect(soldAtText(data(), seller)).toBe("Sold at Cainta branch");
-    const two = data({ branches: [{ branch: "A", mapped: true, ranking: [seller] }, { branch: "B", mapped: true, ranking: [seller] }] });
-    expect(soldAtText(two, seller)).toBe("Sold at 2 branches");
+    const also = row(17, "Carla Mendoza", 100, { alsoSoldAt: [{ branch: "TriNoma", netSales: 40 }] });
+    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [also] }] }), also)).toBe("Sold at Cainta branch and 1 other branch");
+    const many = row(17, "Carla Mendoza", 100, { alsoSoldAt: [{ branch: "A", netSales: 1 }, { branch: "B", netSales: 1 }] });
+    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [many] }] }), many)).toBe("Sold at Cainta branch and 2 other branches");
   });
   it("says why a month is Provisional and how many staff with sales are not shown", () => {
     expect(footerNote(data())).toBe("Provisional until an import run in December has re-read November, because voids and refunds can change totals. 1 staff member with POS sales is not shown: not linked to an employee or not a cashier position.");
