@@ -4,7 +4,7 @@ The Dashboard's Export button opens the HR Report dialog: PDF (signed, from the 
 
 ## Setup
 
-- Set `HR_REPORT_ROLES` on the Container App, for example `Admin, HRMS Manager` (comma-separated, case and extra spaces ignored). Unset means nobody can export. Changing the Container App's settings needs the owner's approval. See [ADR 0013](adr/0013-hr-report-is-limited-to-named-roles.md).
+- Set `HR_REPORT_ROLES` in the Vercel project's Production environment variables (then redeploy), for example `Admin, HRMS Manager` (comma-separated, case and extra spaces ignored). Unset means nobody can export. See [ADR 0013](adr/0013-hr-report-is-limited-to-named-roles.md).
 - Apply `migrations/0082-staff-signatures.sql` (one row per Staff member for the Saved signature). Applying a production migration needs the owner's approval for that exact command.
 - Audit: the Action `hr_report.exported` must be in the audit-logs catalog first (`brenraphaels-audit-logs`); `lib/audit-catalog.ts` is HRMS's copy.
 
