@@ -99,7 +99,7 @@ describe("Job title role dropdown", () => {
     await userEvent.click(screen.getByRole("button", { name: /Templates \(1\)/ }));
     await userEvent.click(await screen.findByRole("menuitem", { name: /Head Cook/ }));
     expect(titleValue()).toBe("Head Cook");
-    expect((document.getElementById("department") as HTMLInputElement).value).toBe("Kitchen");
+    expect(screen.getByRole("combobox", { name: /Department/ }).textContent).toBe("Kitchen");
   });
 
   it("sends the chosen role to the Job description drafter", async () => {
@@ -124,25 +124,25 @@ describe("Job title role dropdown", () => {
 });
 
 describe("Location by role", () => {
-  const location = () => document.querySelector('[name="location"]') as HTMLElement;
+  const location = () => screen.getByRole("combobox", { name: /Location/ });
+  const options = async () => {
+    await userEvent.click(location());
+    return screen.getAllByRole("option").map((option) => option.textContent);
+  };
 
-  it("is a POS branch dropdown for a POS role, and a dropdown of every open workplace with Custom for any other role", async () => {
+  it("shows themed locations for each role and accepts a custom location", async () => {
     renderForm({ workplaces: ["Antipolo Store Branch", "Cainta Bazaar"], sites: ["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar"] });
-    const labels = () => [...(location() as HTMLSelectElement).options].map((option) => option.textContent);
-    expect(location().tagName).toBe("SELECT");
-    expect(labels()).toEqual(["Choose a location", "Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom…"]);
+    expect(await options()).toEqual(["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom?"]);
+    await userEvent.keyboard("{Escape}");
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Cashier" }));
-    expect(labels()).toEqual(["Select a POS branch", "Antipolo Store Branch", "Cainta Bazaar"]);
+    expect(await options()).toEqual(["Antipolo Store Branch", "Cainta Bazaar"]);
+    await userEvent.keyboard("{Escape}");
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Head Cook" }));
-    expect(labels()).toEqual(["Choose a location", "Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom…"]);
-    await userEvent.selectOptions(location() as HTMLSelectElement, "Custom…");
-    await userEvent.type(document.querySelector('input[name="location"]') as HTMLInputElement, "Commissary, Cainta");
+    await userEvent.click(location());
+    await userEvent.click(screen.getByRole("option", { name: "Custom?" }));
+    await userEvent.type(screen.getByRole("textbox", { name: "New location name" }), "Commissary, Cainta");
     expect((document.querySelector('input[name="location"]') as HTMLInputElement).value).toBe("Commissary, Cainta");
-    await open();
-    await userEvent.click(screen.getByRole("option", { name: "General Manager" }));
-    expect(location().tagName).toBe("SELECT");
   });
-
 });

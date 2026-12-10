@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { hasTypedText, mergeDraft, templateChoiceFrom } from "@/lib/job-draft-form";
@@ -291,7 +292,13 @@ export function JobPostingForm({
       : {};
 
   return (
-    <form action={submit} ref={formRef} className="flex flex-col gap-md">
+    <form ref={formRef} className="flex flex-col gap-md" onSubmit={(event) => {
+      event.preventDefault();
+      const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+      const data = new FormData(event.currentTarget);
+      if (submitter?.name) data.append(submitter.name, submitter.value);
+      startTransition(() => submit(data));
+    }}>
       <fieldset disabled={readOnly} className="contents" key={picked?.count ?? 0}>
         {state.error && (
           <Alert variant="destructive">
@@ -337,31 +344,23 @@ export function JobPostingForm({
               </Field>
               <div className="grid gap-md sm:grid-cols-2">
                 <Field name="department" label="Department" required error={errors.department}>
-                  <select
-                    id="department"
-                    name="department"
-                    {...invalid("department")}
-                    className={`${controlClass} w-full border`}
-                    defaultValue={values?.department ?? ""}
-                  >
-                    <option value="" disabled>Choose a department</option>
-                    {values?.department && !DEPARTMENTS.includes(values.department) && <option value={values.department}>{values.department}</option>}
-                    {DEPARTMENTS.map((name) => <option key={name} value={name}>{name}</option>)}
-                  </select>
+                  <Select name="department" defaultValue={values?.department ?? ""}>
+                    <SelectTrigger id="department" {...invalid("department")} className={cn(controlClass, "w-full border")}><SelectValue placeholder="Choose a department" /></SelectTrigger>
+                    <SelectContent>
+                      {values?.department && !DEPARTMENTS.includes(values.department) && <SelectItem value={values.department}>{values.department}</SelectItem>}
+                      {DEPARTMENTS.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </Field>
                 <Field name="location" label="Location" required error={errors.location}>
                   {workplaces && isPosRole(title) ? (
-                    <select
-                      id="location"
-                      name="location"
-                      {...invalid("location")}
-                      className={cn(controlClass, "w-full bg-white")}
-                      defaultValue={values?.location ?? ""}
-                    >
-                      <option value="">Select a POS branch</option>
-                      {values?.location && !workplaces.includes(values.location) && <option value={values.location}>{values.location} (not a POS branch)</option>}
-                      {workplaces.map((name) => <option key={name} value={name}>{name}</option>)}
-                    </select>
+                    <Select name="location" value={location} onValueChange={setLocation}>
+                      <SelectTrigger id="location" {...invalid("location")} className={cn(controlClass, "w-full border")}><SelectValue placeholder="Select a POS branch" /></SelectTrigger>
+                      <SelectContent>
+                        {location && !workplaces.includes(location) && <SelectItem value={location}>{location} (not a POS branch)</SelectItem>}
+                        {workplaces.map((name) => <SelectItem key={name} value={name}>{name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   ) : (
                     <SitePicker
                       id="location"
@@ -369,6 +368,7 @@ export function JobPostingForm({
                       value={location}
                       onChange={setLocation}
                       sites={sites ?? []}
+                      themed
                       invalid={Boolean(errors.location)}
                       selectClassName={cn(controlClass, "w-full border bg-white")}
                       inputClassName={controlClass}
