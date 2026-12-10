@@ -28,7 +28,8 @@ const READERS: Reader[] = [
   { page: "/employee-onboarding", read: (r, n, db) => onboardingSection(r, n, db) },
   { page: "/performance", read: (r, _n, db) => performanceSection(r, db) },
   { page: "/training", read: (r, n, db) => trainingSection(r, n, db) },
-  { page: "/attendance", read: (r, _n, db) => attendanceSection(r, db) },
+  // Attendance is Performance data: its section prints for a holder of the Performance Module, after Training.
+  { page: "/performance", read: (r, _n, db) => attendanceSection(r, db) },
 ];
 
 /** The tiles at the top: the hiring cards this Staff member may see, as the Dashboard shows them. */

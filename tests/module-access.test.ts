@@ -40,8 +40,9 @@ const PAGES: [path: string, module: string][] = [
   ["offers/[id]/edit", "Offers"],
   ["employee-information", "Employee Information"],
   ["employee-information/[id]", "Employee Information"],
+  ["employee-information/workplaces", "Employee Information"],
   ["employee-onboarding", "Employee Onboarding"],
-  ["attendance", "Attendance"],
+  ["attendance", "Performance"],
 ];
 
 /** Pages that render their own No access screen, with the component they show, so Staff without the Module keep the shell. */

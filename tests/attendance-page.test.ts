@@ -18,7 +18,7 @@ beforeEach(async () => {
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
   portal = new FakePortal();
-  handle = portal.signIn(staff, ["Attendance"]);
+  handle = portal.signIn(staff, ["Performance"]);
   vi.stubGlobal("fetch", portalFetch(portal));
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");
@@ -64,8 +64,8 @@ describe("the Attendance page's read", () => {
     expect(overview.without.map((e) => e.name)).toEqual(["Person B"]);
   });
 
-  it("is refused without the Attendance Module, for an unknown session and while the Portal is down, and reads nothing", async () => {
-    const other = portal.signIn(staff, ["Performance"]);
+  it("is refused without the Performance Module, for an unknown session and while the Portal is down, and reads nothing", async () => {
+    const other = portal.signIn(staff, ["Training"]);
     await expect(attendanceFor(other, db).overview()).rejects.toMatchObject({ reason: "denied" });
     await expect(attendanceFor("unknown", db).overview()).rejects.toMatchObject({ reason: "invalid" });
     portal.unavailable = true;
@@ -94,10 +94,10 @@ describe("labels", () => {
 });
 
 describe("the sidebar", () => {
-  it("puts Attendance under Employee for Staff who hold it, and nowhere for those who do not", () => {
-    const employee = sidebarFor(["/employee-information", "/attendance"]).find((s) => s.label === "EMPLOYEE");
-    expect(employee?.items.map((i) => i.name)).toEqual(["Information", "Attendance"]);
+  it("puts Attendance under Performance for Staff who hold the Performance Module, and nowhere for those who do not", () => {
+    const performance = sidebarFor(["/employee-information", "/performance"]).find((s) => s.label === "PERFORMANCE");
+    expect(performance?.items.map((i) => i.name)).toEqual(["Performance", "Attendance"]);
     expect(sidebarFor(["/employee-information"]).flatMap((s) => s.items.map((i) => i.name))).not.toContain("Attendance");
-    expect(sidebarFor(["/attendance"]).map((s) => s.label)).toEqual(["EMPLOYEE"]);
+    expect(sidebarFor(["/performance"]).map((s) => s.label)).toEqual(["PERFORMANCE"]);
   });
 });

@@ -81,3 +81,30 @@ describe("the Biometric ID matcher", () => {
     expect(result.unlinked.find((u) => u.deviceId === "102")?.suggested).toBeNull();
   });
 });
+
+describe("the client's real export layout (November 2026)", () => {
+  // Each person prints an "ID / Name" row, then the day numbers, then a row of weekday names, then the punch rows. Names and times here are invented.
+  const REAL = [
+    ["Attendance Logs", "", "", "", "", "", ""],
+    ["Date", "", "2026-11-01 ~ 2026-11-27", "", "", "", ""],
+    ["ID", "", "2", "", "Name", "", "ANA"],
+    ["1", "2", "3", "4", "5", "6", "7"],
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    ["", "", "08:51", "", "", "", ""],
+    ["", "", "", "", "", "", ""],
+    ["ID", "", "3", "", "Name", "", "BEN"],
+    ["1", "2", "3", "4", "5", "6", "7"],
+    ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
+    ["", "07:58\n21:23", "07:54\n18:58", "", "", "", ""],
+  ];
+
+  it("takes the day numbers under an ID row as that person's, and skips the weekday names", () => {
+    const file = parseScannerLogs(REAL)!;
+    expect(file.people.map((p) => [p.deviceId, p.firstName, p.days.length, p.rejected.length])).toEqual([["2", "ANA", 1, 0], ["3", "BEN", 2, 0]]);
+    expect(file.people[0].days).toEqual([{ date: "2026-11-03", timeIn: "08:51", timeOut: null }]);
+    expect(file.people[1].days).toEqual([
+      { date: "2026-11-02", timeIn: "07:58", timeOut: "21:23" },
+      { date: "2026-11-03", timeIn: "07:54", timeOut: "18:58" },
+    ]);
+  });
+});

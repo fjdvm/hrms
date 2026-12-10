@@ -20,7 +20,7 @@ export type PayPeriodOption = { id: number; label: string; start: string; end: s
 export type PayrollCheck = { label: string; warning: string | null; employees: number };
 
 /**
- * Export payroll inputs for the Staff member making this request. Only a holder of the Attendance Module may use it, checked with the Portal on every
+ * Export payroll inputs for the Staff member making this request. Only a holder of the Performance Module may use it, checked with the Portal on every
  * call. The pay periods offered are the company Evaluation periods. The file is built on demand from the stored attendance and never stored; the
  * Audit event (period, format and Employee count, never a name or a number) is queued before the file is handed back.
  */

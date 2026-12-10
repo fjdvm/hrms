@@ -72,7 +72,6 @@ export const sidebarSections: NavSection[] = [
     items: [
       { name: "Information", href: "/employee-information", icon: Users, module: "Employee Information" },
       { name: "Onboarding", href: "/employee-onboarding", icon: UserCheck, module: "Employee Onboarding" },
-      { name: "Attendance", href: "/attendance", icon: Fingerprint, module: "Attendance" },
     ],
   },
   {
@@ -87,6 +86,7 @@ export const sidebarSections: NavSection[] = [
     label: "PERFORMANCE",
     items: [
       { name: "Performance", href: "/performance", icon: BarChart3, module: "Performance" },
+      { name: "Attendance", href: "/attendance", icon: Fingerprint, module: "Performance" },
     ],
   },
 ];

@@ -54,7 +54,7 @@ _Avoid_: Training program (in the UI), Program, course, class, session (for the 
 
 **Assigned employee**:
 An Employee assigned to one Training, with their own status that Staff set after the session from the paper sign-in sheet on the "Mark results" screen: Assigned, Completed (with a completion date), Did not attend, or Cancelled (set automatically when the Training is cancelled). Not the same as the Training's status. Staff may also record the Employee's feedback, a 1 to 5 rating and comments, typed from the paper feedback form. Only Employees can be assigned, never Staff.
-_Avoid_: Attendee, participant, trainee, attendance (for Mark results, which is unrelated to the Attendance Module)
+_Avoid_: Attendee, participant, trainee, attendance (for Mark results, which is unrelated to the Attendance page)
 
 **Training notice**:
 An email to an Assigned employee about a Training: Assignment (sent when Staff assign), Schedule changed, Cancelled (both on by default, and Staff may turn them off), or Reminder (sent automatically 1 day before at 8:00 AM Manila time, and by Staff on demand). Each is Sent, Failed or Retrying (Queued until first tried); a failed one is retried 3 times about 15 minutes apart and then the Employee is listed as Not reached, with a Retry action. An Employee with no email is never sent one and is never counted as Failed or Not reached; they are flagged "Needs printed schedule", with "Reprint schedule" flagged after a change, and Staff print the schedule for them.

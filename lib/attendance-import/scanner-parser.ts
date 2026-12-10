@@ -89,6 +89,13 @@ function dateOf(period: { from: string; to: string }, day: number): string | nul
   return null;
 }
 
+const WEEKDAY = /^(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)[a-z]*\.?$/i;
+/** A row of weekday names under the day numbers (Sun Mon Tue ...): the real export prints one, and it holds no punches. */
+const isWeekdayRow = (row: string[]) => {
+  const filled = row.map(trim).filter(Boolean);
+  return filled.length >= 3 && filled.every((cell) => WEEKDAY.test(cell));
+};
+
 /** The punches in one cell, as "HH:MM" in order, or null when the cell holds anything else. An empty cell has none. */
 function punchesIn(cell: string): string[] | null {
   const text = cell.trim();
@@ -122,7 +129,13 @@ export function parseScannerLogs(cells: string[][]): ScannerFile | null {
 
   for (const row of cells) {
     const header = dayColumns(row);
-    if (header) { close(); columns = header; continue; }
+    if (header) {
+      // The real export prints a person's "ID / Name" row first and the day numbers under it, so numbers that arrive before any punch belong to the person already open.
+      if (!current || current.punches.size > 0 || current.bad.size > 0) close();
+      columns = header;
+      continue;
+    }
+    if (isWeekdayRow(row)) continue;
     const named = personOn(row);
     if (named) { close(); current = { person: { ...named, days: [], rejected: [] }, punches: new Map(), bad: new Set() }; continue; }
     if (!current || !columns) continue;

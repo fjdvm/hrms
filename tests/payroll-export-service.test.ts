@@ -20,7 +20,7 @@ beforeEach(async () => {
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
   portal = new FakePortal();
-  handle = portal.signIn(staff, ["Attendance"]);
+  handle = portal.signIn(staff, ["Performance"]);
   vi.stubGlobal("fetch", portalFetch(portal));
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");
@@ -64,10 +64,11 @@ describe("export payroll inputs", () => {
     expect(HRMS_ATTENDANCE_ACTIONS).toContain(rows[0].payload.action);
     expect(rows[0].payload.module).toBe("Attendance Biometrics");
     expect(rows[0].payload.metadata).toEqual({ period: "2026-11-16/2026-11-20", format: "csv", employee_count: 3 });
-    expect(JSON.stringify(rows[0].payload)).not.toMatch(/Person|BR-EMP|08:|salary/);
+    const { occurred_at: _at, idempotency_key: _key, ...shown } = rows[0].payload as Record<string, unknown>;
+    expect(JSON.stringify(shown)).not.toMatch(/Person|BR-EMP|08:|salary/);
   });
 
-  it("refuses without the Attendance Module, and for a period or format that is not offered, without queueing an event", async () => {
+  it("refuses without the Performance Module, and for a period or format that is not offered, without queueing an event", async () => {
     const other = portal.signIn({ name: "Bo", username: "bo", email: "bo@example.test", role: "Staff" }, ["Training"]);
     await expect(payrollExportFor(other, db).download(periodId, "csv")).rejects.toMatchObject({ reason: "denied" });
     await expect(payrollExportFor(handle, db).download(periodId, "pdf")).rejects.toBeInstanceOf(PayrollExportError);

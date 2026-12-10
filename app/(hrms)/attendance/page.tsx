@@ -5,7 +5,7 @@ import { AttendanceBodySkeleton } from "@/components/attendance/attendance-skele
 import { AttendanceHeader } from "@/components/attendance/attendance-header";
 import { AttendanceStats } from "@/components/attendance/attendance-stats";
 import { AttendanceTables, tabFromParam, type AttendanceTab } from "@/components/attendance/attendance-tables";
-import { AttendanceReadError } from "@/lib/attendance-page";
+import { ATTENDANCE_MODULE, AttendanceReadError } from "@/lib/attendance-page";
 import { attendanceForRequest } from "@/lib/portal/attendance";
 import { requireModule } from "@/lib/portal/staff";
 
@@ -31,7 +31,7 @@ async function Body({ tab }: { tab: AttendanceTab }) {
 }
 
 export default async function Page({ searchParams }: PageProps<"/attendance">) {
-  await requireModule("Attendance");
+  await requireModule(ATTENDANCE_MODULE);
   const { tab } = await searchParams;
   return (
     <div className={PAGE}>
