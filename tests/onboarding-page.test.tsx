@@ -42,7 +42,7 @@ it("shows the title, summary line, three cards, tabs with counts, search, table 
   expect(page).toContain("BR-EMP-0058");
   expect(page).toContain("10 Nov 2026");
   expect(page).toContain("ellaine.torres@brenraphaels.ph");
-  expect(page).toContain("Request user account");
+  expect(page).toContain('aria-label="Actions for Ellaine Torres"');
   expect(page).toContain("sends the new hire’s details to the admin portal");
   expect(page).not.toContain("Set as Active");
   expect(state.onboarding).toHaveBeenCalledWith({ state: undefined, search: undefined });
@@ -53,7 +53,8 @@ it("describes each account state: not requested, requested with sent date, creat
   const page = await html();
   expect(page).toContain("No account yet");
   expect(page).toContain("Sent 12 Nov · waiting for admin");
-  expect(page).toContain("View request");
+  expect(page).toContain('aria-label="Actions for Rafael Santiago"');
+  expect(page).toContain('aria-label="Actions for Angelica Ramos"');
   expect(page).toContain("Created 5 Nov by Admin");
   expect(page).toContain("Starts on 1 Dec 2026");
   expect(page).toContain(`id="employee-3"`); // the notification link /employee-onboarding#employee-3 lands on the person's row
@@ -68,7 +69,7 @@ it("is read-only for holders without an acting role: no action buttons", async (
   const page = await html();
   expect(page).toContain("Ellaine Torres");
   expect(page).not.toContain("Request user account</button>");
-  expect(page).not.toContain("View request");
+  expect(page).not.toContain("Actions for");
   expect(page).not.toContain(">Action<");
 });
 
@@ -96,14 +97,15 @@ it("shows an alert, not a crash, when the new hires cannot load", async () => {
   expect(page).toContain('role="alert"');
 });
 
-it("offers No account needed beside Request user account, and Undo once marked, with its tab count", async () => {
+it("puts each row's actions behind one ⋮ button, including Undo once marked, with its tab count", async () => {
   state.onboarding.mockResolvedValue({ ...listing([row({}), row({ id: 6, employeeNumber: "BR-EMP-0054", name: "Mario Cruz", accountState: "No account needed", actions: ["undo-no-account-needed"] })]),
     counts: { all: 2, needsAccount: 1, requested: 0, accountCreated: 0, noAccountNeeded: 1 } });
   const page = await html();
   expect(page).toMatch(/>No account needed(<!-- -->)? <span[^>]*>1<\/span>/);
   expect(page).toContain("/employee-onboarding?status=no-account-needed");
-  expect(page.indexOf(">No account needed</button>")).toBeLessThan(page.indexOf("Request user account"));
-  expect(page).toContain("Undo");
+  expect(page).toContain('aria-label="Actions for Ellaine Torres"');
+  expect(page).toContain('aria-label="Actions for Mario Cruz"');
+  expect(page).not.toContain(">No account needed</button>"); // the buttons live in the modal, not the row
   expect(page).toContain("No login required");
 });
 
@@ -113,7 +115,7 @@ it("shows a declined request on a Not requested row with a link to it, and Reque
   expect(page).toContain("Not requested");
   expect(page).toMatch(/Declined 12 Nov · no account yet/);
   expect(page).toContain("View declined request");
-  expect(page).toContain("Request user account");
+  expect(page).toContain('aria-label="Actions for Ellaine Torres"');
 });
 
 it("shows a checkbox only on hires who still need an account, with a header checkbox, to Staff who may act", async () => {
