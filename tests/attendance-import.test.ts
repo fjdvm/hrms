@@ -96,7 +96,13 @@ describe("opening the file", () => {
     for (const bytes of [workbook("xlsx"), csv()]) { put(bytes); expect(await reviewOf(importer().open("f1"))).toMatchObject({ people: 3, usable: 3 }); }
   });
 
-  it("is refused for Staff without the Attendance Module", async () => {
+  it("is also open to Staff who hold the Performance Module, which has its own Import attendance button", async () => {
+    const performance = portal.signIn({ ...staff, username: "pia" }, ["Performance"]);
+    put(workbook("biff8"));
+    expect(await reviewOf(importer(performance).open("f1"))).toMatchObject({ people: 3, usable: 3 });
+  });
+
+  it("is refused for Staff without the Attendance or Performance Module", async () => {
     const other = portal.signIn({ ...staff, username: "bo" }, ["Training"]);
     put(workbook("biff8"));
     expect(await reason(importer(other).open("f1"))).toBe("denied:");
