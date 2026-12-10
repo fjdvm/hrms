@@ -47,7 +47,7 @@ it("holding Modules the sidebar shows gives exactly their steps, between the wel
   expect(heldModules(["/training", "/nope"])).toEqual(["Training"]);
 });
 
-it("every one of the 511 combinations of Modules gets only steps it holds, in order, with 4 steps at the fewest and 8 at the most", () => {
+it("every one of the 511 combinations of Modules gets only steps it holds, in order, with 3 steps at the fewest and 8 at the most", () => {
   const order = TOUR_STEPS.map((step) => step.id);
   for (let mask = 1; mask < 1 << MODULES.length; mask++) {
     const held = MODULES.filter((_, i) => mask & (1 << i)).map((m) => m.name);
@@ -56,7 +56,7 @@ it("every one of the 511 combinations of Modules gets only steps it holds, in or
     expect(steps.map((s) => s.id), label).toEqual(order.filter((id) => steps.some((s) => s.id === id)));
     for (const step of steps) if (step.modules) expect(step.modules.some((m) => held.includes(m)), `${step.id} for ${label}`).toBe(true);
     for (const step of TOUR_STEPS) if (step.modules?.some((m) => held.includes(m))) expect(steps.map((s) => s.id), `${step.id} for ${label}`).toContain(step.id);
-    expect(steps.length, label).toBeGreaterThanOrEqual(4);
+    expect(steps.length, label).toBeGreaterThanOrEqual(3);
     expect(steps.length, label).toBeLessThanOrEqual(8);
   }
   expect(idsFor(MODULES.map((m) => m.name))).toHaveLength(8);

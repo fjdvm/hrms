@@ -2,8 +2,8 @@ import { database, type Database } from "./database";
 import { accessFor } from "./portal/access";
 import { WORKING_STATUSES } from "./employee-fields";
 
-/** The Module that opens the Attendance page and everything on it. */
-export const ATTENDANCE_MODULE = "Attendance";
+/** The Module that opens the Attendance page and everything on it: attendance is Performance data, so it needs no Module of its own. */
+export const ATTENDANCE_MODULE = "Performance";
 
 export class AttendanceReadError extends Error {
   constructor(public readonly reason: "denied" | "invalid" | "unavailable") {
@@ -33,7 +33,7 @@ const LIST_LIMIT = 500;
 
 /**
  * What the Attendance page shows, read from the existing import records and the Employee records, so it works before any new import exists.
- * Only a Staff member holding the Attendance Module may read it, checked with the Portal on every call. Nothing here is written.
+ * Only a Staff member holding the Performance Module may read it, checked with the Portal on every call. Nothing here is written.
  */
 export function attendanceFor(sessionHandle: string | undefined, db: Database = database) {
   async function authorise() {

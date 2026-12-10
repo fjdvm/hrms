@@ -1,6 +1,6 @@
 # Attendance page
 
-`/attendance`, under Employee in the sidebar, for Staff who hold the **Attendance** Module (checked with the Portal on every load; the page redirects anyone else). It reads the import records (`hrms_performance_imports` and `hrms_performance_attendance`) and the Employee records; only the import dialog below writes.
+`/attendance`, under Performance in the sidebar, for Staff who hold the **Performance** Module (attendance is Performance data, so there is no Attendance Module) (checked with the Portal on every load; the page redirects anyone else). It reads the import records (`hrms_performance_imports` and `hrms_performance_attendance`) and the Employee records; only the import dialog below writes.
 
 - **Stat cards:** the latest import's period, working Employees (Probationary or Regular) with a Biometric ID out of all working Employees, and how many still need one.
 - **Imports tab:** one row per past import: file, period and people (from the rows it still holds; a dash when a later import replaced them all), rows, rejected, who imported and when (Manila time).

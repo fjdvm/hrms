@@ -2,9 +2,6 @@ import { database, type Database } from "../database";
 import { WORKING_STATUSES } from "../employee-fields";
 import { accessFor } from "../portal/access";
 import { ATTENDANCE_MODULE } from "../attendance-page";
-
-/** The Performance Module also imports attendance: its list has an Import attendance button, and the rows only feed its scores. */
-const PERFORMANCE_MODULE = "Performance";
 import { cleanText, hasControlCharacters } from "../validators/text";
 import { analyse, REJECTED_SHOWN, type Analysis, type Decisions, type RejectedDay, type RejectionReason } from "./analyse";
 import { contentTypeFor, MAX_FILE_BYTES, type ImportProblem } from "./file-messages";
@@ -54,15 +51,13 @@ function reasonCounts(rejected: readonly RejectedDay[]): { reason: RejectionReas
 type EmployeeRow = { id: number; employeeNumber: string; name: string; firstName: string | null; biometricId: string | null; status: string };
 
 /**
- * Importing the scanner's report. The Staff member must hold Attendance or Performance, checked with the Portal on every call. The file travels
+ * Importing the scanner's report. The Staff member must hold the Performance Module, checked with the Portal on every call. The file travels
  * browser to file-storage (checked for type and malware there), is read here to rows, and is deleted once the import is saved. Every
  * step re-reads the file and re-applies HR's decisions, so a preview is never trusted at save time.
  */
 export function attendanceImportFor(sessionHandle: string | undefined, db: Database = database, files: ImportFiles = gatewayImportFiles()) {
   async function authorise() {
-    const portal = accessFor(sessionHandle);
-    let access = await portal.check(ATTENDANCE_MODULE);
-    if (access.decision === "denied") access = await portal.check(PERFORMANCE_MODULE);
+    const access = await accessFor(sessionHandle).check(ATTENDANCE_MODULE);
     if (access.decision !== "allowed") throw new AttendanceImportError(access.decision === "unavailable" ? "unavailable" : access.decision);
     return access.staff;
   }

@@ -8,7 +8,6 @@ export const REPORT_MODULES = [
   { page: "/employee-onboarding", module: "Employee Onboarding" },
   { page: "/performance", module: "Performance" },
   { page: "/training", module: "Training" },
-  { page: "/attendance", module: "Attendance" },
 ] as const;
 
 /** The Modules with an item on the Needs attention snapshot, which closes the report when any of them is held. */

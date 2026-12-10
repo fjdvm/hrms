@@ -34,7 +34,7 @@ beforeEach(async () => {
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
   portal = new FakePortal();
-  handle = portal.signIn(staff, ["Attendance"]);
+  handle = portal.signIn(staff, ["Performance"]);
   vi.stubGlobal("fetch", portalFetch(portal));
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");
@@ -96,13 +96,7 @@ describe("opening the file", () => {
     for (const bytes of [workbook("xlsx"), csv()]) { put(bytes); expect(await reviewOf(importer().open("f1"))).toMatchObject({ people: 3, usable: 3 }); }
   });
 
-  it("is also open to Staff who hold the Performance Module, which has its own Import attendance button", async () => {
-    const performance = portal.signIn({ ...staff, username: "pia" }, ["Performance"]);
-    put(workbook("biff8"));
-    expect(await reviewOf(importer(performance).open("f1"))).toMatchObject({ people: 3, usable: 3 });
-  });
-
-  it("is refused for Staff without the Attendance or Performance Module", async () => {
+  it("is refused for Staff without the Performance Module", async () => {
     const other = portal.signIn({ ...staff, username: "bo" }, ["Training"]);
     put(workbook("biff8"));
     expect(await reason(importer(other).open("f1"))).toBe("denied:");
@@ -173,7 +167,8 @@ describe("saving", () => {
     const imported = events.find((e) => e.action === "attendance_file.imported")!;
     expect(imported.metadata).toEqual({ usable_count: 5, rejected_count: 2, replaced_count: 0 });
     expect(events.find((e) => e.action === "biometric_id.linked")!.metadata).toEqual({ linked_count: 1 });
-    const text = JSON.stringify(events);
+    // The clock time and the random idempotency key can hold any digits, so they are left out of the text search.
+    const text = JSON.stringify(events.map(({ occurred_at: _at, idempotency_key: _key, ...rest }: Record<string, unknown>) => rest));
     for (const secret of ["Secret_Report", "Maria", "Juan", "Pedro", "08:01", "17:03", "102", "101", "999", ".xls"]) expect(text).not.toContain(secret);
     expect(events.every((e) => e.module === "Attendance Biometrics")).toBe(true);
   });

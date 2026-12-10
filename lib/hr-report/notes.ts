@@ -11,7 +11,7 @@ const NOTES: { modules: string[] | null; text: string }[] = [
   { modules: ["Employee Information", "Employee Onboarding"], text: "Employee counts are by start date. Imported Employees are not hires. Items marked \"as of\" are a snapshot taken when the report was generated and do not change with the range." },
   { modules: ["Performance"], text: "Performance covers the company Evaluation periods that end inside the range. Each Evaluation is counted once, at its latest submitted version, and averages are over submitted Evaluations only." },
   { modules: ["Training"], text: "A Training is held once its date has passed and it was not cancelled. Completion is Completed out of the results due, with cancelled assignments left out." },
-  { modules: ["Attendance"], text: "Attendance is counted only up to the last imported date. A day with no import is \"no data\", never an absence. Counts follow the same rules as Export payroll inputs and the Performance score." },
+  { modules: ["Performance"], text: "Attendance is counted only up to the last imported date. A day with no import is \"no data\", never an absence. Counts follow the same rules as Export payroll inputs and the Performance score." },
   { modules: null, text: "The report holds counts only: no names, pay, ID numbers or contact details." },
 ];
 
