@@ -95,12 +95,12 @@ describe("the loading page", () => {
     expect(row(container)).toBeTruthy();
   });
 
-  it("uses the same header as the loaded page, with a block for each button as wide as the button and the picker the whole row on a phone", () => {
+  it("uses the same header as the loaded page, with a block for each button (including Import attendance) as wide as the button and the picker the whole row on a phone", () => {
     const { container } = render(<PerformanceSkeleton />);
     const buttons = container.querySelector("div.max-sm\\:w-full") as HTMLElement;
 
     expect(screen.getByRole("heading", { name: "Performance" })).toBeTruthy();
-    expect([...buttons.children].length).toBe(4);
+    expect([...buttons.children].length).toBe(5);
     expect(classes(buttons.children[0])).toContain("max-sm:w-full");
     expect([...buttons.children].every((child) => classes(child).includes("h-[38px]"))).toBe(true);
     cleanup();
