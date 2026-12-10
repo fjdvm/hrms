@@ -68,6 +68,7 @@ export default async function Page({ searchParams }: PageProps<"/interviews">) {
         <InterviewsCalendar
           state={state} title={calendarTitle(state)} interviews={interviews} conflicts={conflicts} interviewers={interviewers}
           jobs={jobs.map((job) => ({ id: job.jobPostingId, title: job.title }))}
+          summary={{ today: totals.interviewsToday, thisWeek: totals.interviewsThisWeek, toSchedule: jobs.reduce((sum, job) => sum + job.toSchedule, 0) }}
         />
       </div>
     );
