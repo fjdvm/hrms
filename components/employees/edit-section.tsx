@@ -1,7 +1,7 @@
 "use client";
 
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Eye, Loader2, Pencil, TriangleAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { revealGovernmentIds, saveSection } from "@/app/(hrms)/employee-information/[id]/actions";
 import { positionChoices } from "@/app/(hrms)/employee-information/role-actions";
+import { barangayChoices, staffChoices } from "@/app/(hrms)/employee-information/choice-actions";
 import { workplaceGroups } from "@/app/(hrms)/employee-information/workplaces/actions";
 import { SCHEDULE_HELP, SECTION_FORMS, helpFor, idsToValues, sectionPayload, selectOptions, validateSection, visibleFields, type EditSection, type FormErrors, type FormValues } from "@/lib/employee-edit-form";
 import { formatIdAsTyped, isIdKind } from "@/lib/government-ids";
@@ -20,16 +21,27 @@ import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
 
 const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
 
-function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces, roles }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean; workplaces?: { pos: string[]; sites: string[] } | null; roles?: string[] | null }) {
+function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces, roles, staff }: { employeeId: number; section: EditSection; initial: FormValues; onDone: () => void; effectiveHint?: boolean; workplaces?: { pos: string[]; sites: string[] } | null; roles?: string[] | null; staff?: string[] | null }) {
   const spec = SECTION_FORMS[section];
   const [values, setValues] = useState<FormValues>({ ...initial, effectiveDate: "" });
   const [errors, setErrors] = useState<FormErrors>({});
   const [failure, setFailure] = useState<string>();
   const [pending, start] = useTrackedTransition();
-  // A new province empties the city, whose choices belong to the old one.
+  // The barangays of the chosen city, fetched when the city is set. Undefined while loading; null when they could not be loaded (the field then stays a text box).
+  const [fetched, setFetched] = useState<{ province: string; city: string; list: string[] | null }>();
+  const { addressProvince, addressCity } = values;
+  useEffect(() => {
+    if (section !== "personal" || !addressProvince || !addressCity) return;
+    let current = true;
+    const done = (list: string[] | null) => { if (current) setFetched({ province: addressProvince, city: addressCity, list }); };
+    barangayChoices(addressProvince, addressCity).then(done, () => done(null));
+    return () => { current = false; };
+  }, [section, addressProvince, addressCity]);
+  const barangays = !addressProvince || !addressCity ? [] : fetched?.province === addressProvince && fetched.city === addressCity ? fetched.list : undefined;
+  // A new province empties the city, and a new city the barangay, whose choices belong to the old one.
   const set = (name: string, raw: string) => {
     const value = section === "governmentIds" && isIdKind(name) ? formatIdAsTyped(name, raw) : raw; // dashes appear as the digits are typed
-    setValues(v => ({ ...v, [name]: value, ...(name === "addressProvince" && value !== v.addressProvince ? { addressCity: "" } : {}) }));
+    setValues(v => ({ ...v, [name]: value, ...(name === "addressProvince" && value !== v.addressProvince ? { addressCity: "", addressBarangay: "" } : {}), ...(name === "addressCity" && value !== v.addressCity ? { addressBarangay: "" } : {}) }));
     setErrors(e => ({ ...e, [name]: "" })); setFailure(undefined);
   };
 
@@ -53,7 +65,11 @@ function Form({ employeeId, section, initial, onDone, effectiveHint, workplaces,
     const f = field.name === "branch" && workplaces ? { ...field, kind: "select" as const, options: () => workplaces.pos, placeholder: "Choose a workplace" } : field;
     // The Position is a Role: a dropdown of the default roles and the published Job Postings' titles (the saved one stays).
     const g = f.name === "position" && roles ? { ...f, kind: "select" as const, options: () => roles, placeholder: "Choose a role" } : f;
-    return render(g);
+    // Reports to is a Staff member: a dropdown of the Portal's Staff (the saved name stays). If the Portal could not answer it stays a text box.
+    const h = g.name === "reportsTo" && staff ? { ...g, kind: "select" as const, options: () => staff, placeholder: "Choose a Staff member" } : g;
+    // Barangay follows the city; if the list could not be loaded it stays a text box.
+    const i = h.name === "addressBarangay" ? (barangays ? { ...h, options: () => barangays, placeholder: addressCity ? "Choose a barangay" : "Choose a city first" } : barangays === null ? { ...h, kind: "text" as const } : h) : h;
+    return render(i);
   };
   const render = (f: (typeof spec.fields)[number]) => {
     const id = `edit-${section}-${f.name}`;
@@ -132,14 +148,16 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
   const [loadError, setLoadError] = useState<string>();
   const [workplaces, setWorkplaces] = useState<{ pos: string[]; sites: string[] } | null>();
   const [roles, setRoles] = useState<string[] | null>();
+  const [staff, setStaff] = useState<string[] | null>();
   const needsReveal = section === "governmentIds";
 
   const change = async (next: boolean) => {
     setOpen(next);
-    if (!next) { setLoaded(undefined); setLoadError(undefined); setWorkplaces(undefined); setRoles(undefined); return; }
+    if (!next) { setLoaded(undefined); setLoadError(undefined); setWorkplaces(undefined); setRoles(undefined); setStaff(undefined); return; }
     if (section === "employment") {
       workplaceGroups().then(setWorkplaces, () => setWorkplaces(null));
       positionChoices().then(setRoles, () => setRoles(null));
+      staffChoices().then(setStaff, () => setStaff(null));
     }
     if (!needsReveal) return;
     const result = await revealGovernmentIds(employeeId);
@@ -168,7 +186,7 @@ export function EditSectionButton({ employeeId, section, initial, label = "Edit"
             <button type="button" aria-label="Close" className="-mr-[4px] -mt-[2px] shrink-0 rounded-md p-[6px] text-zinc-500 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><X aria-hidden className="size-[18px]" /></button>
           </DialogClose>
         </div>
-        {ready ? <Form key={`${workplaces ? "w" : "p"}${roles ? "r" : "p"}`} employeeId={employeeId} section={section} initial={loaded ?? initial} workplaces={workplaces} roles={roles} onDone={() => change(false)} />
+        {ready ? <Form key={`${workplaces ? "w" : "p"}${roles ? "r" : "p"}${staff ? "s" : "p"}`} employeeId={employeeId} section={section} initial={loaded ?? initial} workplaces={workplaces} roles={roles} staff={staff} onDone={() => change(false)} />
           : <p role={loadError ? "alert" : "status"} className={`px-[24px] py-[28px] text-sm ${loadError ? "text-destructive" : "text-zinc-500"}`}>{loadError ?? "Loading…"}</p>}
       </DialogContent>
     </Dialog>

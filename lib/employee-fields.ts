@@ -1,4 +1,7 @@
 import places from "./data/philippine-places.json";
+import { EMPLOYMENT_TYPES } from "./offer-terms";
+
+export { EMPLOYMENT_TYPES };
 
 /** Client-safe value lists shared by the Employee forms, list and server validation. */
 
@@ -12,6 +15,10 @@ export const isWorking = (status: string) => (WORKING_STATUSES as readonly strin
 export const CURRENT_STATUSES = ["Onboarding", ...WORKING_STATUSES] as const;
 /** The statuses Staff may set by hand. Onboarding is entered at hire and left only by activation. */
 export const EDITABLE_EMPLOYEE_STATUSES: readonly EmployeeStatus[] = EMPLOYEE_STATUSES.filter((s) => s !== "Onboarding");
+
+/** What the Employee profile offers for Sex and Civil status. A value saved before these lists existed stays selectable until it is changed. */
+export const SEXES = ["Male", "Female"] as const;
+export const CIVIL_STATUSES = ["Single", "Married", "Widowed", "Separated", "Divorced"] as const;
 
 export const RELATIONSHIPS = ["Spouse", "Partner", "Parent", "Child", "Sibling", "Grandparent", "Relative", "Guardian", "Friend", "Other"] as const;
 

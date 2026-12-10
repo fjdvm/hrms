@@ -126,20 +126,23 @@ describe("Job title role dropdown", () => {
 describe("Location by role", () => {
   const location = () => document.querySelector('[name="location"]') as HTMLElement;
 
-  it("is a POS branch dropdown only for a POS role, and free text for any other role", async () => {
-    renderForm({ workplaces: ["Antipolo Store Branch", "Cainta Bazaar"] });
-    expect(location().tagName).toBe("INPUT");
+  it("is a POS branch dropdown for a POS role, and a dropdown of every open workplace with Custom for any other role", async () => {
+    renderForm({ workplaces: ["Antipolo Store Branch", "Cainta Bazaar"], sites: ["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar"] });
+    const labels = () => [...(location() as HTMLSelectElement).options].map((option) => option.textContent);
+    expect(location().tagName).toBe("SELECT");
+    expect(labels()).toEqual(["Choose a location", "Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom…"]);
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Cashier" }));
-    expect(location().tagName).toBe("SELECT");
-    expect([...(location() as HTMLSelectElement).options].map((option) => option.textContent)).toEqual(["Select a POS branch", "Antipolo Store Branch", "Cainta Bazaar"]);
+    expect(labels()).toEqual(["Select a POS branch", "Antipolo Store Branch", "Cainta Bazaar"]);
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Head Cook" }));
-    expect(location().tagName).toBe("INPUT");
-    await userEvent.type(location(), "Commissary, Cainta");
-    expect((location() as HTMLInputElement).value).toBe("Commissary, Cainta");
+    expect(labels()).toEqual(["Choose a location", "Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom…"]);
+    await userEvent.selectOptions(location() as HTMLSelectElement, "Custom…");
+    await userEvent.type(document.querySelector('input[name="location"]') as HTMLInputElement, "Commissary, Cainta");
+    expect((document.querySelector('input[name="location"]') as HTMLInputElement).value).toBe("Commissary, Cainta");
     await open();
     await userEvent.click(screen.getByRole("option", { name: "General Manager" }));
     expect(location().tagName).toBe("SELECT");
   });
+
 });

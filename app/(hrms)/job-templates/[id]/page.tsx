@@ -6,6 +6,7 @@ import { JobPostingForm } from "@/components/job-postings/job-posting-form";
 import { readAiConfig } from "@/lib/ai/config";
 import { requireModule } from "@/lib/portal/staff";
 import { rolesForRequest } from "@/lib/portal/roles";
+import { postingsForRequest } from "@/lib/portal/postings";
 import { templatesForRequest } from "@/lib/portal/templates";
 import { addJobRole } from "../../job-postings/actions";
 import { removeTemplate, updateTemplate } from "../actions";
@@ -15,6 +16,8 @@ export default async function Page({
 }: PageProps<"/job-templates/[id]">) {
   await requireModule("Job Postings");
   const roles = await (await rolesForRequest()).list();
+  const postings = await postingsForRequest();
+  const [workplaces, sites] = await Promise.all([postings.workplaceNames(), postings.siteNames()]);
   const { id } = await params;
   const template = (await (await templatesForRequest()).list()).find(
     (t) => t.id === id,
@@ -38,6 +41,8 @@ export default async function Page({
       </div>
       <JobPostingForm
         template
+        workplaces={workplaces}
+        sites={sites}
         canDraftWithAi={readAiConfig().enabled["job-draft"]}
         posting={template}
         roles={roles}

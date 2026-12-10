@@ -57,7 +57,10 @@ it("takes any other role's Location as a place: an open workplace links to it, a
   expect(typed.location).toBe("Commissary, Cainta");
   expect(await rows(`SELECT source, is_active FROM hrms_workplaces WHERE name = 'Commissary, Cainta'`)).toEqual([{ source: "hrms", is_active: true }]);
   expect(await rows(`SELECT (workplace_id = (SELECT id FROM hrms_workplaces WHERE name = 'Commissary, Cainta')) AS linked FROM job_postings WHERE id = '${typed.id}'`)).toEqual([{ linked: true }]);
-  expect((await postings.siteNames())).toContain("Commissary, Cainta");
+  const sites = await postings.siteNames();
+  expect(sites).toContain("Commissary, Cainta");
+  // Every open workplace is offered to a role that is not a POS role, HRMS sites first, so the dropdown is not empty when only POS branches exist.
+  expect(sites).toEqual(["Commissary, Cainta", "Main Kitchen", "Antipolo Store Branch"]);
   const kitchen = await postings.saveDraft({ title: "Baker", location: "main kitchen" });
   expect(kitchen.location).toBe("Main Kitchen");
   expect(await refusal(postings.saveDraft({ title: "Baker", location: "Old Stall" }))).toMatch(/closed/);

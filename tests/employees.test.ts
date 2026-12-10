@@ -195,9 +195,9 @@ it('rejects invalid dates, mobiles, required fields, section injection and unaut
 it('records the hire and every employment change with effective dates, hiding pay from other roles', async () => {
   expect(await employees().history(1)).toContainEqual(expect.objectContaining({ kind: 'Hired', effectiveDate: '2026-01-01', newValue: expect.objectContaining({ position: 'Cashier',schedule: 'Mon-Fri',probation: '6 months',startDate: '2026-01-01' }) }));
   await db.exec(`INSERT INTO hrms_workplaces (name,source) VALUES ('Taytay','hrms')`);
-  await employees().editSection(1,'employment',{ position: 'Supervisor', department: 'Retail', branch: 'Taytay', employmentType: 'Regular', reportsTo: 'Ana' },'2026-12-01');
+  await employees().editSection(1,'employment',{ position: 'Supervisor', department: 'Retail', branch: 'Taytay', employmentType: 'Part-time', reportsTo: 'Ana' },'2026-12-01');
   const history = await employees().history(1);
-  for (const [field,oldValue,newValue] of [['position','Cashier','Supervisor'],['department',null,'Retail'],['branch','Cainta','Taytay'],['employmentType','Full-time','Regular'],['reportsTo','Liza','Ana']]) {
+  for (const [field,oldValue,newValue] of [['position','Cashier','Supervisor'],['department',null,'Retail'],['branch','Cainta','Taytay'],['employmentType','Full-time','Part-time'],['reportsTo','Liza','Ana']]) {
     expect(history).toContainEqual(expect.objectContaining({ field,oldValue,newValue,effectiveDate: '2026-12-01' }));
   }
   for (const role of ['Super Admin','HRMS Manager']) {

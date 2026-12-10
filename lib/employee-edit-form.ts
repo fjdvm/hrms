@@ -6,7 +6,8 @@ import { CONTACT_NAME_KEYS } from "./employee-contact";
 import { PERSON_NAME_MESSAGE, personNameProblem } from "./validators/person-name";
 import { idDigits, idExample, idProblem, type IdKind } from "./government-ids";
 import { BIOMETRIC_ID_MAX, biometricIdProblem } from "./validators/biometric-id";
-import { EDITABLE_EMPLOYEE_STATUSES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS } from "./employee-fields";
+import { CIVIL_STATUSES, EDITABLE_EMPLOYEE_STATUSES, EMPLOYMENT_TYPES, PHILIPPINE_PLACES, PROVINCES, RELATIONSHIPS, SEXES } from "./employee-fields";
+import { composeName, splitName } from "./employee-name";
 import { DEPARTMENTS } from "./departments";
 
 export type FieldSpec = {
@@ -49,23 +50,28 @@ export const hasNoShift = (values: FormValues) => SHIFT_FIELDS.every((name) => (
 /** An emergency contact saved as one name before the split: it has a First name and no Last name yet. */
 export const isLegacyContact = (initial: FormValues) => !!initial.firstName?.trim() && !initial.lastName?.trim();
 const ON_ID = "As on the contact's ID.";
+/** The Personal section's name parts: the form shows them, but the Employee's name is saved whole as `name`. */
+export const NAME_PART_KEYS = ["firstName", "middleName", "lastName"] as const;
 
 export const helpFor = (field: FieldSpec, initial: FormValues) => (typeof field.help === "function" ? field.help(initial) : field.help);
 
 export const SECTION_FORMS: Record<EditSection, { title: string; fields: FieldSpec[]; effectiveDate?: boolean; notice?: string; noticeWhen?: (values: FormValues) => boolean; footnote?: string }> = {
   personal: { title: "Personal information", fields: [
-    { name: "name", label: "Full name", required: true }, { name: "birthday", label: "Birthday", kind: "date" },
-    { name: "sex", label: "Sex" }, { name: "civilStatus", label: "Civil status" }, { name: "mobile", label: "Mobile" },
+    { name: "firstName", label: "First name", required: true }, { name: "middleName", label: "Middle name (optional)", placeholder: "Optional" },
+    { name: "lastName", label: "Last name", required: true, optionalWhen: initial => !initial.lastName?.trim() && !!initial.firstName?.trim(), help: initial => (initial.firstName?.trim() && !initial.lastName?.trim() ? "Saved earlier as one name. Add the last name when you have it." : "") },
+    { name: "birthday", label: "Birthday", kind: "date" },
+    { name: "sex", label: "Sex", kind: "select", options: () => SEXES, placeholder: "Choose sex" },
+    { name: "civilStatus", label: "Civil status", kind: "select", options: () => CIVIL_STATUSES, placeholder: "Choose civil status" }, { name: "mobile", label: "Mobile" },
     { name: "email", label: "Email", required: true },
     { name: "addressStreet", label: "House no. and street", wide: true },
-    { name: "addressBarangay", label: "Barangay" },
+    { name: "addressBarangay", label: "Barangay", kind: "select", options: () => [], placeholder: "Choose a barangay" },
     { name: "addressProvince", label: "Province", kind: "select", options: () => PROVINCES, placeholder: "Choose a province" },
     { name: "addressCity", label: "City / municipality", kind: "select", options: v => PHILIPPINE_PLACES[v.addressProvince] ?? [], placeholder: "Choose a city or municipality" },
     { name: "addressZip", label: "ZIP code" },
   ] },
   employment: { title: "Employment", effectiveDate: true, notice: NO_SHIFT_NOTICE, noticeWhen: hasNoShift, footnote: "Saved to the employee history.", fields: [
     { name: "position", label: "Position", required: true }, { name: "department", label: "Department", kind: "select", options: () => DEPARTMENTS, placeholder: "Not set" },
-    { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true },
+    { name: "branch", label: "Branch", required: true }, { name: "employmentType", label: "Employment type", required: true, kind: "select", options: () => EMPLOYMENT_TYPES, placeholder: "Choose an employment type" },
     { name: "startDate", label: "Start date", kind: "date", required: true }, { name: "probationEndDate", label: "Probation ends", kind: "date" },
     { name: "reportsTo", label: "Reports to", required: true },
     { name: "biometricId", label: "Biometric ID", placeholder: "Optional", help: `Digits only, up to ${BIOMETRIC_ID_MAX}. The number the scanner uses for this person; one Employee per number.` },
@@ -111,7 +117,7 @@ export function validateSection(section: EditSection, values: FormValues, today:
     else if (section === "governmentIds") { const problem = idProblem(field.name as IdKind, value); if (problem) errors[field.name] = problem; }
     if (field.kind === "date" && !validDate(value)) errors[field.name] = "Enter a valid date.";
     else if (field.name === "birthday" && value > today) errors[field.name] = "Birthday can't be in the future.";
-    if (section === "emergencyContact" && (CONTACT_NAME_KEYS as readonly string[]).includes(field.name)) {
+    if ((section === "emergencyContact" && (CONTACT_NAME_KEYS as readonly string[]).includes(field.name)) || (section === "personal" && (NAME_PART_KEYS as readonly string[]).includes(field.name))) {
       const problem = personNameProblem(value);
       if (problem) errors[field.name] = problem === "too-long" ? "Too long." : PERSON_NAME_MESSAGE;
     }
@@ -120,7 +126,7 @@ export function validateSection(section: EditSection, values: FormValues, today:
     if (field.name === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) errors[field.name] = "Enter a valid email address.";
     if (field.kind === "number" && !(/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 2147483647)) errors[field.name] = "Enter a whole peso amount of at least 1.";
     if (field.name === "addressZip" && !/^\d{4}$/.test(value)) errors[field.name] = "Use the 4-digit ZIP code.";
-    if (field.kind === "select" && field.name !== "relationship" && value !== initial[field.name] && !selectOptions(field, values, initial).includes(value)) errors[field.name] = `Choose a ${field.label.toLowerCase()}.`;
+    if (field.kind === "select" && field.name !== "relationship" && field.name !== "addressBarangay" && value !== initial[field.name] && !selectOptions(field, values, initial).includes(value)) errors[field.name] = `Choose a ${field.label.toLowerCase()}.`;
     if (field.name === "relationship" && !(RELATIONSHIPS as readonly string[]).includes(value) && value !== initial.relationship) errors[field.name] = "Choose a relationship.";
   }
   if (section === "personal") {
@@ -159,8 +165,13 @@ export function sectionPayload(section: EditSection, values: FormValues, initial
   const addressChanged = section === "personal" && ADDRESS_FIELDS.some(changed);
   for (const field of visibleFields(section, initial)) {
     const value = (values[field.name] ?? "").trim();
+    if (section === "personal" && (NAME_PART_KEYS as readonly string[]).includes(field.name)) continue;
     if (section !== "governmentIds" && !changed(field.name) && !(addressChanged && ADDRESS_FIELDS.includes(field.name))) continue;
     payload[field.name] = field.kind === "number" ? Number(value) : section === "governmentIds" && value && !idProblem(field.name as IdKind, value) ? idDigits(value) : value || null;
+  }
+  // The name is saved whole: when any part changed, the three parts are put together again.
+  if (section === "personal" && NAME_PART_KEYS.some(changed)) {
+    payload.name = composeName({ firstName: values.firstName ?? "", middleName: values.middleName ?? "", lastName: values.lastName ?? "" });
   }
   // The shift travels whole: if any part changed, all three are sent, and three empty values clear it.
   if (section === "employment" && SHIFT_FIELDS.some((name) => (values[name] ?? "").trim() !== (initial[name] ?? "").trim())) {
@@ -182,7 +193,7 @@ export function initialValues(section: EditSection, employee: EmployeeDetail): F
       const { address, homeAddress } = employee.personal;
       const structured = Object.values(address).some(Boolean);
       // An address saved before the structured fields lands in the street line, so it is kept until someone tidies it.
-      return pick({ ...employee.personal, addressStreet: structured ? address.street : homeAddress, addressBarangay: address.barangay,
+      return pick({ ...employee.personal, ...splitName(employee.personal.name), addressStreet: structured ? address.street : homeAddress, addressBarangay: address.barangay,
         addressCity: address.city, addressProvince: address.province, addressZip: address.zip });
     }
     case "employment": {

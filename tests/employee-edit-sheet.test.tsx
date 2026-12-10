@@ -78,7 +78,8 @@ describe("the fields", () => {
     const fields = [/Position/, /Branch/, /Employment type/, /Start date/, /Probation ends/, /Reports to/, "Effective date"]
       .map((label) => within(dialog).getByLabelText(label));
     expect(fields).toHaveLength(7);
-    for (const field of fields) has(field, "h-[40px]", "w-full", "min-w-0", "max-w-full", "appearance-none", "rounded-lg", "shadow-none");
+    // A dropdown keeps the browser's arrow, so it is not `appearance-none`.
+    for (const field of fields) has(field, "h-[40px]", "w-full", "min-w-0", "max-w-full", ...(field.tagName === "SELECT" ? [] : ["appearance-none"]), "rounded-lg", "shadow-none");
     expect(within(dialog).queryByLabelText(/Work schedule/, { selector: "input[type=text]" })).toBeNull();
   });
 
