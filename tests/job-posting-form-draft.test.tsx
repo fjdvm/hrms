@@ -19,6 +19,9 @@ const aiFailure = (failure: Record<string, unknown>, draftsLeft = 17) => ({ ok: 
 
 let action: ReturnType<typeof vi.fn>;
 beforeEach(() => {
+  Element.prototype.scrollIntoView = () => {};
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.releasePointerCapture = () => {};
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   action = vi.fn(async () => ({}));
   actions.jobDraftStatus.mockResolvedValue({ enabled: true, draftsLeft: 17, limit: 20 });
@@ -162,8 +165,10 @@ describe("the preview", () => {
 describe("Use this draft", () => {
   it("fills only Summary, Responsibilities, Qualifications and Benefits, and keeps every other value as typed", async () => {
     renderForm({ posting: { id: "n", title: "Branch Cashier" } });
-    await userEvent.selectOptions(field("department"), "Retail");
-    await userEvent.selectOptions(field("location"), "Custom…");
+    await userEvent.click(screen.getByRole("combobox", { name: /Department/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Retail" }));
+    await userEvent.click(screen.getByRole("combobox", { name: /Location/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Custom/ }));
     await userEvent.type(field("location-custom"), "Cainta branch");
     await userEvent.click(screen.getByLabelText("Part-time"));
     await userEvent.type(field("openings"), "3");
@@ -186,8 +191,8 @@ describe("Use this draft", () => {
     expect(field("qualifications").value).toBe(draft.qualifications.join("\n"));
     expect(field("benefits").value).toBe("Free meals on shift");
     expect(field("title").value).toBe("Branch Cashier");
-    expect(field("department").value).toBe("Retail");
-    expect(field("location").value).toBe("Cainta branch");
+    expect(screen.getByRole("combobox", { name: /Department/ }).textContent).toBe("Retail");
+    expect(screen.getByRole("combobox", { name: /Location/ }).textContent).toBe("Cainta branch");
     expect((screen.getByLabelText("Part-time") as HTMLInputElement).checked).toBe(true);
     expect(field("openings").value).toBe("3");
     expect(field("salaryFrom").value).toBe("15000");
@@ -220,7 +225,8 @@ describe("Use this draft", () => {
       renderForm({ posting: { id: "n", title: "Branch Cashier" } });
       await userEvent.type(field("summary"), "My own summary");
       await userEvent.type(field("benefits"), "My own perk");
-      await userEvent.selectOptions(field("department"), "Retail");
+      await userEvent.click(screen.getByRole("combobox", { name: /Department/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Retail" }));
       await openAndGenerate();
       await useDraft();
     });
@@ -236,7 +242,7 @@ describe("Use this draft", () => {
       expect(field("benefits").value).toBe("My own perk");
       expect(field("responsibilities").value).toBe("");
       expect(field("qualifications").value).toBe("");
-      expect(field("department").value).toBe("Retail");
+      expect(screen.getByRole("combobox", { name: /Department/ }).textContent).toBe("Retail");
       expect(screen.queryByText(/AI-drafted from your notes/)).toBeNull();
       expect(action).not.toHaveBeenCalled();
     });
@@ -244,7 +250,7 @@ describe("Use this draft", () => {
       await userEvent.click(within(dialog()).getByRole("button", { name: "Replace" }));
       await waitFor(() => expect(field("summary").value).toBe(draft.summary));
       expect(field("benefits").value).toBe("Free meals on shift");
-      expect(field("department").value).toBe("Retail");
+      expect(screen.getByRole("combobox", { name: /Department/ }).textContent).toBe("Retail");
       expect(screen.getByText(/AI-drafted from your notes/)).toBeTruthy();
     });
   });
@@ -334,5 +340,28 @@ describe("the page does not poll", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(actions.jobDraftStatus).not.toHaveBeenCalled();
     expect(actions.draftJobDescription).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("failed publication", () => {
+  it("keeps entered fields and the publish intent for a retry", async () => {
+    action.mockResolvedValue({ error: "Please correct the posting.", fieldErrors: { summary: "Required" } });
+    renderForm();
+    await userEvent.type(field("title"), "Cashier");
+    await userEvent.click(screen.getByRole("combobox", { name: /Department/ }));
+    await userEvent.click(screen.getByRole("option", { name: "Retail" }));
+    await userEvent.type(field("summary"), "A completed summary");
+    await userEvent.click(screen.getByLabelText("Part-time"));
+    await userEvent.click(screen.getByRole("button", { name: "Publish job" }));
+    await screen.findByText("Please correct the posting.");
+    expect(field("title").value).toBe("Cashier");
+    expect(field("summary").value).toBe("A completed summary");
+    expect(screen.getByRole("combobox", { name: /Department/ }).textContent).toBe("Retail");
+    expect((screen.getByLabelText("Part-time") as HTMLInputElement).checked).toBe(true);
+    expect((action.mock.calls[0][1] as FormData).get("intent")).toBe("publish");
+    await userEvent.click(screen.getByRole("button", { name: "Publish job" }));
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(2));
+    expect((action.mock.calls[1][1] as FormData).get("summary")).toBe("A completed summary");
   });
 });

@@ -34,15 +34,15 @@ function Notice({ children, action }: { children: React.ReactNode; action?: Reac
 
 function ApplicantsTable({ rows, flags }: { rows: ApplicationListItem[]; flags: Map<number, FlagState> }) {
   return (
-    <Table className="min-w-[900px]">
+    <Table className="min-w-0 table-fixed whitespace-normal max-md:[&_thead]:sr-only max-md:[&_tr]:block max-md:[&_td]:block max-md:[&_td]:py-1 max-md:[&_td]:text-left max-md:[&_td:not(:first-child)]:before:mr-2 max-md:[&_td:not(:first-child)]:before:text-xs max-md:[&_td:not(:first-child)]:before:font-medium max-md:[&_td:not(:first-child)]:before:text-muted-foreground max-md:[&_td:not(:first-child)]:before:content-[attr(data-label)]">
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
-          <TableHead className={`${HEAD}`}>Applicant</TableHead>
-          <TableHead className={`${HEAD}`}>Applied for</TableHead>
+          <TableHead className={`${HEAD} w-[24%]`}>Applicant</TableHead>
+          <TableHead className={`${HEAD} w-[22%]`}>Applied for</TableHead>
           <TableHead className={`${HEAD}`}>Source</TableHead>
           <TableHead className={`${HEAD}`}>Applied</TableHead>
           <TableHead className={`${HEAD}`}>Stage</TableHead>
-          <TableHead className={HEAD}>Next step</TableHead>
+          <TableHead className={`${HEAD} w-[19%]`}>Next step</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -51,16 +51,16 @@ function ApplicantsTable({ rows, flags }: { rows: ApplicationListItem[]; flags: 
             <TableCell className={CELL}>
               <PersonCell name={row.applicantName} subtitle={row.applicantEmail} href={`/applicants/${row.id}`} badge={flags.has(row.id) ? <PreviousEmployeeBadge state={flags.get(row.id) as FlagState} /> : undefined} />
             </TableCell>
-            <TableCell className={CELL}>
+            <TableCell data-label="Applied for:" className={`${CELL} break-words`}>
               <p>{row.jobPostingTitle}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{row.location}</p>
             </TableCell>
-            <TableCell className={CELL}>{row.source}</TableCell>
-            <TableCell className={CELL}>{formatApplied(row.appliedAt)}</TableCell>
-            <TableCell className={CELL}>
+            <TableCell data-label="Source:" className={`${CELL} break-words`}>{row.source}</TableCell>
+            <TableCell data-label="Applied:" className={CELL}>{formatApplied(row.appliedAt)}</TableCell>
+            <TableCell data-label="Stage:" className={CELL}>
               <Badge variant={STAGE_BADGE[row.stage]}>{row.stage}</Badge>
             </TableCell>
-            <TableCell className={`${CELL} ${row.stage === "New" || row.stage === "Rejected" ? "text-muted-foreground" : ""}`}>
+            <TableCell data-label="Next step:" className={`${CELL} break-words ${row.stage === "New" || row.stage === "Rejected" ? "text-muted-foreground" : ""}`}>
               {row.nextStep}
             </TableCell>
           </TableRow>
@@ -134,7 +134,7 @@ async function Listing({ page, stage, search, job }: { page: number; stage: Appl
           <p className="ml-auto text-xs text-muted-foreground">{formatShowing(total)}</p>
         </div>
       </StatusTabs>
-      <div className={TABLE_PANEL}>
+      <div className={`${TABLE_PANEL} min-w-0 !overflow-visible`}>
         {total === 0 ? (
           <Notice>
             <p>{filtered ? "No applicants match these filters." : "No applicants yet."}</p>
