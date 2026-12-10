@@ -96,7 +96,7 @@ describe("System links in the sidebar", () => {
 
   it("leaves the POS and IMS links unchanged", async () => {
     const urls = await load({});
-    expect(urls["Point of Sale System"]).toBe("https://web-pos-alpha-vert.vercel.app/");
+    expect(urls["Point of Sale System"]).toBe("https://pos.brenraphaels.tech/");
     expect(urls["Inventory Management System"]).toBe("https://ims.brenraphaels.tech/");
   });
 
