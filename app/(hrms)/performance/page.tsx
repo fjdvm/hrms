@@ -7,10 +7,9 @@ import { PAGE } from "@/components/hiring/parts";
 import { PerformanceNoAccess } from "@/components/performance/no-access";
 import { PerformanceList } from "@/components/performance/performance-list";
 import { PerformanceHeader } from "@/components/performance/performance-header";
-import { ImportAttendanceButtonSkeleton, ImportPosButtonSkeleton, PerformanceListSkeleton, PeriodSelectorSkeleton } from "@/components/performance/performance-skeleton";
+import { ImportPosButtonSkeleton, PerformanceListSkeleton, PeriodSelectorSkeleton } from "@/components/performance/performance-skeleton";
 import { ImportPosSalesDialog } from "@/components/performance/import-pos-sales-dialog";
 import { ImportAttendance } from "@/components/attendance/import-dialog";
-import { ATTENDANCE_MODULE } from "@/lib/attendance-page";
 import { PeriodSelector } from "@/components/performance/period-selector";
 import { PerformanceRetry } from "@/components/performance/retry-button";
 import { TopSalesCard } from "@/components/performance/top-sales-card";
@@ -71,14 +70,6 @@ async function ImportPosControl() {
   return <ImportPosSalesDialog goLiveDate={goLive?.date ?? null} today={today} />;
 }
 
-/**
- * The Import attendance button, for a Performance Module holder who also holds the Attendance Module (the import itself is checked on the Attendance Module).
- * It opens the same dialog as the Attendance page; a confirmed import refreshes this page, so the list's attendance column and counts show the new rows.
- */
-async function ImportAttendanceControl() {
-  return (await staffWithModule(ATTENDANCE_MODULE)) ? <ImportAttendance /> : null;
-}
-
 /** The Top sales card behind its own Suspense boundary, so a slow ranking never holds back the evaluation list. */
 const TopSales = ({ searchParams }: { searchParams: Search }) => (
   <Suspense fallback={<TopSalesSkeleton />}><TopSalesCard searchParams={searchParams} /></Suspense>
@@ -125,7 +116,7 @@ export default async function Page({ searchParams }: PageProps<"/performance">) 
       <PerformanceHeader>
         <Suspense fallback={<PeriodSelectorSkeleton />}><Controls searchParams={searchParams} /></Suspense>
         <Suspense fallback={<ImportPosButtonSkeleton />}><ImportPosControl /></Suspense>
-        <Suspense fallback={<ImportAttendanceButtonSkeleton />}><ImportAttendanceControl /></Suspense>
+        <ImportAttendance />
         <Button asChild variant="outline" className={OUTLINE}><Link href="/performance/calendar">Company calendar</Link></Button>
         <Button asChild variant="outline" className={OUTLINE}><Link href="/performance/kpis">KPI setup</Link></Button>
       </PerformanceHeader>
