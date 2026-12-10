@@ -10,8 +10,10 @@ import { AttendanceNote } from "./attendance-note";
 import { ImportsTable } from "./imports-table";
 import { WithoutIdTable } from "./without-id-table";
 
-export type AttendanceTab = "imports" | "without";
-export const tabFromParam = (value: string | undefined): AttendanceTab => (value === "without" ? "without" : "imports");
+import type { AttendanceTab } from "./attendance-tab";
+
+export type { AttendanceTab } from "./attendance-tab";
+export { tabFromParam } from "./attendance-tab";
 
 const norm = (text: string) => text.trim().toLowerCase();
 
