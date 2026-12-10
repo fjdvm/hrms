@@ -143,7 +143,7 @@ export const systems: SystemItem[] = [
     desc: "Retail & register checkout",
     icon: CreditCard,
     active: false,
-    url: "https://web-pos-alpha-vert.vercel.app/",
+    url: "https://pos.brenraphaels.tech/",
   },
   {
     fullName: "Inventory Management System",
