@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { TAB, TAB_OFF, TAB_ON, TabCount } from "@/components/ui/status-tabs";
@@ -26,10 +27,12 @@ type Props<T extends string> = {
   search: string;
   onSearch: (value: string) => void;
   placeholder: string;
+  /** More filters, shown after the search in the filter row (the Performance list's Location dropdown). */
+  children?: ReactNode;
 };
 
-/** Underline tabs with their counts in a card, and the search in a filter row under them. */
-export function FilterBar<T extends string>({ label, tabs, active, counts, onChange, searchLabel, search, onSearch, placeholder }: Props<T>) {
+/** Underline tabs with their counts in a card, and the search (and any other filters) in a filter row under them. */
+export function FilterBar<T extends string>({ label, tabs, active, counts, onChange, searchLabel, search, onSearch, placeholder, children }: Props<T>) {
   return (
     <div className={FILTER_BAR}>
       <div role="group" aria-label={label} className={FILTER_CHIPS}>
@@ -46,6 +49,7 @@ export function FilterBar<T extends string>({ label, tabs, active, counts, onCha
         <Search aria-hidden className={SEARCH_ICON} />
         <Input type="search" value={search} onChange={(event) => onSearch(event.target.value)} placeholder={placeholder} className={SEARCH_INPUT} />
       </label>
+      {children}
       </div>
     </div>
   );

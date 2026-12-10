@@ -7,9 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { CELL, HEAD, InfoNote } from "@/components/hiring/parts";
-import { EVALUATION_TABS, type EvaluationTab } from "@/lib/performance-evaluations-terms";
+import { ViewDropdown } from "@/components/employees/view-dropdown";
+import { EVALUATION_TABS, tabCounts, type EvaluationTab } from "@/lib/performance-evaluations-terms";
 import type { Roster } from "@/lib/performance-evaluations";
-import { PERFORMANCE_NOTE, evaluationHref, importText, inTab, matchesSearch, notScoredText, profileHref, scoreText, shiftText, statusBadge } from "@/lib/performance-list";
+import { PERFORMANCE_NOTE, evaluationHref, importText, inLocation, inTab, locationsOf, matchesSearch, notScoredText, profileHref, scoreText, shiftText, statusBadge } from "@/lib/performance-list";
 import { cn } from "@/lib/utils";
 import { FilterBar } from "./filter-bar";
 import { SetUpPeriodDialog, type SetUpPeriodData } from "./set-up-period-dialog";
@@ -66,20 +67,28 @@ function Empty({ roster, setup }: { roster: Roster; setup: SetUpPeriodData }) {
 
 /**
  * The Performance list for one period: the progress card with the warning for anyone not scored, the tabs All, Draft, In review and
- * Evaluated with their counts, a search by name or employee number, and one row per Employee. Everything the roster returns is
- * here already, so tabs and search narrow it on the screen without another request.
+ * Evaluated with their counts, a search by name or employee number, a Location filter, and one row per Employee (Cashiers only, so the
+ * row shows where they work rather than their position). Everything the roster returns is here already, so tabs, search and location
+ * narrow it on the screen without another request; the tab counts follow the location, the progress card stays the whole period's.
  */
 export function PerformanceList({ roster, setup, topSales }: { roster: Roster; setup: SetUpPeriodData; topSales?: React.ReactNode }) {
   const [tab, setTab] = useState<EvaluationTab>("All");
   const [search, setSearch] = useState("");
-  const shown = roster.rows.filter((row) => inTab(row, tab) && matchesSearch(row, search));
+  const [location, setLocation] = useState<string | undefined>(undefined);
+  const locations = locationsOf(roster.rows);
+  const atLocation = roster.rows.filter((row) => inLocation(row, location));
+  const counts = location === undefined ? roster.counts : tabCounts(atLocation.map((row) => row.status));
+  const shown = atLocation.filter((row) => inTab(row, tab) && matchesSearch(row, search));
   const empty = roster.counts.All === 0;
 
   return (
     <>
       <Progress roster={roster} />
       {topSales}
-      <FilterBar label="Status" tabs={EVALUATION_TABS} active={tab} counts={roster.counts} onChange={setTab} searchLabel="Search employees" search={search} onSearch={setSearch} placeholder="Search employees" />
+      <FilterBar label="Status" tabs={EVALUATION_TABS} active={tab} counts={counts} onChange={setTab} searchLabel="Search employees" search={search} onSearch={setSearch} placeholder="Search employees">
+        <ViewDropdown label="Location" ariaLabel="Filter by location" value={location} onChoose={setLocation}
+          options={[{ value: undefined, label: "All locations", count: roster.rows.length }, ...locations.map((entry) => ({ value: entry.location as string | undefined, label: entry.location, count: entry.count }))]} />
+      </FilterBar>
 
       <Card className="flex flex-col gap-[14px] overflow-auto rounded-xl px-5 py-1 shadow-none max-sm:gap-[16px] max-sm:overflow-visible max-sm:border-0 max-sm:bg-transparent max-sm:p-0">
         {empty ? <Empty roster={roster} setup={setup} /> : shown.length === 0 ? (
@@ -89,7 +98,7 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
             <TableHeader>
               <TableRow className="border-border-subtle hover:bg-transparent">
                 <TableHead className={`${HEAD}`}>Employee</TableHead>
-                <TableHead className={`${HEAD}`}>Position</TableHead>
+                <TableHead className={`${HEAD}`}>Location</TableHead>
                 <TableHead className={`${HEAD}`}>Shift</TableHead>
                 <TableHead className={`${HEAD}`}>Score</TableHead>
                 <TableHead className={`${HEAD}`}>Attendance import</TableHead>
@@ -109,7 +118,7 @@ export function PerformanceList({ roster, setup, topSales }: { roster: Roster; s
                       </Link>
                     </TableCell>
                     <TableCell className={CELL}>
-                      <div className="flex flex-col gap-[2px]"><span className="text-sm font-medium">{row.position}</span><span className="text-xs text-muted-foreground">{row.branch}</span></div>
+                      <span className="text-sm font-medium">{row.branch}</span>
                     </TableCell>
                     <TableCell className={CELL}>{shiftText(row.shift)}</TableCell>
                     <TableCell className={cn(CELL, "font-medium")}>{scoreText(row)}</TableCell>

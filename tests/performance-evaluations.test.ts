@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PeriodError, RosterError, performanceFor, type RawAttendanceRow, type RosterRow } from "@/lib/performance";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
+import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let portal: FakePortal;
@@ -59,6 +60,7 @@ beforeEach(async () => {
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   }
+  await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);
@@ -107,6 +109,39 @@ describe("who is on the roster", () => {
     const { rows } = await performance().roster(period.id);
     expect(rows.map((r) => [r.employeeId, r.status])).toEqual([[ana, "Evaluated"], [bea, "In review"]]);
     expect((await performance().evaluationFor(bea, period.id)).status).toBe("In review");
+  });
+
+  it("is Cashiers only: a manager, or a position with no sales weight, is not listed and their evaluation cannot be opened", async () => {
+    const period = await performance().openPeriod(NOV);
+    const ana = await employee("Ana Cruz");
+    const gm = await employee("Emerson Francisco", { position: "General Manager" });
+    await performance().saveWeightSet({ position: "Production Staff", weights: { attendanceRate: 30, punctuality: 25, fullShift: 15, trainingCompletion: 15, evaluatorRating: 15, sales: 0 } });
+    const cook = await employee("Mylene Santos", { position: "Production Staff" });
+
+    const roster = await performance().roster(period.id);
+    expect(roster.rows.map((r) => r.employeeId)).toEqual([ana]);
+    expect(roster.progress.total).toBe(1);
+    for (const id of [gm, cook]) await expect(performance().evaluationFor(id, period.id)).rejects.toMatchObject({ problem: "not-in-roster" });
+  });
+
+  it("asks whether someone was a Cashier on the period's last day", async () => {
+    const period = await performance().openPeriod(NOV);
+    const ana = await employee("Ana Cruz");
+    // Promoted out of the Cashier position after November ended: still evaluated for November.
+    await db.query(`SELECT set_config('hrms.effective_date', '2026-12-05', false)`);
+    await db.query(`UPDATE hrms_employees SET position = 'Supervisor' WHERE id = $1`, [ana]);
+    await db.query(`SELECT set_config('hrms.effective_date', '', false)`);
+
+    expect((await performance().roster(period.id)).rows.map((r) => r.employeeId)).toEqual([ana]);
+  });
+
+  it("keeps someone who is not a Cashier once an evaluation is saved for them", async () => {
+    const period = await performance().openPeriod(NOV);
+    const gm = await employee("Emerson Francisco", { position: "General Manager" });
+    await save(gm, period.id, 75);
+
+    expect((await performance().roster(period.id)).rows.map((r) => [r.employeeId, r.status])).toEqual([[gm, "In review"]]);
+    expect((await performance().evaluationFor(gm, period.id)).status).toBe("In review");
   });
 
   it("is in name order, and another period's evaluations do not pin anyone here", async () => {
@@ -205,7 +240,8 @@ describe("each row", () => {
 
   it("uses the default set when the position has none, and says so by name", async () => {
     const period = await performance().openPeriod(NOV);
-    const ana = await employee("Ana Cruz");
+    // Not a Cashier position, so only the saved evaluation keeps Ana on the roster; her position has no set, so the default applies.
+    const ana = await employee("Ana Cruz", { position: "Stock Clerk" });
     await attend(ana);
     await train(ana, ["Completed", "Completed"]);
     await save(ana, period.id, 80);
@@ -266,12 +302,14 @@ describe("each row", () => {
     const result = row((await performance().roster(period.id)).rows, dan);
     expect(result.score).toEqual({ outcome: "insufficient-data" });
     expect(result.attendance).toEqual({ imported: false, confirmedNone: false, openIssues: 1 });
-    expect(result.kpis.map((k) => k.status)).toEqual(["not-applicable", "not-applicable", "not-applicable", "not-applicable", "not-applicable"]);
+    // The five core KPIs and the Cashier's sales KPI (no linked POS account).
+    expect(result.kpis.map((k) => k.status)).toEqual(["not-applicable", "not-applicable", "not-applicable", "not-applicable", "not-applicable", "not-applicable"]);
   });
 
   it("scores a confirmed no-attendance as full absence", async () => {
     const period = await performance().openPeriod(NOV);
-    const eli = await employee("Eli Ramos");
+    // Under the default set (a saved evaluation keeps a non-Cashier listed), so no Not-applicable sales weight counts against the floor.
+    const eli = await employee("Eli Ramos", { position: "Stock Clerk" });
     await train(eli, ["Completed"]);
     await save(eli, period.id, 100);
     await performance().confirmNoAttendance(eli, period.id, "On unpaid leave");
@@ -310,11 +348,12 @@ describe("one Employee's evaluation", () => {
     const detail = await performance().evaluationFor(ana, period.id);
     expect(detail).toMatchObject({
       employeeId: ana, name: "Ana Cruz", status: "In review", graceMinutes: 15, period: { name: "November 2026", start: "2026-11-01", end: "2026-11-30" },
-      excusedDays: ["2026-11-04"], rating: { value: 85, comments: "Reliable and punctual." }, weightSet: { name: "Default set" }, weights: { attendanceRate: 30 },
+      excusedDays: ["2026-11-04"], rating: { value: 85, comments: "Reliable and punctual." }, weightSet: { name: "Branch Cashier" }, weights: { attendanceRate: 24, sales: 20 },
     });
     expect(detail.scheduledDays).toHaveLength(20);
     expect(detail.scheduledDays).not.toContain("2026-11-30");
-    expect(detail.kpis).toHaveLength(5);
+    // The five core KPIs and the Cashier's sales KPI.
+    expect(detail.kpis).toHaveLength(6);
     // The roster row and the page come from the same figures.
     const listed = row((await performance().roster(period.id)).rows, ana);
     expect(detail.score).toEqual(listed.score);

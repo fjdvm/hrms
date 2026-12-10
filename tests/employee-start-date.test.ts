@@ -8,6 +8,7 @@ import { employeesFor } from "@/lib/employees";
 import { performanceFor } from "@/lib/performance";
 import { UploadRefused, refusalFor, scannerBusyMessage } from "@/lib/upload-rejection";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
+import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let portal: FakePortal;
@@ -42,6 +43,8 @@ beforeEach(async () => {
   await db.exec(`CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text NOT NULL, email text NOT NULL UNIQUE)`);
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
+  // Performance evaluates Cashiers only: make the test Employees' position one.
+  await cashierPosition(db, "Cashier");
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Employee Information", "Performance"]);

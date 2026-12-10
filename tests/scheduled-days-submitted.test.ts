@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { performanceFor, type RawAttendanceRow } from "@/lib/performance";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
+import { cashierPosition } from "./cashier-fixture";
 
 /**
  * A Special working day is a scheduled day. A submitted evaluation keeps the scheduled days it was submitted with, so a later change to the
@@ -47,6 +48,8 @@ beforeEach(async () => {
   await db.exec(`CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text NOT NULL, email text NOT NULL UNIQUE)`);
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
+  // Performance evaluates Cashiers only: make the test Employees' position one.
+  await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   const portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);

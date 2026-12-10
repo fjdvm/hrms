@@ -58,6 +58,16 @@ export function statusBadge(row: Pick<RosterRow, "status" | "score">): { label: 
 /** The rows a tab shows: All is everyone, and each other tab is one status. */
 export const inTab = (row: Pick<RosterRow, "status">, tab: EvaluationTab) => tab === "All" || row.status === tab;
 
+/** The locations (branches) the roster lists, A to Z, each with how many rows it has; the Location filter's options. */
+export function locationsOf(rows: readonly Pick<RosterRow, "branch">[]): { location: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const row of rows) counts.set(row.branch, (counts.get(row.branch) ?? 0) + 1);
+  return [...counts].map(([location, count]) => ({ location, count })).sort((a, b) => a.location.localeCompare(b.location));
+}
+
+/** The rows a location shows: no location (All locations) is everyone. */
+export const inLocation = (row: Pick<RosterRow, "branch">, location: string | undefined) => location === undefined || row.branch === location;
+
 /** The rows a search finds, by name or employee number, ignoring case and extra spaces. */
 export function matchesSearch(row: Pick<RosterRow, "name" | "employeeNumber">, search: string): boolean {
   const needle = search.normalize("NFC").replace(/\s+/g, " ").trim().toLowerCase();

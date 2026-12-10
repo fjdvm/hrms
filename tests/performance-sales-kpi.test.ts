@@ -203,11 +203,13 @@ describe("scoring a cashier", () => {
   });
 
   it("leaves the Evaluation as it was while the set's sales weight is 0", async () => {
+    // Rated while a Cashier, so the saved evaluation keeps Ana on the roster once the sales weight goes back to 0.
+    await performance().saveWeightSet({ position: "Branch Cashier", weights: SALES_SET });
     const id = await employee();
     const period = await ready(id);
     await performance().setSalesTarget(1000);
     await performance().setPosGoLive("2026-10-01");
-    await performance().saveWeightSet({ position: "Branch Cashier", weights: { ...SALES_SET, sales: 0, attendanceRate: 40 } });
+    await performance().saveWeightSet({ id: await cashierSet(), position: "Branch Cashier", weights: { ...SALES_SET, sales: 0, attendanceRate: 40 } });
     const detail = await performance().evaluationFor(id, period.id);
 
     expect(detail.kpis.map((k) => k.id)).toEqual(["attendanceRate", "punctuality", "fullShift", "trainingCompletion", "evaluatorRating"]);
@@ -327,8 +329,11 @@ describe("the figures behind the sales row", () => {
   });
 
   it("saves a submission without the sales KPI exactly as before: no sales figures", async () => {
+    // Rated while a Cashier; the sales weight is back at 0 when it is submitted.
+    await performance().saveWeightSet({ position: "Branch Cashier", weights: SALES_SET });
     const id = await employee();
     const period = await ready(id);
+    await performance().saveWeightSet({ id: await cashierSet(), position: "Branch Cashier", weights: { ...SALES_SET, sales: 0, attendanceRate: 40 } });
     await performance().submitEvaluation(id, period.id);
 
     expect(Object.keys((await db.query<{ figures: object }>(`SELECT figures FROM hrms_evaluation_submissions`)).rows[0].figures)).not.toContain("sales");
