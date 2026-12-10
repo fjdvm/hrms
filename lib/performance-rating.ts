@@ -1,5 +1,4 @@
 import type { Database } from "./database";
-import { cashierModule } from "./performance-cashier";
 import { isOnRoster } from "./performance-evaluations-terms";
 import { RosterError } from "./performance-evaluations";
 import type { Actor } from "./performance-kpis";
@@ -48,7 +47,7 @@ export function readComments(value: unknown): string {
 export function ratingModule(db: Database, periods: ReturnType<typeof periodsModule>) {
   /**
    * Saves the rating (0 to 100) and the comments, replacing the earlier ones while the evaluation is In review. Refused for a
-   * submitted evaluation, for an Employee not on the roster (who includes anyone who is not a Cashier), and for a rating or comments that are not valid.
+   * submitted evaluation, for an Employee not on the roster, and for a rating or comments that are not valid.
    */
   async function saveRating(actor: Actor, employeeId: number, periodId: number, input: { rating: unknown; comments?: unknown }): Promise<SavedRating> {
     const rating = readRating(input?.rating);
@@ -58,8 +57,7 @@ export function ratingModule(db: Database, periods: ReturnType<typeof periodsMod
     const employee = (await db.query<{ status: string; start: string; name: string }>(`SELECT status, start_date::text AS start, full_name AS name FROM public.hrms_employees WHERE id = $1`, [employeeId])).rows[0];
     if (!employee) throw new PeriodError("unknown-employee");
     const existing = (await db.query<{ status: string }>(`SELECT status FROM public.hrms_evaluations WHERE employee_id = $1 AND period_id = $2`, [employeeId, periodId])).rows[0];
-    const isCashier = existing !== undefined || await cashierModule(db).isCashierOn(employeeId, period.end);
-    if (!isOnRoster(employee, period, existing !== undefined, isCashier)) throw new RosterError("not-in-roster");
+    if (!isOnRoster(employee, period, existing !== undefined)) throw new RosterError("not-in-roster");
     if (existing?.status === "Evaluated") throw new RatingError("already-submitted");
 
     // One statement: the change applies only while the evaluation is In review, so a submit that lands first still wins.

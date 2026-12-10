@@ -3,7 +3,6 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { performanceFor, type RawAttendanceRow } from "@/lib/performance";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
-import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let handle: string;
@@ -100,15 +99,13 @@ describe("weight sets as one row per KPI", () => {
   });
 });
 
-describe("an Evaluation submitted before a new KPI exists", () => {
+describe("an Evaluation submitted before a sixth KPI exists", () => {
   const days = Array.from({ length: 30 }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`).filter((d) => {
     const day = new Date(`${d}T00:00:00Z`).getUTCDay();
     return day >= 1 && day <= 5;
   });
 
   async function submittedEmployee() {
-    // A Cashier position (Performance evaluates Cashiers only); its sales KPI is Not applicable with no linked POS account.
-    await cashierPosition(db);
     const offer = (await db.query<{ id: number }>(`INSERT INTO hrms_offers (application_id, status, monthly_salary, start_date, employment_type, schedule, probation, reports_to, branch, created_by_name)
       VALUES (1, 'Accepted', 19000, '2026-01-05', 'Full-time', 'Mon-Fri', 'None', 'Paolo', 'Cainta branch', 'Ada') RETURNING id`)).rows[0].id;
     const id = (await db.query<{ id: number }>(`INSERT INTO hrms_employees (employee_number, offer_id, application_id, full_name, email, position, department, branch, start_date, monthly_salary, employment_type, schedule, probation, reports_to, status, hired_by_name, shift_start, shift_end, working_days)
@@ -139,7 +136,7 @@ describe("an Evaluation submitted before a new KPI exists", () => {
     await addSixthKpi();
 
     const after = await performance().evaluationFor(id, period.id);
-    expect(after.kpis.map((kpi) => kpi.id)).toEqual(["attendanceRate", "punctuality", "fullShift", "trainingCompletion", "evaluatorRating", "sales"]);
+    expect(after.kpis.map((kpi) => kpi.id)).toEqual(["attendanceRate", "punctuality", "fullShift", "trainingCompletion", "evaluatorRating"]);
     expect(after).toEqual(evaluated);
     expect(await stored()).toBe(before);
   });
@@ -151,7 +148,7 @@ describe("an Evaluation submitted before a new KPI exists", () => {
 
     const detail = await performance().evaluationFor(id, period.id);
     expect(detail).toMatchObject({ status: "In review", rulesFrozen: true, score: { outcome: "scored", value: 97 } });
-    expect(detail.kpis.map((kpi) => kpi.id)).toEqual(["attendanceRate", "punctuality", "fullShift", "trainingCompletion", "evaluatorRating", "sales"]);
-    expect(detail.weights).toEqual({ attendanceRate: 24, punctuality: 20, fullShift: 12, trainingCompletion: 12, evaluatorRating: 12, sales: 20 });
+    expect(detail.kpis.map((kpi) => kpi.id)).toEqual(["attendanceRate", "punctuality", "fullShift", "trainingCompletion", "evaluatorRating"]);
+    expect(detail.weights).toEqual(DEFAULTS);
   });
 });

@@ -59,9 +59,8 @@ export function submitReadiness(facts: ReadinessFacts): SubmitReadiness {
 }
 
 /**
- * Whether an Employee is on a period's roster: a Cashier on the period's end date who is Probationary or Regular with a start date on or
- * before that end, or already holding a saved evaluation in it, whatever later happened to their record. An Onboarding Employee is not on
- * it, and neither is anyone in another position (a manager, a kitchen hand): Performance evaluates Cashiers only.
+ * Whether an Employee is on a period's roster: Probationary or Regular with a start date on or before the period's end, or already holding a
+ * saved evaluation in it, whatever later happened to their record. An Onboarding Employee is not on it.
  */
-export const isOnRoster = (employee: { status: string; start: string }, period: { end: string }, hasEvaluation: boolean, isCashier: boolean) =>
-  hasEvaluation || (isCashier && (employee.status === "Probationary" || employee.status === "Regular") && employee.start <= period.end);
+export const isOnRoster = (employee: { status: string; start: string }, period: { end: string }, hasEvaluation: boolean) =>
+  hasEvaluation || ((employee.status === "Probationary" || employee.status === "Regular") && employee.start <= period.end);
