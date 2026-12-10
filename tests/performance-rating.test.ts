@@ -5,7 +5,6 @@ import { COMMENTS_MAX_LENGTH, PeriodError, RatingError, RosterError, performance
 import { readComments, readRating } from "@/lib/performance-rating";
 import { cleanMultiline, hasDisallowedText } from "@/lib/validators/text";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
-import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let portal: FakePortal;
@@ -48,7 +47,6 @@ beforeEach(async () => {
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   }
-  await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);
@@ -234,12 +232,6 @@ describe("who can be rated", () => {
 
     await expect(performance().saveRating(onboarding, period.id, { rating: 80 })).rejects.toBeInstanceOf(RosterError);
     await expect(performance().saveRating(later, period.id, { rating: 80 })).rejects.toMatchObject({ problem: "not-in-roster" });
-    // Performance evaluates Cashiers only: a manager is not on the roster, so cannot be rated.
-    const manager = await employee("Emerson Francisco");
-    await db.query(`SELECT set_config('hrms.effective_date', '2026-01-05', false)`);
-    await db.query(`UPDATE public.hrms_employees SET position = 'General Manager' WHERE id = $1`, [manager]);
-    await db.query(`SELECT set_config('hrms.effective_date', '', false)`);
-    await expect(performance().saveRating(manager, period.id, { rating: 80 })).rejects.toMatchObject({ problem: "not-in-roster" });
     for (const id of [999, 0, -1, 1.5]) await expect(performance().saveRating(id, period.id, { rating: 80 })).rejects.toBeInstanceOf(PeriodError);
     await expect(performance().saveRating(onboarding, 999, { rating: 80 })).rejects.toBeInstanceOf(PeriodError);
     expect(await stored()).toEqual([]);

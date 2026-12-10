@@ -174,13 +174,8 @@ describe("the demo data for the defense", () => {
     const performance = performanceFor(handle, db, () => new Date());
     const period = (await db.query<{ id: number }>(`SELECT id FROM hrms_evaluation_periods`)).rows[0].id;
     const { rows } = await performance.roster(period);
-    // Performance lists Cashiers only, and no position weighs sales until the mock POS sales are seeded, so the roster is the demo
-    // Employees with a saved evaluation in the period, kept on it whatever their position.
-    const saved = await n(`SELECT count(*) AS n FROM hrms_evaluations WHERE period_id = ${period}`);
-    expect(saved).toBeGreaterThan(15);
-    expect(rows).toHaveLength(saved);
-    expect(rows.every((row) => row.status !== "Draft")).toBe(true);
-    expect(rows.filter((row) => row.score.outcome === "scored").length).toBeGreaterThan(15);
+    expect(rows).toHaveLength(50);
+    expect(rows.filter((row) => row.score.outcome === "scored").length).toBeGreaterThan(30);
     expect(rows.filter((row) => row.status === "In review").length).toBeGreaterThan(15);
   });
 
@@ -218,11 +213,7 @@ describe("the demo data for the defense", () => {
       const after = (await screens().roster(period)).rows;
       const cashiers = after.filter((row) => row.position === "Cashier");
       expect(cashiers.length).toBeGreaterThan(0);
-      // A demo Cashier with no saved evaluation joins the roster only once the sales seed makes Cashier a sales position; any that were
-      // already listed keep their outcome.
-      const kept = cashiers.filter((row) => before.some((b) => b.employeeId === row.employeeId));
-      for (const row of kept) expect(row.score.outcome).toBe(before.find((b) => b.employeeId === row.employeeId)!.score.outcome);
-      expect(after.filter((row) => row.score.outcome === "not-scored")).toEqual(before.filter((row) => row.score.outcome === "not-scored"));
+      for (const row of cashiers) expect(row.score.outcome).toBe(before.find((b) => b.employeeId === row.employeeId)!.score.outcome);
     });
 
     it("is removed with everything else and leaves the database as it was", async () => {
@@ -351,7 +342,7 @@ describe("the demo data for the defense", () => {
       const handle = portal.signIn({ id: "u-ada", name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HRMS Manager" }, ["Performance", "Training"]);
       const performance = performanceFor(handle, db, () => new Date());
       const { rows } = await performance.roster(period);
-      expect(rows.length).toBeGreaterThan(15);
+      expect(rows.length).toBeGreaterThan(30);
       const assigned = (await db.query<{ employee_id: number }>(`SELECT DISTINCT a.employee_id FROM hrms_training_assignments a JOIN hrms_trainings t ON t.id = a.training_id WHERE t.training_date < current_date AND a.status <> 'Cancelled'`)).rows;
       const withCompletion = await Promise.all(assigned.slice(0, 15).map((row) => performance.trainingCompletion(row.employee_id, { from: "2000-01-01", to: "2100-01-01" })));
       expect(withCompletion.some((entry) => entry.completion !== null && entry.completion.due > 0)).toBe(true);

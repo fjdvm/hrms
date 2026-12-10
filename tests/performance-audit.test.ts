@@ -6,7 +6,6 @@ import { PerformanceError, performanceFor, type RawAttendanceRow } from "@/lib/p
 import type { AiClient, AiConfig } from "@/lib/ai";
 import { deliverStaffNotifications } from "@/lib/staff-notifications";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
-import { cashierPosition } from "./cashier-fixture";
 
 type Sent = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 let db: PGlite;
@@ -77,8 +76,6 @@ beforeEach(async () => {
   await db.exec(`CREATE TABLE applicant_profiles (applicant_id text PRIMARY KEY, full_name text NOT NULL, email text NOT NULL UNIQUE)`);
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
-  // Performance evaluates Cashiers only: make the test Employees' position one.
-  await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   portal.directory = [{ id: "p-1", username: "pam", modules: ["Performance"] }, { id: "p-2", username: "pia", modules: ["Performance", "Training"] }, { id: "t-1", username: "tia", modules: ["Training"] }];
@@ -110,8 +107,8 @@ describe("one Audit event per Staff action", () => {
     await performance().setKpiStatus("punctuality", "Inactive");
     await performance().setKpiStatus("punctuality", "Inactive"); // no change, no event
     await performance().setKpiStatus("punctuality", "Active");
-    const created = await performance().saveWeightSet({ position: "Stock Clerk", weights: WEIGHTS });
-    await performance().saveWeightSet({ id: created.id, position: "Stock Clerk", weights: { ...WEIGHTS, attendanceRate: 35, evaluatorRating: 10 } });
+    const created = await performance().saveWeightSet({ position: "Branch Cashier", weights: WEIGHTS });
+    await performance().saveWeightSet({ id: created.id, position: "Branch Cashier", weights: { ...WEIGHTS, attendanceRate: 35, evaluatorRating: 10 } });
     const period = await performance().openPeriod(NOV);
     const entry = await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
     await performance().updateNonWorkingDate(entry.id, { date: "2026-11-27", name: "Company day off", type: "Closure" });
@@ -125,14 +122,14 @@ describe("one Audit event per Staff action", () => {
       expect(event.idempotency_key).toBeTruthy();
     }
     expect(audits[0].target).toMatchObject({ type: "kpi", id: "punctuality", display_name: "Punctuality" });
-    expect(audits[2].target).toMatchObject({ type: "weight_set", id: String(created.id), display_name: "Stock Clerk" });
+    expect(audits[2].target).toMatchObject({ type: "weight_set", id: String(created.id), display_name: "Branch Cashier" });
     expect(audits[4].target).toMatchObject({ type: "performance_period", id: String(period.id), display_name: "November 2026" });
     expect(audits[4].metadata).toMatchObject({ period_id: period.id, period_type: "Month", grace_minutes: 10 });
     expect(audits[5].target).toMatchObject({ type: "non_working_date", id: String(entry.id), display_name: "2026-11-30" });
     expect(audits[6].metadata).toMatchObject({ date: "2026-11-27", date_before: "2026-11-30" });
     expect(new Set(audits.map((event) => event.idempotency_key)).size).toBe(audits.length);
     // Nothing Staff typed (the set name, the calendar name or notes) is in a metadata.
-    expect(JSON.stringify(audits.map((event) => event.metadata))).not.toMatch(/Bonifacio|Company day off|Stock Clerk/);
+    expect(JSON.stringify(audits.map((event) => event.metadata))).not.toMatch(/Bonifacio|Company day off|Branch Cashier/);
     expect(await outbox()).toHaveLength(0);
   });
 

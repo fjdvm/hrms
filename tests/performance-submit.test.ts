@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PeriodError, RatingError, RosterError, SubmitError, performanceFor, type RawAttendanceRow } from "@/lib/performance";
 import type { Database } from "@/lib/database";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
-import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let portal: FakePortal;
@@ -43,10 +42,7 @@ async function train(employeeId: number, results: ("Completed" | "Did not attend
   }
 }
 const NOV = { type: "Month", year: 2026, month: 11 } as const;
-/** The Cashier position's set (tests/cashier-fixture.ts), and the weights used once its Not-applicable sales weight is left out. */
-const WEIGHTS = { attendanceRate: 24, punctuality: 20, fullShift: 12, trainingCompletion: 12, evaluatorRating: 12, sales: 20 };
-const WEIGHTS_USED = { attendanceRate: 30, punctuality: 25, fullShift: 15, trainingCompletion: 15, evaluatorRating: 15 };
-let cashierSet: number;
+const WEIGHTS = { attendanceRate: 30, punctuality: 25, fullShift: 15, trainingCompletion: 15, evaluatorRating: 15 };
 /** An Employee ready to submit: a full on-time month, both Trainings completed and a rating of 80, so the score is 97. */
 /** Setting up is audited too (periods, attendance, ratings), so the tests below clear those events and look only at the one they are about. */
 async function settle() {
@@ -83,7 +79,6 @@ beforeEach(async () => {
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   }
-  cashierSet = await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);
@@ -111,7 +106,7 @@ describe("submitting an evaluation", () => {
 
     const submitted = await performance().submitEvaluation(id, period.id);
 
-    expect(submitted).toMatchObject({ employeeId: id, periodId: period.id, status: "Evaluated", version: 1, score: 97, outcome: "scored", weightSetName: "Branch Cashier", submittedByName: "Ada Okafor" });
+    expect(submitted).toMatchObject({ employeeId: id, periodId: period.id, status: "Evaluated", version: 1, score: 97, outcome: "scored", weightSetName: "Default set", submittedByName: "Ada Okafor" });
     expect(await evaluationStatus()).toEqual(["Evaluated"]);
     const roster = await performance().roster(period.id);
     expect(roster.rows[0]).toMatchObject({ status: "Evaluated", score: { outcome: "scored", value: 97 } });
@@ -124,18 +119,16 @@ describe("submitting an evaluation", () => {
     await performance().submitEvaluation(id, period.id);
 
     const [saved] = await submissions();
-    expect(saved).toMatchObject({ version: 1, outcome: "scored", rating: 80, comments: "Reliable and punctual.", weight_set_name: "Branch Cashier", weight_set_default: false, submitted_by_id: "u-ada", submitted_by_name: "Ada Okafor" });
+    expect(saved).toMatchObject({ version: 1, outcome: "scored", rating: 80, comments: "Reliable and punctual.", weight_set_name: "Default set", weight_set_default: true, submitted_by_id: "u-ada", submitted_by_name: "Ada Okafor" });
     expect(Number(saved.score)).toBe(97);
     expect(saved.weights).toEqual(WEIGHTS);
-    expect(saved.weights_used).toEqual(WEIGHTS_USED);
+    expect(saved.weights_used).toEqual(WEIGHTS);
     expect(saved.formulas).toMatchObject({ version: "2026-12", graceMinutes: 10, floorPercent: 60, kpis: { punctuality: expect.stringContaining("grace period"), fullShift: expect.stringContaining("before the shift end") } });
     expect(saved.figures).toMatchObject({ shift: { start: "08:00", end: "17:00" }, graceMinutes: 10, counts: { counted: 21, present: 21, late: 0, earlyOut: 0 } });
     const results = (await db.query<{ kpi_id: string; status: string; result: string; weight: number; weight_used: string; points: string }>(
       `SELECT kpi_id, status, result::text, weight, weight_used::text, points::text FROM hrms_evaluation_results ORDER BY kpi_id`)).rows;
     expect(results.map((r) => [r.kpi_id, r.status, Number(r.result), r.weight, Number(r.weight_used), Number(r.points)])).toEqual([
-      ["attendanceRate", "scored", 100, 24, 30, 30], ["evaluatorRating", "scored", 80, 12, 15, 12], ["fullShift", "scored", 100, 12, 15, 15], ["punctuality", "scored", 100, 20, 25, 25],
-      // The Cashier's sales KPI, Not applicable with no linked POS account, so its weight goes to the others.
-      ["sales", "not-applicable", 0, 20, 0, 0], ["trainingCompletion", "scored", 100, 12, 15, 15],
+      ["attendanceRate", "scored", 100, 30, 30, 30], ["evaluatorRating", "scored", 80, 15, 15, 12], ["fullShift", "scored", 100, 15, 15, 15], ["punctuality", "scored", 100, 25, 25, 25], ["trainingCompletion", "scored", 100, 15, 15, 15],
     ]);
   });
 
@@ -280,7 +273,7 @@ describe("a submitted evaluation does not change", () => {
     // A weight set, a weight and a KPI changed.
     const [defaultSet] = await performance().listWeightSets();
     await performance().saveWeightSet({ id: defaultSet.id, weights: { attendanceRate: 10, punctuality: 10, fullShift: 10, trainingCompletion: 10, evaluatorRating: 60 } });
-    await performance().saveWeightSet({ id: cashierSet, position: "Branch Cashier", weights: { attendanceRate: 50, punctuality: 20, fullShift: 10, trainingCompletion: 10, evaluatorRating: 5, sales: 5 } });
+    await performance().saveWeightSet({ position: "Branch Cashier", weights: { attendanceRate: 50, punctuality: 20, fullShift: 10, trainingCompletion: 10, evaluatorRating: 10 } });
     await performance().setKpiStatus("punctuality", "Inactive");
     // The company calendar and an excused day.
     await performance().addNonWorkingDate({ date: "2026-11-30", name: "Bonifacio Day", type: "Holiday", kind: "Regular" });
