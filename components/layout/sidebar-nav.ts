@@ -151,7 +151,7 @@ export const systems: SystemItem[] = [
     desc: "Inventory & logistics",
     icon: Package,
     active: false,
-    url: "https://br-sims.vercel.app/",
+    url: "https://ims.brenraphaels.tech/",
   },
 ];
 
