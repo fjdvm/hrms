@@ -46,19 +46,21 @@ const bodyRows = () => within(screen.getByRole("table")).getAllByRole("row").sli
 const rowNames = () => bodyRows().map((r) => within(r).getAllByRole("cell")[0].querySelector("span")?.textContent);
 
 describe("the Performance list", () => {
-  it("shows each Employee's name and number, position and branch, shift, score, attendance and status", () => {
+  it("shows each Employee's name and number, location, shift, score, attendance and status", () => {
     renderList();
 
+    expect(within(screen.getByRole("table")).getAllByRole("columnheader").map((c) => c.textContent)).toEqual(["Employee", "Location", "Shift", "Score", "Attendance import", "Status"]);
+
     const cells = (r: HTMLElement) => within(r).getAllByRole("cell").map((c) => c.textContent);
-    expect(cells(bodyRows()[0])).toEqual(["Mylene SantosBR-EMP-0012", "Branch CashierCainta branch", "6 AM – 2 PM", "93.0", "Imported", "Evaluated"]);
-    expect(cells(bodyRows()[2])).toEqual(["Angelica CruzBR-EMP-0024", "Branch CashierCainta branch", "6 AM – 2 PM", "90.0", "Imported2 issues", "In review"]);
-    expect(cells(bodyRows()[3])).toEqual(["Daniel FloresBR-EMP-0036", "Branch CashierCainta branch", "6 AM – 2 PM", "—", "Not imported", "Draft"]);
+    expect(cells(bodyRows()[0])).toEqual(["Mylene SantosBR-EMP-0012", "Cainta branch", "6 AM – 2 PM", "93.0", "Imported", "Evaluated"]);
+    expect(cells(bodyRows()[2])).toEqual(["Angelica CruzBR-EMP-0024", "Cainta branch", "6 AM – 2 PM", "90.0", "Imported2 issues", "In review"]);
+    expect(cells(bodyRows()[3])).toEqual(["Daniel FloresBR-EMP-0036", "Cainta branch", "6 AM – 2 PM", "—", "Not imported", "Draft"]);
   });
 
   it("shows an Employee with no shift as Not scored: shift missing, and each row opens that Employee's evaluation page", () => {
     renderList();
 
-    expect(within(bodyRows()[4]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Patricia GomezBR-EMP-0040 · no shift yet", "Branch CashierCainta branch", "Not set", "—", "Not imported", "Not scored: shift missing"]);
+    expect(within(bodyRows()[4]).getAllByRole("cell").map((c) => c.textContent)).toEqual(["Patricia GomezBR-EMP-0040 · no shift yet", "Cainta branch", "Not set", "—", "Not imported", "Not scored: shift missing"]);
     expect(within(bodyRows()[0]).getByRole("link").getAttribute("href")).toBe("/performance/evaluation/12?period=2");
     expect(within(bodyRows()[4]).getByRole("link").getAttribute("href")).toBe("/performance/evaluation/40?period=2");
   });
@@ -95,6 +97,27 @@ describe("the Performance list", () => {
     await userEvent.click(screen.getByRole("button", { name: "All 5" }));
     expect(rowNames()).toHaveLength(5);
     expect(screen.getByRole("button", { name: "All 5" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("filters by location from a dropdown of the locations listed, with the tab counts following it", async () => {
+    renderList([...ROWS.slice(0, 3), ...ROWS.slice(3).map((r) => ({ ...r, branch: "Antipolo branch" }))]);
+    const filter = () => screen.getByRole("button", { name: "Filter by location" });
+    expect(filter().textContent).toContain("All locations");
+
+    await userEvent.click(filter());
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["All locations5", "Antipolo branch2", "Cainta branch3"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: /Antipolo branch/ }));
+
+    expect(rowNames()).toEqual(["Daniel Flores", "Patricia Gomez"]);
+    expect(filter().textContent).toContain("Antipolo branch");
+    expect(["All 2", "Draft 2", "In review 0", "Evaluated 0"].every((name) => screen.getByRole("button", { name }))).toBe(true);
+    await userEvent.click(screen.getByRole("button", { name: "Evaluated 0" }));
+    expect(screen.getByText("No evaluated evaluations.")).toBeTruthy();
+
+    await userEvent.click(filter());
+    await userEvent.click(screen.getByRole("menuitem", { name: /All locations/ }));
+    await userEvent.click(screen.getByRole("button", { name: "All 5" }));
+    expect(rowNames()).toHaveLength(5);
   });
 
   it("narrows by name or employee number within the tab, and says when nothing matches", async () => {

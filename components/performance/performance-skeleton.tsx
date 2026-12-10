@@ -11,7 +11,7 @@ import { TopSalesSkeleton } from "./top-sales-skeleton";
 const ROWS = 5;
 
 const TABS = ["All", "Draft", "In review", "Evaluated"];
-const COLUMNS: [string, string][] = [["Employee", "w-[250px]"], ["Position", "w-[210px]"], ["Shift", "w-[110px]"], ["Score", "w-[110px]"], ["Attendance import", "w-[170px]"], ["Status", "flex-1"]];
+const COLUMNS: [string, string][] = [["Employee", "w-[250px]"], ["Location", "w-[210px]"], ["Shift", "w-[110px]"], ["Score", "w-[110px]"], ["Attendance import", "w-[170px]"], ["Status", "flex-1"]];
 
 /** The period selector while the periods load: the whole row on a phone, as the real one is. */
 export const PeriodSelectorSkeleton = () => <Skeleton className="h-[38px] w-[150px] rounded-lg max-sm:w-full" />;

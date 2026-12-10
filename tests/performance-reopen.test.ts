@@ -3,6 +3,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PeriodError, REASON_MAX_LENGTH, ReopenError, RosterError, SubmitError, performanceFor, type RawAttendanceRow } from "@/lib/performance";
 import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } from "./fake-portal";
+import { cashierPosition } from "./cashier-fixture";
 
 let db: PGlite;
 let portal: FakePortal;
@@ -41,7 +42,9 @@ async function train(employeeId: number, results: ("Completed" | "Did not attend
   }
 }
 const NOV = { type: "Month", year: 2026, month: 11 } as const;
-const WEIGHTS = { attendanceRate: 30, punctuality: 25, fullShift: 15, trainingCompletion: 15, evaluatorRating: 15 };
+/** The Cashier position's set (tests/cashier-fixture.ts); with sales Not applicable the rest are used as 30, 25, 15, 15, 15. */
+const WEIGHTS = { attendanceRate: 24, punctuality: 20, fullShift: 12, trainingCompletion: 12, evaluatorRating: 12, sales: 20 };
+let cashierSet: number;
 /** An Employee ready to submit: a full on-time month, both Trainings completed and a rating of 80, so the score is 97. */
 async function ready(name = "Ana Cruz") {
   const period = (await performance().listPeriods())[0] ?? (await performance().openPeriod(NOV));
@@ -79,6 +82,7 @@ beforeEach(async () => {
   for (const name of (await readdir(directory)).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(await readFile(new URL(name, directory), "utf8"));
   }
+  cashierSet = await cashierPosition(db);
   await db.exec(`CREATE SCHEMA neon_auth; CREATE TABLE neon_auth."user" (id text PRIMARY KEY);`);
   portal = new FakePortal();
   handle = portal.signIn(staff, ["Performance"]);
@@ -108,7 +112,7 @@ async function submitted(name = "Ana Cruz") {
 async function changeWeights() {
   const [defaultSet] = await performance().listWeightSets();
   await performance().saveWeightSet({ id: defaultSet.id, weights: { attendanceRate: 10, punctuality: 10, fullShift: 10, trainingCompletion: 10, evaluatorRating: 60 } });
-  await performance().saveWeightSet({ position: "Branch Cashier", weights: { attendanceRate: 50, punctuality: 20, fullShift: 10, trainingCompletion: 10, evaluatorRating: 10 } });
+  await performance().saveWeightSet({ id: cashierSet, position: "Branch Cashier", weights: { attendanceRate: 50, punctuality: 20, fullShift: 10, trainingCompletion: 5, evaluatorRating: 5, sales: 10 } });
   await performance().setKpiStatus("fullShift", "Inactive");
 }
 
@@ -127,7 +131,7 @@ describe("reopening", () => {
     expect(roster.progress).toEqual({ evaluated: 0, total: 1, percent: 0 });
     const detail = await performance().evaluationFor(id, period.id);
     expect(detail).toMatchObject({ status: "In review", submitted: null, rulesFrozen: true });
-    expect(detail.history).toEqual([expect.objectContaining({ version: 1, outcome: "scored", score: 97, rating: 80, weightSetName: "Default set", submittedByName: "Ada Okafor",
+    expect(detail.history).toEqual([expect.objectContaining({ version: 1, outcome: "scored", score: 97, rating: 80, weightSetName: "Branch Cashier", submittedByName: "Ada Okafor",
       reopened: { reason: "A bad import was corrected.", reopenedByName: "Ada Okafor", reopenedAt: reopened.reopenedAt } })]);
   });
 
@@ -171,7 +175,7 @@ describe("reopening", () => {
     expect(await submissions()).toEqual(versionBefore);
     expect((await db.query<Record<string, unknown>>(`SELECT * FROM hrms_evaluation_results ORDER BY kpi_id`)).rows).toEqual(resultsBefore);
     expect(Number(versionBefore[0].score)).toBe(97);
-    expect(versionBefore[0]).toMatchObject({ rating: 80, weight_set_name: "Default set", submitted_by_name: "Ada Okafor" });
+    expect(versionBefore[0]).toMatchObject({ rating: 80, weight_set_name: "Branch Cashier", submitted_by_name: "Ada Okafor" });
   });
 
   it("is protected in the database: a reopen record can be neither changed nor deleted, and a version is reopened once", async () => {
@@ -194,15 +198,15 @@ describe("after a reopen", () => {
     await attend(id, "08:30");
 
     const detail = await performance().evaluationFor(id, period.id);
-    // The weights saved at the first submission (30, 25, 15, 15, 15): 100 x 30 + 0 x 25 + 100 x 15 + 100 x 15 + 80 x 15, over 100 = 72.
+    // The weights saved at the first submission (24, 20, 12, 12, 12 and sales 20, used as 30, 25, 15, 15, 15 with sales Not applicable): 100 x 30 + 0 x 25 + 100 x 15 + 100 x 15 + 80 x 15, over 100 = 72.
     expect(detail.score).toEqual({ outcome: "scored", value: 72 });
-    expect(detail.kpis.find((k) => k.id === "punctuality")).toMatchObject({ status: "scored", result: 0, weight: 25 });
+    expect(detail.kpis.find((k) => k.id === "punctuality")).toMatchObject({ status: "scored", result: 0, weight: 20 });
     expect(detail.weights).toEqual(WEIGHTS);
-    expect(detail.weightSet).toMatchObject({ name: "Default set", isDefault: true });
-    expect(detail.kpis.find((k) => k.id === "fullShift")).toMatchObject({ status: "scored", weight: 15 });
+    expect(detail.weightSet).toMatchObject({ name: "Branch Cashier", isDefault: false });
+    expect(detail.kpis.find((k) => k.id === "fullShift")).toMatchObject({ status: "scored", weight: 12 });
     expect(detail.rulesFrozen).toBe(true);
     expect((await performance().roster(period.id)).rows[0].score).toEqual({ outcome: "scored", value: 72 });
-    // Had today's weights applied, the Branch Cashier set (50, 20, 10, 10, 10, Full shift inactive) would have given a different score.
+    // Had today's weights applied, the Branch Cashier set (50, 20, 10, 5, 5, sales 10, Full shift inactive) would have given a different score.
     expect(detail.score).not.toEqual({ outcome: "scored", value: 78 });
   });
 
@@ -266,14 +270,15 @@ describe("after a reopen", () => {
     const saved = await submissions();
     expect(saved).toHaveLength(2);
     expect(Number(saved[0].score)).toBe(97);
-    expect(saved[1]).toMatchObject({ version: 2, rating: 80, weight_set_name: "Default set", submitted_by_name: "Ada Okafor" });
+    expect(saved[1]).toMatchObject({ version: 2, rating: 80, weight_set_name: "Branch Cashier", submitted_by_name: "Ada Okafor" });
     // The new version was saved with the first submission's weights and formulas, not today's.
     expect(saved[1].weights).toEqual(WEIGHTS);
     expect(saved[1].formulas).toEqual(saved[0].formulas);
     const detail = await performance().evaluationFor(id, period.id);
     expect(detail).toMatchObject({ status: "Evaluated", submitted: { version: 2 }, score: { outcome: "scored", value: Number(saved[1].score) } });
     expect(detail.history.map((h) => [h.version, h.score, h.reopened?.reason ?? null])).toEqual([[1, 97, "Correcting the import"], [2, Number(saved[1].score), null]]);
-    expect((await db.query(`SELECT 1 FROM hrms_evaluation_results`)).rows).toHaveLength(10);
+    // Six KPI results (the five core KPIs and the Cashier's sales KPI) for each of the two versions.
+    expect((await db.query(`SELECT 1 FROM hrms_evaluation_results`)).rows).toHaveLength(12);
   });
 
   it("can be reopened again after the second submit, one reopen per version", async () => {

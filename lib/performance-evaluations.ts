@@ -1,4 +1,5 @@
 import type { Database } from "./database";
+import { cashierModule } from "./performance-cashier";
 import { isEvaluationTab, isOnRoster, statusOf, progressOf, submitReadiness, tabCounts, type EvaluationStatus, type EvaluationTab, type SubmitReadiness } from "./performance-evaluations-terms";
 import type { attendanceModule, AttendanceIssue } from "./performance-attendance";
 import type { Kpi, kpiModule, WeightSet } from "./performance-kpis";
@@ -19,9 +20,10 @@ import { RESULTS_NOT_MARKED, type trainingCompletionModule } from "./performance
  * current attendance, Training results and rating, but with the weights, the weight set, the deactivated KPIs, the grace period
  * and the floor saved at its first submission, so a weight or formula change made since has no effect.
  *
- * The roster of a period is every Probationary or Regular Employee whose start date is on or before the period's end date, so an Employee who
- * becomes Active or gets a shift mid-period appears with no enrolment and an Onboarding Employee does not. An Employee with a
- * saved evaluation in the period stays in it, whatever later happens to their record.
+ * The roster of a period is every Cashier (the Cashier rule, on the period's end date) who is Probationary or Regular with a start date on or
+ * before the period's end date, so an Employee who becomes Active or gets a shift mid-period appears with no enrolment, and an Onboarding
+ * Employee or anyone in another position does not. An Employee with a saved evaluation in the period stays in it, whatever later happens to
+ * their record.
  */
 
 export type Shift = { start: string; end: string; workingDays: number[] };
@@ -135,6 +137,7 @@ export const formulasInForce = (graceMinutes: number, sales?: { target: number |
 });
 
 export function evaluationsModule(db: Database, deps: EvaluationDeps) {
+  const cashiers = cashierModule(db);
   const EMPLOYEE_COLUMNS = `id, employee_number AS "employeeNumber", full_name AS name, position, branch, status, start_date::text AS start,
     to_char(shift_start, 'HH24:MI') AS "shiftStart", to_char(shift_end, 'HH24:MI') AS "shiftEnd", working_days::int[] AS "workingDays"`;
 
@@ -148,7 +151,8 @@ export function evaluationsModule(db: Database, deps: EvaluationDeps) {
     const { rows } = await db.query<EmployeeRow>(`
       SELECT ${EMPLOYEE_COLUMNS} FROM public.hrms_employees
       WHERE (status IN ('Probationary', 'Regular') AND start_date <= $1::date) OR id = ANY($2::int[]) ORDER BY full_name, id`, [period.end, [...evaluations.keys()]]);
-    return rows;
+    const cashierIds = await cashiers.cashiersOn(period.end, rows.filter((row) => !evaluations.has(row.id)).map((row) => row.id));
+    return rows.filter((row) => evaluations.has(row.id) || cashierIds.has(row.id));
   }
 
   const shiftOf = (employee: EmployeeRow): Shift | null =>
@@ -330,7 +334,8 @@ export function evaluationsModule(db: Database, deps: EvaluationDeps) {
     const found = (await db.query<EmployeeRow>(`SELECT ${EMPLOYEE_COLUMNS} FROM public.hrms_employees WHERE id = $1`, [employeeId])).rows[0];
     if (!found) throw new PeriodError("unknown-employee");
     const evaluation = evaluations.get(employeeId);
-    if (!isOnRoster(found, period, evaluation !== undefined)) throw new RosterError("not-in-roster");
+    const isCashier = evaluation !== undefined || await cashiers.isCashierOn(found.id, period.end);
+    if (!isOnRoster(found, period, evaluation !== undefined, isCashier)) throw new RosterError("not-in-roster");
     return { period, employee: found, evaluation };
   }
 
