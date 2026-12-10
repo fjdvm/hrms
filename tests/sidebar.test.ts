@@ -78,8 +78,8 @@ describe("System links in the sidebar", () => {
 
   it("defaults Portal, CRM and HRMS to the Azure addresses, with no vercel.app left", async () => {
     const urls = await load({});
-    expect(urls["Enterprise Portal"]).toBe("https://portal.buildwrite.me/");
-    expect(urls["Customer Relation and Ecommerce Ordering Management System"]).toBe("https://creoms.buildwrite.me/");
+    expect(urls["Enterprise Portal"]).toBe("https://portal.brenraphaels.tech/");
+    expect(urls["Customer Relation and Ecommerce Ordering Management System"]).toBe("https://creoms.brenraphaels.tech/");
     expect(urls["Human Resource Management System"]).toBe("https://hrms.buildwrite.me/");
   });
 

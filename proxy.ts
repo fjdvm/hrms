@@ -1,8 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { devBypassEnabled } from "@/lib/portal/dev-bypass";
+import { legacyHostRedirect } from "@/lib/portal/legacy-host";
 import { LOGIN_PATH, SESSION_COOKIE } from "@/lib/portal/config";
 
 export function proxy(request: NextRequest) {
+  // A page on an old HRMS host moves to the public one first (HRMS_LEGACY_HOSTS).
+  const moved = legacyHostRedirect(request);
+  if (moved) return moved;
+
   const { pathname, search } = request.nextUrl;
   // Maintenance routes authenticate their own scheduler bearer token.
   if (pathname === "/api/cron/job-postings" || pathname === "/api/cron/employee-activation") return NextResponse.next();

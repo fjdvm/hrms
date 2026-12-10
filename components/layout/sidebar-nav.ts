@@ -119,7 +119,7 @@ export const systems: SystemItem[] = [
     desc: "All systems hub & app launcher",
     icon: LayoutGrid,
     active: false,
-    url: process.env.NEXT_PUBLIC_HOST_URL ?? "https://portal.buildwrite.me/",
+    url: process.env.NEXT_PUBLIC_HOST_URL ?? "https://portal.brenraphaels.tech/",
   },
   {
     fullName: "Customer Relation and Ecommerce Ordering Management System",
@@ -127,7 +127,7 @@ export const systems: SystemItem[] = [
     desc: "Customers, orders, tickets & feedback",
     icon: Building2,
     active: false,
-    url: process.env.NEXT_PUBLIC_CRMS_URL ?? "https://creoms.buildwrite.me/",
+    url: process.env.NEXT_PUBLIC_CRMS_URL ?? "https://creoms.brenraphaels.tech/",
   },
   {
     fullName: "Human Resource Management System",
