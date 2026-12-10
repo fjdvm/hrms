@@ -10,3 +10,7 @@ region name for the province selector. No runtime network requests are made.
 To refresh, read `psgc/index.json`, fetch each province's
 `psgc/areas/{code}.json` and retain its `cities[].name`; append each region's
 `independent[].name` under that region's name. Sort province keys for stable diffs.
+
+`philippine-barangays.json` holds the same snapshot's barangays: province (or region) → city/municipality → barangay names, with the same
+province and city keys as `philippine-places.json`. It is read on the server only (`lib/barangays.ts`): the edit dialog asks for one city's list
+when the city is chosen. To refresh, run `node scripts/build-barangays.mjs` (needs the network) and commit the result.

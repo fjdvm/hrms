@@ -305,10 +305,10 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
       await authorize();
       return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'pos' ORDER BY lower(name)`)).rows.map((row) => row.name);
     },
-    /** The open HRMS workplaces a role that is not a POS role can be placed at (the "Custom" choice adds to this list). */
+    /** The open workplaces a role that is not a POS role can be placed at: HRMS sites first, then POS stores and bazaars (the "Custom" choice adds to this list). Every open workplace is offered, so the dropdown is never empty while the POS list is loaded. */
     async siteNames(): Promise<string[]> {
       await authorize();
-      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'hrms' ORDER BY lower(name)`)).rows.map((row) => row.name);
+      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active ORDER BY (source = 'pos'), lower(name)`)).rows.map((row) => row.name);
     },
     async deleteDraft(id: string): Promise<void> {
       await authorize();

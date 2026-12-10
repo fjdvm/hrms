@@ -19,8 +19,8 @@ it("lists a Hired entry's terms and leaves out pay when it is hidden", () => {
 });
 
 it("validates a section inline with the server's rules", () => {
-  expect(validateSection("personal", { name: "", email: "x", mobile: "123", birthday: "2999-01-01" }, "2026-11-13")).toEqual({
-    name: "Full name is required.", email: "Enter a valid email address.", mobile: "Use 09XXXXXXXXX or +639XXXXXXXXX.", birthday: "Birthday can't be in the future." });
+  expect(validateSection("personal", { firstName: "", lastName: "", email: "x", mobile: "123", birthday: "2999-01-01" }, "2026-11-13")).toEqual({
+    firstName: "First name is required.", lastName: "Last name is required.", email: "Enter a valid email address.", mobile: "Use 09XXXXXXXXX or +639XXXXXXXXX.", birthday: "Birthday can't be in the future." });
   expect(validateSection("contract", { monthlyPay: "0" }, "2026-11-13")).toHaveProperty("monthlyPay");
   expect(validateSection("emergencyContact", {}, "2026-11-13")).toEqual({ firstName: "First name is required.", lastName: "Last name is required." });
 });

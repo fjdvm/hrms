@@ -20,6 +20,7 @@ import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
 import { RoleSelect } from "./role-select";
 import { SitePicker } from "@/components/workplaces/site-picker";
+import { PostingScheduleField } from "./posting-schedule-field";
 import { DEPARTMENTS } from "@/lib/departments";
 import { isPosRole } from "@/lib/pos-roles";
 import type { AddRoleResult } from "@/lib/job-roles-store";
@@ -238,6 +239,7 @@ const ERROR_TEXT: Record<string, string> = {
   salaryFrom: "Enter a salary of 0 or more that is not above Salary to.",
   salaryTo: "Enter a salary of 0 or more that is not below Salary from.",
   templateName: "Enter a name for the template.",
+  workSchedule: "Choose the working days and a start and end time, with the end after the start.",
 };
 
 export function JobPostingForm({
@@ -492,14 +494,7 @@ export function JobPostingForm({
               </div>
               <p className="text-xs text-[#71717a]">Monthly. Leave blank to hide the salary on the careers page.</p>
               <Field name="workSchedule" label="Work schedule" error={errors.workSchedule}>
-                <Input
-                  id="workSchedule"
-                  name="workSchedule"
-                  {...invalid("workSchedule")}
-                  placeholder="e.g. Mon–Fri, 9am–6pm"
-                  className={controlClass}
-                  defaultValue={values?.workSchedule ?? ""}
-                />
+                <PostingScheduleField saved={values?.workSchedule} />
               </Field>
             </Section>
             <Section title="Applications">

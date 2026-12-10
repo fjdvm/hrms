@@ -1,3 +1,4 @@
+import { scheduleFromForm } from "./posting-schedule";
 import type { JobPostingFields, JobPostingStatus, JobTemplateFields } from "./job-postings";
 
 export const EMPLOYMENT_TYPES = ["Full-time", "Part-time", "Contract", "Internship"];
@@ -37,7 +38,7 @@ export function fieldsFromForm(data: FormData): JobPostingFields {
     openings: openingsFromForm(data),
     salaryFrom: numberFromForm(data, "salaryFrom"),
     salaryTo: numberFromForm(data, "salaryTo"),
-    workSchedule: text(data, "workSchedule") || null,
+    workSchedule: scheduleFromForm(data).text,
   };
 }
 

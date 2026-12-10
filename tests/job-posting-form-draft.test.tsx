@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { JobPostingForm } from "@/components/job-postings/job-posting-form";
 import type { Draft } from "@/lib/job-draft";
@@ -169,7 +169,9 @@ describe("Use this draft", () => {
     await userEvent.type(field("openings"), "3");
     await userEvent.type(field("salaryFrom"), "15000");
     await userEvent.type(field("salaryTo"), "18000");
-    await userEvent.type(field("workSchedule"), "Mon-Sat");
+    await userEvent.click(screen.getByRole("button", { name: "Mon–Sat" }));
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "09:00" } });
+    fireEvent.change(screen.getByLabelText("End time"), { target: { value: "18:00" } });
     await userEvent.type(field("screeningCriteria"), "Has a Food Handler card");
     await userEvent.click(screen.getByLabelText("Valid government ID"));
     await userEvent.click(screen.getByLabelText(/^Save as template/));
@@ -190,7 +192,9 @@ describe("Use this draft", () => {
     expect(field("openings").value).toBe("3");
     expect(field("salaryFrom").value).toBe("15000");
     expect(field("salaryTo").value).toBe("18000");
-    expect(field("workSchedule").value).toBe("Mon-Sat");
+    expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("09:00");
+    expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("18:00");
+    expect(document.querySelector<HTMLInputElement>('input[name="workDays"]')?.value).toBe("1,2,3,4,5,6");
     expect(field("screeningCriteria").value).toBe("Has a Food Handler card");
     // The one document ticked before stays ticked, and the others stay unticked.
     expect(screen.getByLabelText("Valid government ID").getAttribute("aria-checked")).toBe("true");

@@ -8,6 +8,7 @@ import { documentZip } from "./employee-document-zip";
 import { employmentOf } from "./employee-employment";
 import { biometricIdProblem } from "./validators/biometric-id";
 import { cleanText } from "./validators/text";
+import { dropdownProblem } from "./employee-section-rules";
 import { CONTACT_COLUMNS, CONTACT_NAME_KEYS, READ_CONTACT_SQL, contactEditAllowed, type EmergencyContact } from "./employee-contact";
 import { isClockTime } from "./validators/time";
 import { isWorkingDays } from "./validators/weekdays";
@@ -560,6 +561,7 @@ export function employeesFor(sessionHandle: string | undefined, db: Database = d
         if (!('addressProvince' in input && 'addressCity' in input)) throw new EmployeeError('validation');
         if ((province === null) !== (city === null) || (typeof province === 'string' && !isPlace(province.trim(), String(city).trim()))) throw new EmployeeError('validation');
       }
+      if (await dropdownProblem(db, id, section, input)) throw new EmployeeError('validation');
       if (section === 'emergencyContact') {
         const { rows: stored } = await db.query<EmergencyContact>(READ_CONTACT_SQL, [id]);
         if (!contactEditAllowed(input, stored[0] ?? null)) throw new EmployeeError('validation');

@@ -1,3 +1,4 @@
+import { splitName } from "@/lib/employee-name";
 import Link from "next/link";
 import { File, Lock } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -37,9 +38,12 @@ function Section({ title, aside, cols = "sm:grid-cols-3", children }: { title: s
 const Empty = () => <p className={`text-sm ${MISSING} sm:col-span-full`}>{EMPTY_EMPLOYEE_SECTION}</p>;
 
 export function PersonalInformation({ personal, edit }: { personal: EmployeeDetail["personal"]; edit?: React.ReactNode }) {
+  const names = splitName(personal.name);
   return (
     <Section title="Personal information" aside={edit}>
-      {text("Full name", personal.name)}
+      {text("First name", names.firstName)}
+      <Field label="Middle name">{names.middleName || "—"}</Field>
+      {text("Last name", names.lastName)}
       <Field label="Birthday" missing={!personal.birthday}>{formatBirthday(personal.birthday, personal.age)}</Field>
       {text("Sex", personal.sex)}
       {text("Civil status", personal.civilStatus)}
@@ -107,7 +111,8 @@ export function EmergencyContact({ contact, edit }: { contact: EmployeeDetail["e
           {text("First name", contact.firstName)}
           <Field label="Middle name">{contact.middleName?.trim() || "—"}</Field>
           {text("Last name", contact.lastName)}
-          <div className="grid gap-x-[16px] gap-y-[14px] sm:col-span-3 sm:grid-cols-2">{text("Relationship", contact.relationship)}{text("Mobile", contact.mobile)}</div>
+          {text("Relationship", contact.relationship)}
+          {text("Mobile", contact.mobile)}
         </>
       )}
     </Section>
