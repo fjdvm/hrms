@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell, TABLE_PANEL } from "@/components/hiring/parts";
 import { RequestAccountDialog } from "@/components/employees/request-account-dialog";
 import { NoAccountNeededButton, UndoNoAccountNeededButton } from "@/components/employees/no-account-needed-buttons";
+import { OnboardingRowActions } from "@/components/employees/onboarding-row-actions";
 import { OnboardingLive } from "@/components/employees/onboarding-live";
 import { OnboardingSearch } from "@/components/employees/onboarding-search";
 import { OnboardingPositionFilter } from "@/components/employees/onboarding-position-filter";
@@ -25,15 +26,19 @@ import { OnboardingSkeleton } from "./onboarding-skeleton";
 const TITLE = "Onboarding";
 const BADGE = { "Not requested": "secondary", Requested: "warning", "Account created": "success", "No account needed": "secondary" } as const;
 
-/** Buttons are rendered where the read model offers the action. "View request" opens the status panel. */
+/** The actions the read model offers, behind one ⋮ button that opens them in a modal. "View request" opens the status panel. No actions, no button. */
 function Actions({ row, canAct }: { row: OnboardingRow; canAct: boolean }) {
   const has = (action: OnboardingRow["actions"][number]) => row.actions.includes(action);
+  const view = canAct && row.requestReference !== null && (row.accountState === "Requested" || row.accountState === "Account created");
+  if (!has("request") && !has("no-account-needed") && !has("undo-no-account-needed") && !view) return null;
   return (
-    <div className="flex flex-wrap justify-end gap-[8px]">
-      {has("no-account-needed") && <NoAccountNeededButton employee={row} />}
-      {has("request") && <RequestAccountDialog employee={row} />}
-      {canAct && row.requestReference && (row.accountState === "Requested" || row.accountState === "Account created") && <RequestStatusPanel employee={row} />}
-      {has("undo-no-account-needed") && <UndoNoAccountNeededButton employee={row} />}
+    <div className="flex justify-end">
+      <OnboardingRowActions name={row.name} employeeNumber={row.employeeNumber} accountState={row.accountState}>
+        {has("request") && <RequestAccountDialog employee={row} />}
+        {has("no-account-needed") && <NoAccountNeededButton employee={row} />}
+        {view && <RequestStatusPanel employee={row} />}
+        {has("undo-no-account-needed") && <UndoNoAccountNeededButton employee={row} />}
+      </OnboardingRowActions>
     </div>
   );
 }

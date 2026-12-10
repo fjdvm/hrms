@@ -77,14 +77,31 @@ it("shows the profile tab with its counts, the table and a link to the full Trai
   expect(screen.getByText("Halaya batch quality checks")).toBeTruthy();
 });
 
-it("goes to the chosen Employee's history from the picker", async () => {
-  render(<EmployeePicker employees={[{ id: 9, name: "Noel Garcia", employeeNumber: "BR-EMP-0055" }, { id: 4, name: "Ana Dizon", employeeNumber: "BR-EMP-0004" }]} selected={null} />);
-  await userEvent.selectOptions(screen.getByLabelText("Employee"), "4");
-  expect(push).toHaveBeenCalledWith("/training/history?employee=4");
-  await userEvent.selectOptions(screen.getByLabelText("Employee"), "");
-  expect(push).toHaveBeenLastCalledWith("/training/history");
-});
+it("goes to the chosen Employee's history from the themed picker, searchable by name or number", async () => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  const employees = [{ id: 9, name: "Noel Garcia", employeeNumber: "BR-EMP-0055" }, { id: 4, name: "Ana Dizon", employeeNumber: "BR-EMP-0004" }];
+  const { rerender } = render(<EmployeePicker employees={employees} selected={null} />);
+  expect(document.querySelector("select")).toBeNull(); // no native, unthemed list
+  expect(screen.getByRole("button", { name: "Employee" }).textContent).toContain("Choose an employee");
 
+  await userEvent.click(screen.getByRole("button", { name: "Employee" }));
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Choose an employee", "Noel GarciaBR-EMP-0055", "Ana DizonBR-EMP-0004"]);
+  await userEvent.type(screen.getByRole("searchbox", { name: "Search employees" }), "0004");
+  expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Ana DizonBR-EMP-0004"]);
+  await userEvent.click(screen.getByRole("option", { name: /Ana Dizon/ }));
+  expect(push).toHaveBeenCalledWith("/training/history?employee=4");
+
+  rerender(<EmployeePicker employees={employees} selected={4} />);
+  expect(screen.getByRole("button", { name: "Employee" }).textContent).toContain("Ana Dizon");
+  await userEvent.click(screen.getByRole("button", { name: "Employee" }));
+  expect(screen.getByRole("option", { name: /Ana Dizon/ }).getAttribute("aria-selected")).toBe("true");
+  await userEvent.type(screen.getByRole("searchbox"), "zzz");
+  expect(screen.getByText("No employee matches “zzz”.")).toBeTruthy();
+  await userEvent.clear(screen.getByRole("searchbox"));
+  await userEvent.click(screen.getByRole("option", { name: "Choose an employee" }));
+  expect(push).toHaveBeenLastCalledWith("/training/history");
+  vi.unstubAllGlobals();
+});
 
 it("adds a Training history tab to the Employee profile only when the Staff member may see it", () => {
   const tabs = (training?: React.ReactNode) => <EmployeeTabs documentCount={2} details="d" documents="x" history="h" activity="a" training={training} />;
