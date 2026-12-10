@@ -3,10 +3,24 @@ import { manilaToday } from "./interview-form";
 
 /** The Interviews Calendar's URL state. Days are "YYYY-MM-DD" in Manila; the Calendar only ever shows Monday to Friday. */
 export type CalendarMode = "day" | "week" | "month";
-export type CalendarState = { mode: CalendarMode; date: string; interviewerId?: string; jobPostingId?: string };
+/** Interview type chip: Online or In person. */
+export type CalendarType = "online" | "in-person";
+/** Where an Interview stands: still to start, started with no result, or a result recorded. */
+export type CalendarPhase = "upcoming" | "needs-result" | "finished";
+/**
+ * `interviewer` and `job` narrow what the server reads; `q`, `type` and `status` only narrow the Interviews
+ * already on the page, in the browser, so changing them makes no request.
+ */
+export type CalendarState = {
+  mode: CalendarMode; date: string; interviewerId?: string; jobPostingId?: string;
+  q?: string; type?: CalendarType; status?: CalendarPhase;
+};
 export type InterviewsView = "by-job" | "calendar";
 
 const MODES: CalendarMode[] = ["day", "week", "month"];
+const TYPES: CalendarType[] = ["online", "in-person"];
+const PHASES: CalendarPhase[] = ["upcoming", "needs-result", "finished"];
+const MAX_QUERY = 100;
 const DAY_MS = 86400000;
 /** The Manila wall-clock of an instant, read as UTC. */
 const manilaWall = (instant: Date) => new Date(instant.getTime() + 8 * 3600000);
@@ -28,7 +42,41 @@ export function calendarState(params: Record<string, string | string[] | undefin
   const mode = MODES.find((candidate) => candidate === one("mode")) ?? "week";
   let date = validDay(one("date")) ? one("date")! : manilaToday(now);
   if (mode === "day") date = weekday(date) === 6 ? addDays(date, 2) : weekday(date) === 0 ? addDays(date, 1) : date;
-  return { mode, date, interviewerId: one("interviewer"), jobPostingId: one("job") };
+  const q = one("q")?.trim().slice(0, MAX_QUERY);
+  const type = TYPES.find((candidate) => candidate === one("type"));
+  const status = PHASES.find((candidate) => candidate === one("status"));
+  return { mode, date, interviewerId: one("interviewer"), jobPostingId: one("job"), ...(q && { q }), ...(type && { type }), ...(status && { status }) };
+}
+
+/** True when any filter is set, so Clear filters is worth showing. */
+export const hasCalendarFilters = (state: CalendarState) =>
+  Boolean(state.interviewerId || state.jobPostingId || state.q || state.type || state.status);
+
+/** Where one Interview stands at `now`: Record result opens once it has started. */
+export function interviewPhase(interview: Pick<CalendarInterview, "status" | "startsAt">, now: number): CalendarPhase {
+  if (interview.status !== "Scheduled") return "finished";
+  return interview.startsAt.getTime() <= now ? "needs-result" : "upcoming";
+}
+
+/** The Interviews the browser-side filters keep: search on applicant, job or interviewer, then type, then phase. */
+export function filterInterviews(interviews: CalendarInterview[], { q, type, status }: Pick<CalendarState, "q" | "type" | "status">, now: number): CalendarInterview[] {
+  const needle = q?.trim().toLowerCase();
+  return interviews.filter((interview) =>
+    (!needle || [interview.applicantName, interview.jobPostingTitle, interview.interviewerName].some((text) => text.toLowerCase().includes(needle)))
+    && (!type || (type === "online") === (interview.type === "Online"))
+    && (!status || interviewPhase(interview, now) === status));
+}
+
+export type AgendaDay = { day: string; label: string; interviews: CalendarInterview[] };
+
+/** Interviews grouped by Manila day, earliest first, for the agenda beside the grid. */
+export function agendaGroups(interviews: CalendarInterview[]): AgendaDay[] {
+  const days = new Map<string, CalendarInterview[]>();
+  for (const interview of [...interviews].sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime() || a.id - b.id)) {
+    const day = format(manilaWall(interview.startsAt));
+    days.set(day, [...(days.get(day) ?? []), interview]);
+  }
+  return [...days].map(([day, list]) => ({ day, label: `${WEEKDAYS[weekday(day)]}, ${dayLabel(day)}`, interviews: list }));
 }
 
 /** The Manila days [first, end) the visible grid covers. */
@@ -83,6 +131,9 @@ export function calendarHref(state: CalendarState, now = Date.now()): string {
   if (state.date !== manilaToday(now)) query.set("date", state.date);
   if (state.interviewerId) query.set("interviewer", state.interviewerId);
   if (state.jobPostingId) query.set("job", state.jobPostingId);
+  if (state.q?.trim()) query.set("q", state.q.trim());
+  if (state.type) query.set("type", state.type);
+  if (state.status) query.set("status", state.status);
   return `/interviews?${query}`;
 }
 

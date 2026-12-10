@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { CalendarConflict, CalendarInterview } from "@/lib/applications";
-import { calendarEvents, calendarFilters, calendarHref, calendarState, calendarSubtitle, calendarTitle, conflictMessage, shiftCalendar } from "@/lib/calendar-view";
+import { agendaGroups, calendarEvents, calendarFilters, calendarHref, calendarState, calendarSubtitle, calendarTitle, conflictMessage, filterInterviews, hasCalendarFilters, interviewPhase, shiftCalendar } from "@/lib/calendar-view";
 
 const NOW = Date.parse("2026-11-12T01:00:00Z"); // Thu 12 Nov 2026, 9 AM Manila
 
@@ -55,4 +55,62 @@ it("names a double-booking and marks both Interviews", () => {
   expect(conflictMessage(conflict)).toBe("Liza Bautista is booked twice on Thu, 12 Nov at 2:30 PM (Ella Rivera and Ben Torres).");
   expect(calendarEvents([a, b, interview(3, "Solo", "2026-11-12T02:00:00Z", "2026-11-12T03:00:00Z")], [conflict]).map((e) => e.extendedProps.conflicted)).toEqual([true, true, false]);
   expect(calendarEvents([a], [])[0]).toMatchObject({ start: "2026-11-12T14:00:00.000Z", end: "2026-11-12T15:00:00.000Z" });
+});
+
+const item = (id: number, name: string, startsAt: string, over: Partial<CalendarInterview> = {}): CalendarInterview => ({
+  id, applicationId: id, applicantName: name, jobPostingId: "p1", jobPostingTitle: "Production Staff", interviewerId: "liza", interviewerName: "Liza Bautista",
+  colour: "#2563eb", type: "Online", startsAt: new Date(startsAt), endsAt: new Date(Date.parse(startsAt) + 1800000), meetingLink: null, mapLink: null, place: "",
+  applicantEmail: "x@example.test", jobLocation: "Main kitchen", province: null, city: null, address: null, location: "", status: "Scheduled", ...over,
+});
+
+it("reads the browser-side filters from the address and drops anything unknown", () => {
+  expect(calendarState({ q: "  ella ", type: "online", status: "needs-result" }, NOW)).toMatchObject({ q: "ella", type: "online", status: "needs-result" });
+  const bad = calendarState({ q: "   ", type: "phone", status: "late" }, NOW);
+  expect(bad.q).toBeUndefined(); expect(bad.type).toBeUndefined(); expect(bad.status).toBeUndefined();
+  expect(calendarState({ q: "x".repeat(300) }, NOW).q).toHaveLength(100);
+});
+
+it("keeps the browser-side filters in Calendar links", () => {
+  expect(calendarHref({ mode: "week", date: "2026-11-12", q: "ella", type: "in-person", status: "finished" }, NOW))
+    .toBe("/interviews?view=calendar&q=ella&type=in-person&status=finished");
+  expect(calendarHref({ mode: "week", date: "2026-11-12", q: "  " }, NOW)).toBe("/interviews?view=calendar");
+});
+
+it("says when any filter is set", () => {
+  expect(hasCalendarFilters({ mode: "week", date: "2026-11-12" })).toBe(false);
+  expect(hasCalendarFilters({ mode: "week", date: "2026-11-12", type: "online" })).toBe(true);
+  expect(hasCalendarFilters({ mode: "week", date: "2026-11-12", interviewerId: "liza" })).toBe(true);
+});
+
+it("places an Interview as upcoming, needing a result once started, or finished", () => {
+  expect(interviewPhase(item(1, "A", "2026-11-12T02:00:00Z"), NOW)).toBe("upcoming");
+  expect(interviewPhase(item(1, "A", "2026-11-12T01:00:00Z"), NOW)).toBe("needs-result");
+  expect(interviewPhase(item(1, "A", "2026-11-11T01:00:00Z", { status: "Passed" }), NOW)).toBe("finished");
+});
+
+it("filters by search, type and phase together", () => {
+  const all = [
+    item(1, "Ella Rivera", "2026-11-12T02:00:00Z"),
+    item(2, "Ben Torres", "2026-11-11T02:00:00Z", { type: "In person" }),
+    item(3, "Ivy Reyes", "2026-11-10T02:00:00Z", { status: "Not passed", jobPostingTitle: "Cashier" }),
+  ];
+  const names = (filters: Parameters<typeof filterInterviews>[1]) => filterInterviews(all, filters, NOW).map((i) => i.applicantName);
+  expect(names({})).toEqual(["Ella Rivera", "Ben Torres", "Ivy Reyes"]);
+  expect(names({ q: "CASHIER" })).toEqual(["Ivy Reyes"]);
+  expect(names({ q: "liza" })).toHaveLength(3);
+  expect(names({ type: "in-person" })).toEqual(["Ben Torres"]);
+  expect(names({ type: "online", status: "upcoming" })).toEqual(["Ella Rivera"]);
+  expect(names({ status: "needs-result" })).toEqual(["Ben Torres"]);
+});
+
+it("groups the agenda by Manila day, earliest first", () => {
+  const groups = agendaGroups([
+    item(2, "Late", "2026-11-12T08:00:00Z"),
+    item(1, "Early", "2026-11-12T01:00:00Z"),
+    item(3, "Before midnight UTC", "2026-11-12T17:00:00Z"), // 1 AM Fri 13 Nov in Manila
+  ]);
+  expect(groups.map((g) => [g.day, g.label, g.interviews.map((i) => i.applicantName)])).toEqual([
+    ["2026-11-12", "Thu, 12 Nov", ["Early", "Late"]],
+    ["2026-11-13", "Fri, 13 Nov", ["Before midnight UTC"]],
+  ]);
 });

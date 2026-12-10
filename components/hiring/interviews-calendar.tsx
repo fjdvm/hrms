@@ -7,17 +7,18 @@ import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import type { DayHeaderContentArg, EventContentArg } from "@fullcalendar/core";
-import { AlertTriangle, ChevronLeft, ChevronRight, Clock, Link2, MapPin, User, Video, X } from "lucide-react";
+import { AlertTriangle, CalendarX, ChevronLeft, ChevronRight, Clock, Link2, MapPin, User, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TAB, TAB_OFF, TAB_ON } from "@/components/ui/status-tabs";
-import { FILTER_FIELD } from "@/components/hiring/parts";
+import { SelectItem } from "@/components/ui/select";
+import { ClearFilters, CONTROL, CONTROL_OFF, FilterChip, FilterSelect, SearchBox, SegmentedLinks } from "@/components/shared/filter-controls";
+import { CalendarAgenda } from "@/components/hiring/calendar-agenda";
+import { CalendarSummary } from "@/components/hiring/calendar-summary";
 import { RecordResultDialog, useStarted } from "@/components/hiring/interview-result";
 import { ScheduleInterview } from "@/components/hiring/schedule-interview";
 import type { ApplicationInterview, CalendarConflict, CalendarInterview } from "@/lib/applications";
 import {
-  calendarEvents, calendarHref, calendarNow, conflictMessage, interviewRange, interviewTime, shiftCalendar,
-  type CalendarEvent, type CalendarMode, type CalendarState,
+  agendaGroups, calendarEvents, calendarHref, calendarNow, filterInterviews, hasCalendarFilters, interviewPhase, interviewRange, interviewTime, shiftCalendar,
+  type CalendarEvent, type CalendarMode, type CalendarPhase, type CalendarState,
 } from "@/lib/calendar-view";
 import type { Interviewer } from "@/lib/interviewers";
 import { manilaToday } from "@/lib/interview-form";
@@ -30,6 +31,7 @@ const EVERYONE = "everyone";
 const ALL_JOBS = "all";
 const DAY = new Intl.DateTimeFormat("en-PH", { weekday: "short", day: "numeric", month: "short", timeZone: "Asia/Manila" });
 const FINISHED = "#71717a";
+const PHASE_LABELS: Record<CalendarPhase, string> = { upcoming: "Upcoming", "needs-result": "Needs result", finished: "Finished" };
 
 export type CalendarJob = { id: string; title: string };
 
@@ -40,7 +42,7 @@ const rescheduleTarget = (i: CalendarInterview): ApplicationInterview => ({
 });
 
 function Eyebrow({ href, children, label }: { href: string; children: React.ReactNode; label: string }) {
-  return <Link href={href} aria-label={label} className="flex size-[34px] items-center justify-center rounded-lg border bg-white text-zinc-700 hover:bg-zinc-50">{children}</Link>;
+  return <Link href={href} aria-label={label} className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-input bg-card text-zinc-700 hover:bg-muted">{children}</Link>;
 }
 
 function EventBody({ arg }: { arg: EventContentArg }) {
@@ -128,60 +130,112 @@ function Popup({ interview, anchor, onClose, onReschedule, onRecord }: { intervi
   );
 }
 
-/** The Interviews Calendar: FullCalendar for the grid, our own header, filters, double-booking banners and Interview pop-up. */
-export function InterviewsCalendar({ state, title, interviews: serverInterviews, conflicts, interviewers, jobs }: { state: CalendarState; title: string; interviews: CalendarInterview[]; conflicts: CalendarConflict[]; interviewers: Interviewer[]; jobs: CalendarJob[] }) {
+type ClientFilters = Pick<CalendarState, "q" | "type" | "status">;
+const UNIT: Record<CalendarMode, string> = { day: "day", week: "week", month: "month" };
+
+/**
+ * The Interviews Calendar: summary figures, a two-row toolbar (navigation, then filters in the CRMS and IMS style),
+ * the FullCalendar grid beside an agenda that lists what needs action first, and the Interview pop-up.
+ * Search, type and status filter the Interviews already loaded, in the browser; interviewer and job ask the server.
+ */
+export function InterviewsCalendar({ state, title, interviews: serverInterviews, conflicts, interviewers, jobs, summary }: {
+  state: CalendarState; title: string; interviews: CalendarInterview[]; conflicts: CalendarConflict[]; interviewers: Interviewer[]; jobs: CalendarJob[];
+  summary?: { today: number; thisWeek: number; toSchedule: number };
+}) {
   const router = useRouter();
   // A move or a result shows on the grid the moment HR saves; a refused save rolls it back.
   const [interviews, apply] = useOptimistic<CalendarInterview[], InterviewPatch>(serverInterviews, applyToCalendar);
   const [selected, setSelected] = useState<{ interview: CalendarInterview; anchor: DOMRect }>();
   const [rescheduling, setRescheduling] = useState<CalendarInterview>();
   const [recording, setRecording] = useState<CalendarInterview>();
-  const events = useMemo(() => calendarEvents(interviews, conflicts), [interviews, conflicts]);
+  const [filters, setFilters] = useState<ClientFilters>({ q: state.q, type: state.type, status: state.status });
+  const [now] = useState(() => Date.now());
   const [today] = useState(() => manilaToday());
+  const full: CalendarState = { ...state, ...filters };
+  const shown = useMemo(() => filterInterviews(interviews, filters, now), [interviews, filters, now]);
+  const events = useMemo(() => calendarEvents(shown, conflicts), [shown, conflicts]);
+  const groups = useMemo(() => agendaGroups(shown), [shown]);
   const nav = useOptimisticNav(state.mode);
-  const go = (patch: Partial<CalendarState>) => router.push(calendarHref({ ...state, ...patch }));
+  const go = (patch: Partial<CalendarState>) => router.push(calendarHref({ ...full, ...patch }));
+  // The browser-side filters only rewrite the address, so a reload or a shared link keeps them; nothing is fetched.
+  const filter = (patch: ClientFilters) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    window.history.replaceState(null, "", calendarHref({ ...state, ...next }));
+  };
+  const clear = () => {
+    setFilters({});
+    if (state.interviewerId || state.jobPostingId) router.push(calendarHref({ mode: state.mode, date: state.date }));
+    else window.history.replaceState(null, "", calendarHref({ mode: state.mode, date: state.date }));
+  };
   const modes: [CalendarMode, string][] = [["day", "Day"], ["week", "Week"], ["month", "Month"]];
+  const needsResult = interviews.filter((interview) => interviewPhase(interview, now) === "needs-result").length;
+  const filtered = hasCalendarFilters(full);
+  const open = (interview: CalendarInterview, anchor: DOMRect) => setSelected({ interview, anchor });
 
   return (
     <div className="flex flex-col gap-[16px]">
-      <div className="flex flex-wrap items-center gap-[10px] rounded-xl border border-border bg-card px-4 py-3">
-        <Eyebrow href={calendarHref({ ...state, date: shiftCalendar(state, -1) })} label="Back"><ChevronLeft className="size-4" /></Eyebrow>
-        <Eyebrow href={calendarHref({ ...state, date: shiftCalendar(state, 1) })} label="Next"><ChevronRight className="size-4" /></Eyebrow>
-        <Link href={calendarHref({ ...state, date: today })} className={cn(FILTER_FIELD, "font-medium hover:bg-muted")}>Today</Link>
-        <h2 className="text-[17px] font-semibold text-zinc-900">{title}</h2>
-        <div className="flex-1" />
-        <div role="group" aria-label="Calendar view" className="flex gap-5">
-          {modes.map(([mode, label]) => (
-            <Link key={mode} href={calendarHref({ ...state, mode })} onClick={nav.go(mode, calendarHref({ ...state, mode }))} aria-current={nav.shown === mode ? "true" : undefined}
-              className={cn(TAB, "py-2", nav.shown === mode ? TAB_ON : TAB_OFF)}>{label}</Link>
-          ))}
+      {summary && (
+        <CalendarSummary today={summary.today} thisWeek={summary.thisWeek} toSchedule={summary.toSchedule} needsResult={needsResult}
+          conflicts={conflicts.length} onNeedsResult={() => filter({ status: filters.status === "needs-result" ? undefined : "needs-result" })} />
+      )}
+      <div className="flex flex-col gap-[12px] rounded-xl border border-border bg-card px-4 py-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <Eyebrow href={calendarHref({ ...full, date: shiftCalendar(state, -1) })} label="Back"><ChevronLeft className="size-4" /></Eyebrow>
+          <Eyebrow href={calendarHref({ ...full, date: shiftCalendar(state, 1) })} label="Next"><ChevronRight className="size-4" /></Eyebrow>
+          <Link href={calendarHref({ ...full, date: today })} className={cn(CONTROL, CONTROL_OFF, "font-medium")}>Today</Link>
+          <h2 className="ml-1 text-[17px] font-semibold text-zinc-900">{title}</h2>
+          <div className="flex-1" />
+          <SegmentedLinks label="Calendar view" current={nav.shown} segments={modes.map(([mode, label]) => {
+            const href = calendarHref({ ...full, mode });
+            return { key: mode, label, href, onClick: nav.go(mode, href) };
+          })} />
         </div>
-        <Select value={state.interviewerId ?? EVERYONE} onValueChange={(value) => go({ interviewerId: value === EVERYONE ? undefined : value })}>
-          <SelectTrigger aria-label="Interviewer" className={cn(FILTER_FIELD, "w-auto")}><span className="text-muted-foreground">Interviewer:</span><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={EVERYONE}>Everyone</SelectItem>{interviewers.map((person) => <SelectItem key={person.id} value={person.id}>{person.name}</SelectItem>)}</SelectContent>
-        </Select>
-        <Select value={state.jobPostingId ?? ALL_JOBS} onValueChange={(value) => go({ jobPostingId: value === ALL_JOBS ? undefined : value })}>
-          <SelectTrigger aria-label="Job Posting" className={cn(FILTER_FIELD, "w-auto")}><span className="text-muted-foreground">Job:</span><SelectValue /></SelectTrigger>
-          <SelectContent><SelectItem value={ALL_JOBS}>All posted jobs</SelectItem>{jobs.map((job) => <SelectItem key={job.id} value={job.id}>{job.title}</SelectItem>)}</SelectContent>
-        </Select>
+        <div role="search" aria-label="Filter interviews" className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-[12px]">
+          <SearchBox label="Search interviews" placeholder="Applicant, job or interviewer" value={filters.q ?? ""} onChange={(q) => filter({ q: q || undefined })} />
+          <FilterSelect label="Interviewer" value={state.interviewerId ?? EVERYONE} anyValue={EVERYONE} onChange={(value) => go({ interviewerId: value === EVERYONE ? undefined : value })}>
+            <SelectItem value={EVERYONE}>Everyone</SelectItem>
+            {interviewers.map((person) => (
+              <SelectItem key={person.id} value={person.id}>
+                <span className="flex items-center gap-[8px]"><span className="size-[10px] shrink-0 rounded-full" style={{ background: person.colour }} aria-hidden />{person.name}</span>
+              </SelectItem>
+            ))}
+          </FilterSelect>
+          <FilterSelect label="Job" value={state.jobPostingId ?? ALL_JOBS} anyValue={ALL_JOBS} onChange={(value) => go({ jobPostingId: value === ALL_JOBS ? undefined : value })}>
+            <SelectItem value={ALL_JOBS}>All posted jobs</SelectItem>
+            {jobs.map((job) => <SelectItem key={job.id} value={job.id}>{job.title}</SelectItem>)}
+          </FilterSelect>
+          <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+          <FilterChip pressed={filters.type === "online"} onClick={() => filter({ type: filters.type === "online" ? undefined : "online" })}><Video className="size-3.5" />Online</FilterChip>
+          <FilterChip pressed={filters.type === "in-person"} onClick={() => filter({ type: filters.type === "in-person" ? undefined : "in-person" })}><MapPin className="size-3.5" />In person</FilterChip>
+          <span className="mx-1 h-6 w-px bg-border" aria-hidden />
+          {(Object.keys(PHASE_LABELS) as CalendarPhase[]).map((phase) => (
+            <FilterChip key={phase} pressed={filters.status === phase} onClick={() => filter({ status: filters.status === phase ? undefined : phase })}>{PHASE_LABELS[phase]}</FilterChip>
+          ))}
+          {filtered && <ClearFilters onClick={clear} />}
+        </div>
       </div>
-      <ul aria-label="Legend" className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px] text-xs text-zinc-500">
-        {interviewers.map((person) => <li key={person.id} className="flex items-center gap-[6px]"><span className="size-[10px] rounded-full" style={{ background: person.colour }} />{person.name}</li>)}
-        <li className="flex items-center gap-[6px]"><Video className="size-3" /> Online</li>
-        <li className="flex items-center gap-[6px]"><MapPin className="size-3" /> In person</li>
-      </ul>
-      {conflicts.map((conflict) => {
-        const target = interviews.find((i) => i.id === conflict.second.interviewId) ?? interviews.find((i) => i.id === conflict.first.interviewId);
-        const name = target?.applicantName.split(" ")[0];
-        return (
-          <div key={`${conflict.first.interviewId}-${conflict.second.interviewId}`} role="alert" className="flex flex-wrap items-center gap-[12px] rounded-xl bg-red-50 px-[16px] py-[12px] text-sm text-red-700">
-            <AlertTriangle className="size-4 shrink-0" />
-            <span className="min-w-0 flex-1">{conflictMessage(conflict)}</span>
-            {target && <Button type="button" variant="outline" onClick={() => setRescheduling(target)} className="h-auto rounded-lg bg-white px-[12px] py-[6px] text-[13px] font-medium text-zinc-900 shadow-none">Reschedule {name}</Button>}
+      <div className="grid items-start gap-[16px] lg:grid-cols-[minmax(0,1fr)_320px]">
+      {shown.length === 0 ? (
+        <div className="flex flex-col items-center gap-[12px] rounded-xl border bg-card px-[24px] py-[56px] text-center">
+          <span className="flex size-11 items-center justify-center rounded-full bg-accent text-primary"><CalendarX className="size-5" /></span>
+          <p className="text-[15px] font-semibold text-zinc-900">{filtered ? "No interviews match these filters" : `No interviews this ${UNIT[state.mode]}`}</p>
+          <p className="max-w-[420px] text-sm text-muted-foreground">
+            {filtered ? "Try another interviewer, job or status, or clear the filters." : "Book interviews from a job's To schedule list, or look at the next one."}
+          </p>
+          <div className="flex flex-wrap justify-center gap-2">
+            {filtered ? <Button type="button" variant="outline" onClick={clear} className="h-9 rounded-lg shadow-none">Clear filters</Button> : (
+              <>
+                <Link href="/interviews" className={cn(CONTROL, "border-primary bg-primary font-medium text-primary-foreground")}>
+                  Go to To schedule{summary && summary.toSchedule > 0 ? ` (${summary.toSchedule})` : ""}
+                </Link>
+                <Link href={calendarHref({ ...full, date: shiftCalendar(state, 1) })} className={cn(CONTROL, CONTROL_OFF, "font-medium")}>Next {UNIT[state.mode]}</Link>
+              </>
+            )}
           </div>
-        );
-      })}
-      <div aria-busy={nav.pending} className={cn("hrms-calendar overflow-hidden rounded-xl border bg-white transition-opacity", nav.pending && "opacity-60")}>
+        </div>
+      ) : (
+      <div aria-busy={nav.pending} className={cn("hrms-calendar min-w-0 overflow-hidden rounded-xl border bg-white transition-opacity", nav.pending && "opacity-60")}>
         <FullCalendar
           key={`${state.mode}-${state.date}`}
           plugins={[dayGridPlugin, timeGridPlugin]}
@@ -215,7 +269,11 @@ export function InterviewsCalendar({ state, title, interviews: serverInterviews,
           editable={false}
         />
       </div>
-      <p className="rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">Click an interview to see its details. Dashed red outlines mean the interviewer is double-booked.</p>
+      )}
+      <CalendarAgenda groups={groups} today={today} conflicts={conflicts} interviews={interviews} now={now}
+        onOpen={open} onReschedule={setRescheduling} onRecord={setRecording} />
+      </div>
+      <p className="rounded-lg bg-muted px-[12px] py-[10px] text-xs text-muted-foreground">Click an interview on the grid or in the agenda to see its details. Dashed red outlines mean the interviewer is double-booked.</p>
       {selected && !rescheduling && !recording && (
         <Popup interview={selected.interview} anchor={selected.anchor} onClose={() => setSelected(undefined)}
           onReschedule={() => setRescheduling(selected.interview)} onRecord={() => setRecording(selected.interview)} />

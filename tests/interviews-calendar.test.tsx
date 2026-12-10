@@ -15,7 +15,7 @@ beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-12T04:00:00Z") }); // Thu 12 Nov, noon in Manila
 });
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); push.mockClear(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); push.mockClear(); window.history.replaceState(null, "", "/"); });
 
 const state = { mode: "week" as const, date: "2026-11-12" };
 const interviewers = [{ id: "liza", name: "Liza Bautista", colour: "#2563eb" }, { id: "carlo", name: "Carlo Mendoza", colour: "#ea580c" }];
@@ -31,10 +31,13 @@ const done = make(4, "Ivy Reyes", "2026-11-13T01:00:00Z", "2026-11-13T02:00:00Z"
 const side = (i: CalendarInterview) => ({ interviewId: i.id, applicantName: i.applicantName, startsAt: i.startsAt, endsAt: i.endsAt });
 const conflict: CalendarConflict = { interviewerId: "liza", interviewerName: "Liza Bautista", first: side(later), second: side(clash) };
 
-function show(interviews = [started, later, clash, done], conflicts = [conflict]) {
-  render(<InterviewsCalendar state={state} title="9 – 13 November 2026" interviews={interviews} conflicts={conflicts} interviewers={interviewers} jobs={[{ id: "p1", title: "Production Staff" }]} />);
+function show(interviews = [started, later, clash, done], conflicts = [conflict], over: Partial<typeof state> & Record<string, unknown> = {}) {
+  render(<InterviewsCalendar state={{ ...state, ...over }} title="9 – 13 November 2026" interviews={interviews} conflicts={conflicts} interviewers={interviewers}
+    jobs={[{ id: "p1", title: "Production Staff" }]} summary={{ today: 3, thisWeek: 4, toSchedule: 2 }} />);
 }
-const eventOf = (name: string) => screen.getByText(name).closest(".fc-event") as HTMLElement;
+// The agenda lists the same names, so an Interview on the grid is found among the grid's own events.
+const eventOf = (name: string) => [...document.querySelectorAll<HTMLElement>(".fc-event")].find((el) => el.textContent?.includes(name))!;
+const gridNames = () => [...document.querySelectorAll(".fc-event")].map((el) => el.textContent);
 
 it("shows Monday to Friday only, with back, next, Today and the three views", () => {
   show();
@@ -46,7 +49,78 @@ it("shows Monday to Friday only, with back, next, Today and the three views", ()
   expect(screen.getByRole("link", { name: "Month" }).getAttribute("href")).toContain("mode=month");
   expect(screen.getByRole("link", { name: "Day" }).getAttribute("href")).toContain("mode=day");
   expect(screen.getByLabelText("Interviewer")).toBeTruthy();
-  expect(screen.getByLabelText("Job Posting")).toBeTruthy();
+  expect(screen.getByLabelText("Job")).toBeTruthy();
+});
+
+it("marks the chosen view solid and an active filter purple, like the CRMS and IMS toolbars", () => {
+  show(undefined, undefined, { interviewerId: "liza" });
+  expect(screen.getByRole("link", { name: "Week" }).getAttribute("aria-current")).toBe("true");
+  expect(screen.getByRole("link", { name: "Week" }).className).toContain("bg-primary");
+  expect(screen.getByLabelText("Interviewer").className).toContain("bg-accent");
+  expect(screen.getByLabelText("Job").className).not.toContain("bg-accent");
+  expect(screen.getByRole("button", { name: "Clear filters" })).toBeTruthy();
+});
+
+it("shows the summary figures and hides Clear filters when nothing is set", () => {
+  show();
+  const summary = screen.getByRole("region", { name: "Interview summary" });
+  expect(within(summary).getByText("Today").parentElement?.textContent).toContain("3");
+  expect(within(summary).getByRole("link", { name: /To schedule/ }).getAttribute("href")).toBe("/interviews");
+  expect(within(summary).getByText("Conflicts")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
+it("filters the loaded Interviews in the browser by type, status and search, keeping them in the address", async () => {
+  show();
+  await userEvent.click(screen.getByRole("button", { name: "In person" }));
+  expect(screen.getByRole("button", { name: "In person" }).getAttribute("aria-pressed")).toBe("true");
+  expect(gridNames().join()).toContain("Ella Rivera");
+  expect(gridNames().join()).not.toContain("Joel Santos");
+  expect(window.location.search).toContain("type=in-person");
+  await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+  expect(gridNames()).toHaveLength(4);
+
+  await userEvent.click(screen.getByRole("button", { name: "Finished" }));
+  expect(gridNames().join()).toContain("Ivy Reyes");
+  expect(gridNames()).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "Finished" }));
+
+  await userEvent.type(screen.getByLabelText("Search interviews"), "ben");
+  expect(gridNames()).toHaveLength(1);
+  expect(gridNames()[0]).toContain("Ben Torres");
+  expect(push).not.toHaveBeenCalled();
+});
+
+it("lists the week by day in the agenda, with what needs action first", async () => {
+  show();
+  const agenda = screen.getByRole("complementary", { name: "Agenda" });
+  const action = within(agenda).getByRole("region", { name: "Needs action" });
+  expect(within(action).getByRole("alert").textContent).toContain("Liza Bautista is booked twice");
+  expect(action.textContent).toContain("Joel Santos");
+  expect(within(agenda).getByText("Today · Thu, 12 Nov")).toBeTruthy();
+  expect(within(agenda).getByText("Fri, 13 Nov")).toBeTruthy();
+  await userEvent.click(within(agenda).getByRole("button", { name: /^Ella Rivera/ }));
+  expect(screen.getByRole("dialog", { name: /Ella Rivera/ })).toBeTruthy();
+});
+
+it("opens Record result from Needs action", async () => {
+  show();
+  const action = screen.getByRole("region", { name: "Needs action" });
+  await userEvent.click(within(action).getByRole("button", { name: "Record result" }));
+  expect(screen.getByRole("dialog")).toBeTruthy();
+});
+
+it("shows an empty state with next steps instead of a blank grid", () => {
+  show([], []);
+  expect(document.querySelector(".fc-event")).toBeNull();
+  expect(screen.getByText("No interviews this week")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Go to To schedule (2)" }).getAttribute("href")).toBe("/interviews");
+  expect(screen.getByRole("link", { name: "Next week" }).getAttribute("href")).toBe("/interviews?view=calendar&date=2026-11-19");
+});
+
+it("says when the filters hide everything", async () => {
+  show(undefined, undefined, { q: "nobody" });
+  expect(screen.getByText("No interviews match these filters")).toBeTruthy();
 });
 
 it("colours by Interviewer, marks finished ones and outlines double-bookings", () => {
