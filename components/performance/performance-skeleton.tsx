@@ -17,6 +17,7 @@ const COLUMNS: [string, string][] = [["Employee", "w-[250px]"], ["Position", "w-
 export const PeriodSelectorSkeleton = () => <Skeleton className="h-[38px] w-[150px] rounded-lg max-sm:w-full" />;
 /** The Import POS sales button while the go-live date loads, as wide as the button. */
 export const ImportPosButtonSkeleton = () => <Skeleton className="h-[38px] w-[149px] rounded-lg" />;
+export const ImportAttendanceButtonSkeleton = () => <Skeleton className="h-[38px] w-[150px] rounded-lg" />;
 const CalendarButtonSkeleton = () => <Skeleton className="h-[38px] w-[160px] rounded-lg" />;
 const KpiButtonSkeleton = () => <Skeleton className="h-[38px] w-[98px] rounded-lg" />;
 
@@ -64,6 +65,7 @@ export function PerformanceSkeleton() {
       <PerformanceHeader>
         <PeriodSelectorSkeleton />
         <ImportPosButtonSkeleton />
+        <ImportAttendanceButtonSkeleton />
         <CalendarButtonSkeleton />
         <KpiButtonSkeleton />
       </PerformanceHeader>
