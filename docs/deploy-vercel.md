@@ -16,3 +16,9 @@ HRMS runs on Vercel at `https://hrms.buildwrite.me` and signs in through the Azu
    POS's `HRMS_API_KEY`) and give the POS team `https://hrms.buildwrite.me` for its
    `HRMS_API_BASE_URL`. Without the key, the POS change call is refused and the Workplaces screen
    still reads the POS list when it opens. See `docs/workplaces.md`.
+
+## Function region
+
+`vercel.json` pins the functions to `sin1` (Singapore) because the Neon database is in
+`ap-southeast-1` (Singapore). Without it Vercel runs them in its default region (`iad1`, Washington, D.C.), and
+every database query crosses the Pacific. If the database ever moves, move this region with it.
