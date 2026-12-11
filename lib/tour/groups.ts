@@ -11,7 +11,6 @@ const GROUP_OF: Record<ModuleName, TourGroup> = {
   Offers: "hiring",
   "Employee Information": "employee",
   "Employee Onboarding": "employee",
-  Attendance: "employee",
   Training: "training",
   Performance: "performance",
 };

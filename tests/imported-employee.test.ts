@@ -58,7 +58,7 @@ beforeEach(async () => {
   const directory = new URL("../migrations/", import.meta.url);
   for (const name of (await readdir(directory)).filter((n) => n.endsWith(".sql")).sort()) await db.exec(await readFile(new URL(name, directory), "utf8"));
   portal = new FakePortal();
-  handle = portal.signIn(staff, ["Employee Information", "Performance", "Attendance"]);
+  handle = portal.signIn(staff, ["Employee Information", "Performance"]);
   vi.stubGlobal("fetch", portalFetch(portal));
   vi.stubEnv("PORTAL_URL", FAKE_PORTAL_URL); vi.stubEnv("PORTAL_SYSTEM_NAME", FAKE_SYSTEM); vi.stubEnv("PORTAL_SYSTEM_SECRET", FAKE_SECRET);
   vi.stubEnv("HRMS_DEV_BYPASS", "");

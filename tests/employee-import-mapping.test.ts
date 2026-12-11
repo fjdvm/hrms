@@ -127,7 +127,7 @@ describe("mapping the columns of a file that is not the template", () => {
     put([otherRow()], OTHER);
     await importer().confirm("f1", MAPPING, true);
     expect(JSON.stringify((await db.query(`SELECT * FROM hrms_employee_import_column_mappings`)).rows)).not.toMatch(/Emp No|Cainta|Reyes|E-200|\.xlsx/);
-    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Attendance"]);
+    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Training"]);
     await expect(importer(other).preview("f1", MAPPING)).rejects.toBeInstanceOf(EmployeeImportError);
   });
 });

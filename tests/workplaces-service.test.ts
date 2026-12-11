@@ -33,7 +33,7 @@ afterEach(async () => { await db.close(); vi.unstubAllGlobals(); vi.unstubAllEnv
 const reason = async (run: Promise<unknown>) => run.then(() => null, (error) => (error as WorkplaceError).reason);
 
 it("refuses Staff without the Employee Information Module", async () => {
-  const other = portal.signIn({ ...staff, username: "bo", email: "bo@example.test" }, ["Attendance"]);
+  const other = portal.signIn({ ...staff, username: "bo", email: "bo@example.test" }, ["Training"]);
   expect(await reason(workplaces(other).list())).toBe("denied");
   expect(await reason(workplaces(other).createSite("Main kitchen"))).toBe("denied");
 });

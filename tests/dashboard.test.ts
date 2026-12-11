@@ -155,7 +155,7 @@ describe("Dashboard layout", () => {
   });
 
   it("is empty for Staff holding none of the owning Modules", () => {
-    const l = layout(["/performance", "/nope"]);
+    const l = layout(["/employee-onboarding", "/nope"]);
     expect(l).toEqual({ cards: [], rows: [] });
   });
 
@@ -201,8 +201,8 @@ describe("Upcoming Events", () => {
     kind === "leave"
       ? { id, kind, status: "approved", title: id, date, description: "" }
       : { id, kind, title: id, date, description: "" };
-  // Holidays and leave belong to Attendance, whose Module has no HRMS page yet, so its address is passed directly.
-  const items = (summary: DashboardSummary, pages = ["/dashboard", "/attendance"]) =>
+  // Holidays and leave belong to Performance (its Attendance page), so its address is what the audience is checked against.
+  const items = (summary: DashboardSummary, pages = ["/dashboard", "/performance"]) =>
     widgetData(pages, "upcoming-events", summary) as { id: string }[] | null;
 
   it("keeps events in the next 30 days, soonest first", () => {
@@ -245,12 +245,12 @@ describe("Upcoming Events across Modules", () => {
     expect(ids(["/dashboard", "/training"])).toEqual(["t2", "t1"]);
   });
 
-  it("shows an Attendance holder only leave and holidays", () => {
-    expect(ids(["/dashboard", "/attendance"])).toEqual(["l1", "h1"]);
+  it("shows a Performance holder only leave and holidays", () => {
+    expect(ids(["/dashboard", "/performance"])).toEqual(["l1", "h1"]);
   });
 
   it("combines both for a holder of both Modules", () => {
-    expect(ids(["/dashboard", "/attendance", "/training"])).toEqual(["l1", "t2", "t1", "h1"]);
+    expect(ids(["/dashboard", "/performance", "/training"])).toEqual(["l1", "t2", "t1", "h1"]);
   });
 
   it("does not draw the Widget for Staff holding neither Module, whatever the summary holds", () => {

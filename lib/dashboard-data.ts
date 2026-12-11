@@ -297,7 +297,7 @@ export async function dashboardSummaryFor(
     when(holds("/employee-information"), () => employeeRecentActivity(db)),
     when(holds("/employee-information"), () => employeeCountsSummary(db)),
     when(holds("/employee-information"), () => headcountSummary(headcountPeriod(permittedPages, range, now), now, db)),
-    // Upcoming Events: Trainings only for a holder of Training; holidays and leave will come from Attendance, which has no data here yet.
+    // Upcoming Events: Trainings only for a holder of Training; holidays and leave will come from Performance, which has no data here yet.
     when(holds("/training"), () => upcomingTrainingsSummary(now, db)),
   ]);
   const read = { openJobs, applicants, hiringPipeline, needsAttention, applicantSources, applicantsByJob, interviews, upcomingInterviews, offers, recentActivity, employeeCounts, headcount, upcomingEvents };

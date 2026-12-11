@@ -88,7 +88,7 @@ describe("the template", () => {
   });
 
   it("needs Employee Information on the server and is generated on demand", async () => {
-    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Attendance"]);
+    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Training"]);
     for (const session of [other, "not-a-session"]) await expect(importer(session).template()).rejects.toBeInstanceOf(EmployeeImportError);
     const before = await count(`SELECT count(*)::int AS n FROM stock_outbox`).catch(() => 0);
     await importer().template();

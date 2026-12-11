@@ -77,7 +77,7 @@ it("creates an HRMS site for text no workplace matches, reusing one that already
 });
 
 it("refuses Staff without the Module and rejects a bad choice", async () => {
-  const other = portal.signIn({ ...staff, username: "bo", email: "bo@example.test" }, ["Attendance"]);
+  const other = portal.signIn({ ...staff, username: "bo", email: "bo@example.test" }, ["Training"]);
   const reason = async (run: Promise<unknown>) => run.then(() => null, (e) => (e as WorkplaceError).reason);
   expect(await reason(workplacesFor(other, db).backfillPlan())).toBe("denied");
   expect(await reason(workplacesFor(other, db).linkExisting([]))).toBe("denied");

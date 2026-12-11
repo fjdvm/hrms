@@ -127,7 +127,7 @@ describe("Module access to each page", { timeout: 60_000 }, () => {
   it("no longer knows the dropped Modules", () => {
     expect(ALL).toEqual([
       "Dashboard", "Job Postings", "Applications", "Interviews", "Offers",
-      "Employee Information", "Employee Onboarding", "Attendance", "Training", "Performance",
+      "Employee Information", "Employee Onboarding", "Training", "Performance",
     ]);
   });
 });
