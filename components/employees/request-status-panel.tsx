@@ -14,6 +14,7 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTri
 import { cancelRequest, loadAccountRequestStatus, remindAdmin } from "@/app/(hrms)/employee-onboarding/actions";
 import type { AccountRequestStatus, AccountRequestStep, OnboardingRow } from "@/lib/employees";
 import { LIVE_EVENT } from "@/lib/live-events";
+import { useRowOpener } from "@/components/employees/onboarding-clickable-row";
 import { formatOfferDate } from "@/lib/offer-view";
 
 const BADGE = { requested: "warning", seen: "warning", account_created: "success", login_sent: "success", declined: "destructive" } as const;
@@ -183,7 +184,11 @@ function Actions({ status, reload, onCancelled, onReminded, onNotice }: { status
 }
 
 /** "View request" on a row with an active request, opening the side panel. It reads on open and again when the live connection pushes a notification. */
-export function RequestStatusPanel({ employee, history }: { employee: Pick<OnboardingRow, "id" | "name" | "requestReference">; history?: { reference: string } }) {
+export function RequestStatusPanel({ employee, history, fromRow = false }: {
+  employee: Pick<OnboardingRow, "id" | "name" | "requestReference">; history?: { reference: string };
+  /** Opened by clicking its Onboarding row instead of its own button. */
+  fromRow?: boolean;
+}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<AccountRequestStatus>();
@@ -210,13 +215,14 @@ export function RequestStatusPanel({ employee, history }: { employee: Pick<Onboa
     setOpen(next);
     if (next) void load(); else { latest.current++; setStatus(undefined); setError(undefined); setNotice(undefined); }
   };
+  const rowOpens = useRowOpener(() => change(true), fromRow);
 
   return (
     <Sheet open={open} onOpenChange={change}>
-      <SheetTrigger asChild>
+      {!rowOpens && <SheetTrigger asChild>
         {history ? <Button type="button" variant="link" size="sm" className="h-auto p-0 text-[11px]">View declined request</Button>
           : <Button type="button" variant="outline" size="sm" className="h-auto rounded-lg px-[12px] py-[6px] text-[13px]">View request</Button>}
-      </SheetTrigger>
+      </SheetTrigger>}
       <SheetContent side="right" showCloseButton={false} className="flex w-[500px] max-w-[calc(100vw-16px)] flex-col gap-0 p-0 sm:max-w-[500px]">
         <div className="flex items-center gap-[12px] border-b border-[#ebebeb] pb-[16px] pl-[24px] pr-[20px] pt-[20px]">
           <div aria-hidden className="flex size-[40px] shrink-0 items-center justify-center rounded-[10px] bg-[#f5f2f9] text-[#5b2a86]"><UserPlus className="size-[20px]" /></div>

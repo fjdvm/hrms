@@ -9,6 +9,7 @@ import { CELL, HEAD, InfoNote, PAGE, PageHeader, PersonCell, TABLE_PANEL } from 
 import { RequestAccountDialog } from "@/components/employees/request-account-dialog";
 import { NoAccountNeededButton, UndoNoAccountNeededButton } from "@/components/employees/no-account-needed-buttons";
 import { OnboardingRowActions } from "@/components/employees/onboarding-row-actions";
+import { ClickableRow } from "@/components/employees/onboarding-clickable-row";
 import { OnboardingLive } from "@/components/employees/onboarding-live";
 import { OnboardingSearch } from "@/components/employees/onboarding-search";
 import { OnboardingPositionFilter } from "@/components/employees/onboarding-position-filter";
@@ -26,26 +27,34 @@ import { OnboardingSkeleton } from "./onboarding-skeleton";
 const TITLE = "Onboarding";
 const BADGE = { "Not requested": "secondary", Requested: "warning", "Account created": "success", "No account needed": "secondary" } as const;
 
-/** The actions the read model offers, behind one ⋮ button that opens them in a modal. "View request" opens the status panel. No actions, no button. */
-function Actions({ row, canAct }: { row: OnboardingRow; canAct: boolean }) {
+/**
+ * What clicking a row opens: a row with an active request opens its status panel ("View request"); a row with other
+ * actions opens them in a modal. Neither, and the row is not clickable. Renders no visible control of its own.
+ */
+function rowOpening(row: OnboardingRow, canAct: boolean) {
   const has = (action: OnboardingRow["actions"][number]) => row.actions.includes(action);
   const view = canAct && row.requestReference !== null && (row.accountState === "Requested" || row.accountState === "Account created");
-  if (!has("request") && !has("no-account-needed") && !has("undo-no-account-needed") && !view) return null;
+  const others = canAct && (has("request") || has("no-account-needed") || has("undo-no-account-needed"));
+  return { has, view, others, opens: view || others };
+}
+
+function RowOpens({ row, canAct }: { row: OnboardingRow; canAct: boolean }) {
+  const { has, view, others } = rowOpening(row, canAct);
+  if (view && !others) return <RequestStatusPanel employee={row} fromRow />;
+  if (!view && !others) return null;
   return (
-    <div className="flex justify-end">
-      <OnboardingRowActions name={row.name} employeeNumber={row.employeeNumber} accountState={row.accountState}>
-        {has("request") && <RequestAccountDialog employee={row} />}
-        {has("no-account-needed") && <NoAccountNeededButton employee={row} />}
-        {view && <RequestStatusPanel employee={row} />}
-        {has("undo-no-account-needed") && <UndoNoAccountNeededButton employee={row} />}
-      </OnboardingRowActions>
-    </div>
+    <OnboardingRowActions name={row.name} employeeNumber={row.employeeNumber} accountState={row.accountState}>
+      {has("request") && <RequestAccountDialog employee={row} />}
+      {has("no-account-needed") && <NoAccountNeededButton employee={row} />}
+      {view && <RequestStatusPanel employee={row} />}
+      {has("undo-no-account-needed") && <UndoNoAccountNeededButton employee={row} />}
+    </OnboardingRowActions>
   );
 }
 
 function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean }) {
   return (
-    <Table className={canAct ? "min-w-[1080px]" : "min-w-[1040px]"}>
+    <Table className={canAct ? "min-w-[1020px]" : "min-w-[980px]"}>
       <TableHeader>
         <TableRow className="border-border-subtle hover:bg-transparent">
           {canAct && <TableHead className={`${HEAD} w-[40px]`}><HeaderCheckbox /></TableHead>}
@@ -54,13 +63,13 @@ function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean
           <TableHead className={`${HEAD}`}>Start date</TableHead>
           <TableHead className={`${HEAD}`}>Work email</TableHead>
           <TableHead className={`${HEAD}`}>User account</TableHead>
-          <TableHead className={HEAD}>{canAct ? "Action" : ""}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((row) => (
-          <TableRow key={row.id} id={`employee-${row.id}`} className="scroll-mt-[80px] border-border-subtle target:bg-accent">
-            {canAct && <TableCell className={`${CELL} w-[40px]`}>{isSelectable(row) && <RowCheckbox id={row.id} name={row.name} />}</TableCell>}
+        {rows.map((row) => {
+          const className = "scroll-mt-[80px] border-border-subtle target:bg-accent";
+          const cells = (<>
+            {canAct && <TableCell data-row-ignore className={`${CELL} w-[40px]`}>{isSelectable(row) && <RowCheckbox id={row.id} name={row.name} />}</TableCell>}
             <TableCell className={CELL}><PersonCell name={row.name} subtitle={row.employeeNumber} /></TableCell>
             <TableCell className={CELL}>
               <div className="flex flex-col gap-[2px]">
@@ -81,10 +90,13 @@ function NewHireTable({ rows, canAct }: { rows: OnboardingRow[]; canAct: boolean
                 <span className="text-[11px] text-muted-foreground">{accountNote(row)}</span>
                 {canAct && row.declined && <RequestStatusPanel employee={row} history={{ reference: row.declined.reference }} />}
               </div>
+              <RowOpens row={row} canAct={canAct} />
             </TableCell>
-            <TableCell className={CELL}><Actions row={row} canAct={canAct} /></TableCell>
-          </TableRow>
-        ))}
+          </>);
+          return rowOpening(row, canAct).opens
+            ? <ClickableRow key={row.id} id={`employee-${row.id}`} label={`Open ${row.name}`} className={className}>{cells}</ClickableRow>
+            : <TableRow key={row.id} id={`employee-${row.id}`} className={className}>{cells}</TableRow>;
+        })}
       </TableBody>
     </Table>
   );
