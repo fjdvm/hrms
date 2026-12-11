@@ -46,9 +46,9 @@ describe("Top sales wording", () => {
     const seller = row(17, "Carla Mendoza", 100);
     expect(soldAtText(data(), seller)).toBe("Sold at Cainta branch");
     const also = row(17, "Carla Mendoza", 100, { alsoSoldAt: [{ branch: "TriNoma", netSales: 40 }] });
-    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [also] }] }), also)).toBe("Sold at Cainta branch and 1 other branch");
+    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [also] }] }), also)).toBe("Sold at Cainta branch");
     const many = row(17, "Carla Mendoza", 100, { alsoSoldAt: [{ branch: "A", netSales: 1 }, { branch: "B", netSales: 1 }] });
-    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [many] }] }), many)).toBe("Sold at Cainta branch and 2 other branches");
+    expect(soldAtText(data({ branches: [{ branch: "Cainta branch", mapped: true, ranking: [many] }] }), many)).toBe("Sold at Cainta branch");
   });
   it("says why a month is Provisional and how many staff with sales are not shown", () => {
     expect(footerNote(data())).toBe("Provisional until an import run in December has re-read November, because voids and refunds can change totals. 1 staff member with POS sales is not shown: not linked to an employee or not a cashier position.");
