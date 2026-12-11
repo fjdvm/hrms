@@ -1,6 +1,7 @@
 import { Mail } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { alreadyStarted, toggleModule } from "@/lib/account-request-form";
+import { alreadyStarted, key } from "@/lib/account-request-form";
+import { pruneToRole } from "@/lib/role-module-access";
 import type { GroupDraft, GroupProblems, HireDraft, HireProblems } from "@/lib/account-request-bulk-form";
 import type { PositionGroup } from "@/lib/account-request-group";
 import { formatOfferDate } from "@/lib/offer-view";
@@ -21,6 +22,7 @@ const BADGE = "rounded-full px-[8px] py-[2px] text-[11px] font-medium";
 export function BulkRequestGroup({ group, index, options, state, problems, hires, hireProblems, today, disabled, onRole, onModules, onHire }: Props) {
   const prefix = `bulk-${index}`;
   const first = group.hires[0].name.split(/\s+/u)[0];
+  const roleName = options.roles.find((role) => key(role.id) === state.roleId)?.name;
   return (
     <section aria-label={`${group.position} group`} className="flex flex-col gap-[14px] border border-[#e6e1ee] p-[16px]">
       <div className="flex items-center gap-[8px]">
@@ -32,8 +34,8 @@ export function BulkRequestGroup({ group, index, options, state, problems, hires
         {state.roleId && <span className={`mt-[28px] ${BADGE} ${state.matched ? "bg-[#e7f6ec] text-[#15803d]" : "bg-zinc-100 text-zinc-600"}`}>{state.matched ? "Matched from position" : "Chosen by you"}</span>}
       </div>
       {state.roleId && (
-        <ModuleCheckboxes idPrefix={prefix} systems={options.systems} checked={state.moduleKeys} who={group.hires.length === 1 ? first : "this group"} disabled={disabled}
-          problem={problems.moduleIds} onToggle={(id, on) => onModules(toggleModule(state.moduleKeys, id, on))} />
+        <ModuleCheckboxes idPrefix={prefix} systems={options.systems} checked={state.moduleKeys} roleName={roleName} who={group.hires.length === 1 ? first : "this group"} disabled={disabled}
+          problem={problems.moduleIds} onChange={(next) => onModules(pruneToRole(roleName, options.systems, next))} />
       )}
       <ul className="flex flex-col gap-[10px]">
         {group.hires.map((hire) => {

@@ -99,16 +99,19 @@ function Section({
   title,
   description,
   action,
+  className,
   children,
 }: {
   title: string;
+  /** Extra classes on the card, e.g. `flex-1` to fill its column. */
+  className?: string;
   description?: string;
   /** A control in the card header, beside the title. */
   action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-[14px] rounded-xl border bg-card px-[20px] py-[18px]">
+    <section className={`flex flex-col gap-[14px] rounded-xl border bg-card px-[20px] py-[18px] ${className ?? ""}`}>
       <div className="flex items-start justify-between gap-sm">
         <div className="flex flex-col gap-[2px]">
           <h2 className="text-[15px] font-semibold text-[#18181b]">{title}</h2>
@@ -203,7 +206,7 @@ function PesoInput({
   );
 }
 
-/** "Save as template" and, once ticked, the name to save it under. */
+/** "Save as template" and the name to save it under, disabled (and not sent) until ticked so the card keeps its height. */
 function TemplateSection({ defaultName, error, initial }: { defaultName?: string; error?: string; initial?: { saveAsTemplate: boolean; templateName: string } }) {
   const [checked, setChecked] = useState(initial?.saveAsTemplate ?? false);
   return (
@@ -217,19 +220,18 @@ function TemplateSection({ defaultName, error, initial }: { defaultName?: string
       >
         Save as template
       </CheckRow>
-      {checked && (
-        <Field name="templateName" label="Template name" error={error}>
-          <Input
-            id="templateName"
-            name="templateName"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "templateName-error" : undefined}
-            defaultValue={initial?.templateName || defaultName}
-            className={controlClass}
-          />
-          <p className="text-xs text-[#71717a]">Shown in the Templates dropdown of the Job title field.</p>
-        </Field>
-      )}
+      <Field name="templateName" label="Template name" error={checked ? error : undefined}>
+        <Input
+          id="templateName"
+          name="templateName"
+          disabled={!checked}
+          aria-invalid={checked && error ? true : undefined}
+          aria-describedby={checked && error ? "templateName-error" : undefined}
+          defaultValue={initial?.templateName || defaultName}
+          className={controlClass}
+        />
+        <p className="text-xs text-[#71717a]">Shown in the Templates dropdown of the Job title field.</p>
+      </Field>
     </Section>
   );
 }
@@ -305,7 +307,7 @@ export function JobPostingForm({
             <AlertDescription>{state.error}</AlertDescription>
           </Alert>
         )}
-        <div className="grid items-start gap-md lg:grid-cols-[minmax(0,1fr)_400px]">
+        <div className="grid items-start gap-md lg:grid-cols-[minmax(0,1fr)_400px] lg:items-stretch">
           <div className="flex min-w-0 flex-col gap-md">
             <Section title="Role">
               <Field name="title" label="Job title" required error={errors.title}>
@@ -408,6 +410,7 @@ export function JobPostingForm({
             )}
             <Section
               title="Job description"
+              className="flex-1"
               description="Shown on the careers page and in the applicant’s confirmation email."
               action={
                 offerDrafter ? (

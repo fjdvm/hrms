@@ -1,6 +1,7 @@
 import type { BulkInput } from "./account-request-bulk";
 import { matchRole, type BulkHire, type PositionGroup } from "./account-request-group";
-import { checkRequestForm, chosenModules, key, moduleKeysOfRole } from "./account-request-form";
+import { checkRequestForm, chosenModules, key } from "./account-request-form";
+import { modulesForRole } from "./role-module-access";
 import type { AccountRequestOptions } from "./portal/account-requests";
 
 /** The bulk dialog's form state and rules. Pure, so each is tested without a screen. Role and Modules belong to a position group, never to a hire. */
@@ -14,7 +15,7 @@ export type HireProblems = { workEmail?: string; neededFrom?: string };
 /** A group with its Role chosen from the position when it matches exactly, and that Role's template Modules ticked. */
 const draftGroup = (position: string, options: AccountRequestOptions): GroupDraft => {
   const role = matchRole(position, options.roles);
-  return { roleId: role ? key(role.id) : "", matched: Boolean(role), moduleKeys: moduleKeysOfRole(role) };
+  return { roleId: role ? key(role.id) : "", matched: Boolean(role), moduleKeys: modulesForRole(role, options.systems) };
 };
 
 /** Adds what is missing for these groups and hires, and keeps what the Staff member already typed (a retry reopens with the same entries). */
@@ -27,10 +28,10 @@ export function startDraft(previous: BulkDraft | undefined, groups: PositionGrou
   return draft;
 }
 
-/** Choosing another Role replaces the group's Modules with that Role's template. */
+/** Choosing another Role replaces the group's Modules with that Role's template, less any it may not hold. */
 export function chooseGroupRole(draft: BulkDraft, groupKey: string, roleId: string, options: AccountRequestOptions): BulkDraft {
   const role = options.roles.find((r) => key(r.id) === roleId);
-  return { ...draft, groups: { ...draft.groups, [groupKey]: { roleId, matched: false, moduleKeys: moduleKeysOfRole(role) } } };
+  return { ...draft, groups: { ...draft.groups, [groupKey]: { roleId, matched: false, moduleKeys: modulesForRole(role, options.systems) } } };
 }
 
 export const setGroupModules = (draft: BulkDraft, groupKey: string, moduleKeys: ReadonlySet<string>): BulkDraft =>

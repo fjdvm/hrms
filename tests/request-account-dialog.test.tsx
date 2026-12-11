@@ -101,3 +101,25 @@ it("explains when the Portal's Roles cannot be loaded", async () => {
   await userEvent.click(screen.getByRole("button", { name: /Request user account/ }));
   expect((await screen.findByRole("alert")).textContent).toContain("could not reach the Portal");
 });
+
+it("limits the Modules to the Role's System: Cashier locks HRMS, keeps only POS ticked, and Select all covers only what it may hold", async () => {
+  mocks.load.mockResolvedValue({ ok: true, options: {
+    roles: [{ id: "c", name: "Cashier", moduleIds: ["m1", "m3"] }],
+    systems: [
+      { id: "s1", name: "HRMS", modules: [{ id: "m1", name: "Applications" }, { id: "m2", name: "Employee Information" }] },
+      { id: "s2", name: "POS", modules: [{ id: "m3", name: "Sales" }, { id: "m4", name: "Refunds" }] },
+      { id: "s3", name: "Ecommerce", modules: [] },
+    ],
+  } });
+  await open();
+  expect(screen.queryByRole("group", { name: "Ecommerce" })).toBeNull();
+  await userEvent.selectOptions(screen.getByLabelText(/^Role/), "c");
+  const hrms = screen.getByRole("group", { name: "HRMS" });
+  expect(within(hrms).getByText("Not available for this role.")).toBeTruthy();
+  expect(box("Applications").hasAttribute("disabled")).toBe(true);
+  expect(box("Applications").getAttribute("aria-checked")).toBe("false");
+  expect(box("Sales").getAttribute("aria-checked")).toBe("true");
+  await userEvent.click(screen.getByRole("checkbox", { name: "Select all POS" }));
+  expect(box("Refunds").getAttribute("aria-checked")).toBe("true");
+  expect(box("Applications").getAttribute("aria-checked")).toBe("false");
+});
