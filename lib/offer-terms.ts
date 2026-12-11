@@ -39,7 +39,6 @@ export function termsProblems(terms: unknown, today = manilaToday()): Partial<Re
   const { monthlySalary, startDate, employmentType, workSchedule, probation, reportsTo } = input;
   if (!Number.isSafeInteger(monthlySalary) || (monthlySalary as number) <= 0 || (monthlySalary as number) > 2_147_483_647) problems.monthlySalary = "Enter the monthly salary in whole pesos.";
   if (typeof startDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !new Date(`${startDate}T00:00:00Z`).toISOString().startsWith(startDate)) problems.startDate = "Choose a start date.";
-  else if (startDate < today) problems.startDate = "The start date can't be in the past.";
   if (!EMPLOYMENT_TYPES.includes(employmentType as EmploymentType)) problems.employmentType = "Choose an employment type.";
   const schedule = scheduleProblems(workSchedule);
   if (schedule.days) problems.workDays = schedule.days;

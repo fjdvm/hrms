@@ -49,7 +49,6 @@ export default async function Page({ params }: PageProps<"/offers/[id]/edit">) {
         applicant={{ name: offer.applicantName, email: offer.applicantEmail, role: offer.role, branch: offer.branch }}
         staff={staff}
         initial={{ monthlySalary: offer.monthlySalary, startDate: offer.startDate, employmentType: offer.employmentType, schedule: offer.schedule, workSchedule: offer.workSchedule, probation: offer.probation, reportsTo: offer.reportsTo }}
-        today={today()}
         workplaces={{ current: offer.branch, names: workplaceNames }}
       />
     </div>

@@ -11,7 +11,7 @@ import { Switch } from "@/components/ui/switch";
 import { NonWorkingNote, useNonWorkingDay } from "@/components/training/non-working-note";
 import { updateTraining, type EditTrainingState } from "@/app/(hrms)/training/actions";
 import { scheduleChangedEmail, scheduleLine } from "@/lib/training-email";
-import { TRAINING_MODES, formatShortDate, manilaToday, scheduleDiffers, type TrainingMode, type TrainingTerms } from "@/lib/training-terms";
+import { TRAINING_MODES, formatShortDate, scheduleDiffers, type TrainingMode, type TrainingTerms } from "@/lib/training-terms";
 import { cn } from "@/lib/utils";
 
 const BOX = "flex items-center gap-[8px] rounded-lg border bg-white px-[12px] py-[9px] text-sm text-zinc-900 focus-within:border-[#8b5cf6]";
@@ -111,7 +111,7 @@ export function EditTrainingDialog({ trainingId, training, assigned, lockedResul
             </Field>
             <div className="flex flex-col gap-[16px] sm:flex-row">
               <Field label="Date" htmlFor="edit-date" required error={errors.date}>
-                <div className={box("date")}><input id="edit-date" name={named("date")} type="date" min={values.date < manilaToday() ? values.date : manilaToday()} value={values.date} onChange={set("date")} disabled={locked} className={INPUT} />{lock || <Calendar className="size-4 text-zinc-500" aria-hidden />}</div>
+                <div className={box("date")}><input id="edit-date" name={named("date")} type="date" value={values.date} onChange={set("date")} disabled={locked} className={INPUT} />{lock || <Calendar className="size-4 text-zinc-500" aria-hidden />}</div>
               </Field>
               <Field label="Start time" htmlFor="edit-start" required error={errors.startTime}>
                 <div className={box("startTime")}><input id="edit-start" name={named("startTime")} type="time" value={values.startTime} onChange={(event) => setValues((current) => ({ ...current, startTime: event.target.value, endTime: endAfterChange(choice, event.target.value, current.endTime) }))} disabled={locked} className={INPUT} />{lock || <Clock className="size-4 text-zinc-500" aria-hidden />}</div>

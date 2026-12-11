@@ -15,7 +15,6 @@ import {
   GraduationCap,
   History,
   BarChart3,
-  Fingerprint,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { MODULES, type Module } from "@/lib/modules";
@@ -86,7 +85,6 @@ export const sidebarSections: NavSection[] = [
     label: "PERFORMANCE",
     items: [
       { name: "Performance", href: "/performance", icon: BarChart3, module: "Performance" },
-      { name: "Attendance", href: "/attendance", icon: Fingerprint, module: "Performance" },
     ],
   },
 ];

@@ -20,7 +20,7 @@ describe("sidebar", () => {
       { label: "HIRING", items: ["Interviews", "Offers"] },
       { label: "EMPLOYEE", items: ["Information", "Onboarding"] },
       { label: "TRAINING", items: ["Trainings", "Calendar", "Training history"] },
-      { label: "PERFORMANCE", items: ["Performance", "Attendance"] },
+      { label: "PERFORMANCE", items: ["Performance"] },
     ]);
   });
 
@@ -32,13 +32,13 @@ describe("sidebar", () => {
     expect(layout(["/employee-information"])).toEqual([{ label: "EMPLOYEE", items: ["Information"] }]);
     expect(layout(["/employee-onboarding"])).toEqual([{ label: "EMPLOYEE", items: ["Onboarding"] }]);
     expect(layout(["/training"])).toEqual([{ label: "TRAINING", items: ["Trainings", "Calendar", "Training history"] }]);
-    expect(layout(["/performance"])).toEqual([{ label: "PERFORMANCE", items: ["Performance", "Attendance"] }]);
+    expect(layout(["/performance"])).toEqual([{ label: "PERFORMANCE", items: ["Performance"] }]);
   });
 
   it("hides the groups whose Modules are not held, and lists no TRAINING group without the Training Module", () => {
     const pages = ALL_PAGES.filter((href) => !["/job-postings", "/applicants", "/interviews", "/offers"].includes(href));
 
-    expect(layout(pages).flatMap((s) => s.items)).toEqual(["Dashboard", "Information", "Onboarding", "Trainings", "Calendar", "Training history", "Performance", "Attendance"]);
+    expect(layout(pages).flatMap((s) => s.items)).toEqual(["Dashboard", "Information", "Onboarding", "Trainings", "Calendar", "Training history", "Performance"]);
     expect(layout(pages).map((s) => s.label)).not.toContain("RECRUITMENT");
     expect(layout(pages).map((s) => s.label)).not.toContain("HIRING");
     expect(layout(pages.filter((href) => href !== "/performance")).map((s) => s.label)).not.toContain("PERFORMANCE");

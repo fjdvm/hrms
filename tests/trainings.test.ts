@@ -133,7 +133,7 @@ describe("Trainings list", () => {
 
   it("refuses an invalid Training without saving it", async () => {
     await expect(trainings().create(terms({ title: "  " }))).rejects.toMatchObject({ reason: "validation" });
-    await expect(trainings().create(terms({ date: "2026-11-13" }))).rejects.toMatchObject({ reason: "validation" });
+    await expect(trainings().create(terms({ date: "2026-11-31" }))).rejects.toMatchObject({ reason: "validation" });
     expect((await trainings().list()).counts.All).toBe(0);
   });
 });
@@ -142,23 +142,23 @@ describe("the New training form's rules", () => {
   const raw = (overrides: Record<string, string> = {}) => ({ ...terms(), ...overrides });
 
   it("normalises whitespace and accepts a complete form", () => {
-    const { terms: result, errors } = readTrainingForm(raw({ title: "  Fire   safety  ", location: " Main  kitchen " }), "2026-11-14");
+    const { terms: result, errors } = readTrainingForm(raw({ title: "  Fire   safety  ", location: " Main  kitchen " }));
     expect(errors).toEqual({});
     expect(result).toMatchObject({ title: "Fire safety", location: "Main kitchen" });
   });
 
   it("rejects, with a message and without stripping, markup in text fields", () => {
-    const { terms: result, errors } = readTrainingForm(raw({ title: "<b>Hi</b>", trainer: "Ana\u0007" }), "2026-11-14");
+    const { terms: result, errors } = readTrainingForm(raw({ title: "<b>Hi</b>", trainer: "Ana\u0007" }));
     expect(result).toBeNull();
     expect(errors.title).toMatch(/without < or >/);
     expect(errors.trainer).toBeDefined();
   });
 
-  it("needs every required field, a future date, an end after the start, and a link when Online", () => {
-    const { errors } = readTrainingForm({ title: "", trainer: "", date: "2026-11-13", startTime: "10:00", endTime: "09:00", mode: "Online", location: "not a link" }, "2026-11-14");
-    expect(Object.keys(errors).sort()).toEqual(["date", "endTime", "location", "title", "trainer"]);
-    expect(readTrainingForm(raw({ date: "2026-11-14" }), "2026-11-14").errors.date).toBeUndefined();
-    expect(readTrainingForm(raw({ mode: "Hybrid" }), "2026-11-14").errors.mode).toBeDefined();
+  it("needs every required field, an end after the start, and a link when Online, but allows a past date", () => {
+    const { errors } = readTrainingForm({ title: "", trainer: "", date: "2026-11-13", startTime: "10:00", endTime: "09:00", mode: "Online", location: "not a link" });
+    expect(Object.keys(errors).sort()).toEqual(["endTime", "location", "title", "trainer"]);
+    expect(readTrainingForm(raw({ date: "2020-01-06" })).errors.date).toBeUndefined();
+    expect(readTrainingForm(raw({ mode: "Hybrid" })).errors.mode).toBeDefined();
   });
 
   it("formats dates and times as the list shows them", () => {

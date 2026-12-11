@@ -144,8 +144,7 @@ export async function updateTraining(trainingId: number, previous: EditTrainingS
   const notify = data.get("notify") !== "0";
   try {
     const trainings = await trainingsForRequest();
-    const current = await trainings.read(trainingId);
-    const { terms, errors } = readTrainingForm(values, manilaToday(), { currentDate: current.date });
+    const { terms, errors } = readTrainingForm(values);
     if (!terms) return { fieldErrors: errors, values, attempt };
     const result = await trainings.update(trainingId, terms, { notify });
     if (result.notified > 0) after(() => deliverTrainingNotices());

@@ -8,8 +8,6 @@ import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
 import { offersForRequest } from "@/lib/portal/offers";
 import { requireModule } from "@/lib/portal/staff";
 
-const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
-
 type Loaded = { chosen: OfferCandidate; staff: string[] } | { candidates: OfferCandidate[] };
 
 export default async function Page({ searchParams }: PageProps<"/offers/new">) {
@@ -53,7 +51,6 @@ export default async function Page({ searchParams }: PageProps<"/offers/new">) {
           target={{ applicationId: chosen.applicationId }}
           applicant={{ name: chosen.applicantName, email: chosen.applicantEmail, role: chosen.role, branch: chosen.branch }}
           staff={staff}
-          today={today()}
         />
       </div>
     );

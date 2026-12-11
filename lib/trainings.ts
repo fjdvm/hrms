@@ -238,7 +238,7 @@ export function trainingsFor(sessionHandle: string | undefined, db: Database = d
     /** Saves a new Training from the form's raw values; an invalid form is refused, not repaired. */
     async create(terms: TrainingTerms, materialIds: string[] = []): Promise<number> {
       const staff = await authorise();
-      const { terms: checked } = readTrainingForm({ ...terms }, manilaToday(now()));
+      const { terms: checked } = readTrainingForm({ ...terms });
       if (!checked) throw new TrainingError("validation");
       const s = statement();
       const { p } = s;
@@ -279,7 +279,7 @@ export function trainingsFor(sessionHandle: string | undefined, db: Database = d
       const current = found[0];
       if (!current) throw new TrainingError("not-found");
       if (current.cancelled) throw new TrainingError("conflict");
-      const { terms } = readTrainingForm({ ...edited }, manilaToday(now()), { currentDate: current.date });
+      const { terms } = readTrainingForm({ ...edited });
       if (!terms) throw new TrainingError("validation");
       const changed = (Object.keys(terms) as (keyof TrainingTerms)[]).some((key) => terms[key] !== current[key]);
       if (!changed) return { changed: false, rescheduled: false, notified: 0, needPrintedSchedule: 0 };

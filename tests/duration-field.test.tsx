@@ -86,7 +86,7 @@ describe("Schedule interview", () => {
 
 describe("New training", () => {
   const fill = async () => {
-    render(<TrainingForm today="2026-11-01" />);
+    render(<TrainingForm />);
     await userEvent.type(screen.getByLabelText(/^Title/), "Food safety");
     await userEvent.type(screen.getByLabelText(/^Trainer/), "HR");
     await userEvent.type(screen.getByLabelText(/^Description/), "Safe handling");

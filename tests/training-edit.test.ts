@@ -135,9 +135,10 @@ describe("editing a Training", () => {
     await expect(trainings().update(id, { ...base, mode: "Online", location: "not a link" }, { notify: true })).rejects.toMatchObject({ reason: "validation" });
   });
 
-  it("refuses a past date, but lets a Training that already happened keep its date while its text is fixed", async () => {
+  it("accepts a past date, and lets a Training that already happened keep its date while its text is fixed", async () => {
     const id = await seeded();
-    await expect(trainings().update(id, { ...base, date: "2026-11-01" }, { notify: true })).rejects.toMatchObject({ reason: "validation" });
+    expect(await trainings().update(id, { ...base, date: "2026-11-01" }, { notify: false })).toMatchObject({ rescheduled: true });
+    await trainings().update(id, { ...base }, { notify: false });
     clock = new Date("2026-11-30T02:00:00Z");
     expect(await trainings().update(id, { ...base, title: "POS and cash handling (fixed)" }, { notify: true })).toMatchObject({ changed: true, rescheduled: false });
     expect((await trainings().read(id)).status).toBe("Completed");
@@ -172,10 +173,9 @@ describe("the edit rules and email", () => {
     expect(scheduleDiffers(base, { ...base, mode: "In person" })).toBe(true);
   });
 
-  it("accepts keeping a past date when editing, and rejects moving to one", () => {
-    expect(readTrainingForm({ ...base }, "2026-12-01", { currentDate: "2026-11-20" }).errors.date).toBeUndefined();
-    expect(readTrainingForm({ ...base, date: "2026-11-21" }, "2026-12-01", { currentDate: "2026-11-20" }).errors.date).toBeDefined();
-    expect(readTrainingForm({ ...base }, "2026-12-01").errors.date).toBeDefined();
+  it("accepts a past date, kept or newly chosen", () => {
+    expect(readTrainingForm({ ...base }).errors.date).toBeUndefined();
+    expect(readTrainingForm({ ...base, date: "2020-01-06" }).errors.date).toBeUndefined();
   });
 
   it("words the Schedule changed email without a gendered pronoun", () => {
