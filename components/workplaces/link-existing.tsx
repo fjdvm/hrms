@@ -45,7 +45,7 @@ export function LinkExisting({ groups, workplaces }: { groups: BackfillGroup[]; 
               <p className="text-[13px] text-muted-foreground">{[g.employees && count(g.employees, "employee"), g.offers && count(g.offers, "offer"), g.postings && count(g.postings, "job posting")].filter(Boolean).join(", ")}</p>
             </div>
             <select aria-label={`Workplace for ${g.text}`} value={picked[g.key] ?? SKIP} onChange={(event) => setPicked({ ...picked, [g.key]: event.target.value })}
-              className="h-9 min-w-[220px] border bg-white px-sm text-sm">
+              className="h-9 w-full shrink-0 truncate border bg-white px-sm text-sm sm:w-[320px]">
               <option value={SKIP}>Skip for now</option>
               <option value={CREATE}>Create HRMS site “{g.text}”</option>
               {workplaces.map((w) => <option key={w.id} value={String(w.id)}>{w.name}</option>)}
