@@ -55,7 +55,7 @@ export const cleanLines = (value: unknown) =>
   typeof value === "string" ? value.split(/\r?\n/).map((line) => line.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n") : "";
 
 /** Normalises what the form sent, then reports every problem. `terms` is set only when there is none. */
-export function readTrainingForm(raw: Record<string, string>, today = manilaToday(), { currentDate }: { currentDate?: string } = {}): { terms: TrainingTerms | null; errors: TrainingFormErrors } {
+export function readTrainingForm(raw: Record<string, string>): { terms: TrainingTerms | null; errors: TrainingFormErrors } {
   const terms: TrainingTerms = {
     title: cleanLine(raw.title),
     trainer: cleanLine(raw.trainer),
@@ -75,8 +75,6 @@ export function readTrainingForm(raw: Record<string, string>, today = manilaToda
   if (terms.description.length > 2000 || !TEXT.test(terms.description.replace(/\n/g, " "))) errors.description = "Use up to 2000 characters, without < or >.";
   if (terms.objectives.length > 2000 || !TEXT.test(terms.objectives.replace(/\n/g, " "))) errors.objectives = "Use up to 2000 characters, without < or >.";
   if (!isDate(terms.date)) errors.date = "Choose a date.";
-  // Editing may keep a date that has since passed (to fix a typo afterwards); moving to a new date must be today or later.
-  else if (terms.date < today && terms.date !== currentDate) errors.date = "The date can't be in the past.";
   if (!isTime(terms.startTime)) errors.startTime = "Choose a start time.";
   if (!isTime(terms.endTime)) errors.endTime = "Choose an end time.";
   else if (isTime(terms.startTime) && terms.endTime <= terms.startTime) errors.endTime = "The end time must be after the start time.";

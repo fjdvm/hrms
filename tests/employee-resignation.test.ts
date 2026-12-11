@@ -102,7 +102,7 @@ it("refuses a missing or foreign letter, a bad date or reason, and an Employee w
   expect(await attempt({ letterFileId: "someone-elses" })).toBe("proof");
   expect(await attempt({ receivedOn: "2026-12-05" })).toBe("validation");
   expect(await attempt({ lastWorkingDay: "2026-11-20" })).toBe("validation");
-  expect(await attempt({ lastWorkingDay: "2026-11-30", receivedOn: "2026-11-29" })).toBe("validation");
+  expect(await attempt({ lastWorkingDay: "2026-11-28", receivedOn: "2026-11-29" })).toBe("validation");
   expect(await attempt({ reason: "Bored" })).toBe("validation");
   expect(await attempt({ rehireEligible: "yes" })).toBe("validation");
   expect(await attempt({ rehireRemark: "x".repeat(301) })).toBe("validation");

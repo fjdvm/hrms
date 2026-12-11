@@ -37,7 +37,7 @@ export function ChangeLastDay({ employeeId, name, receivedOn, lastWorkingDay }: 
         </DialogHeader>
         <div className="flex flex-col gap-[6px]">
           <label htmlFor="last-day-new" className="text-[13px] font-medium text-zinc-800">New last working day <span className="text-destructive">*</span></label>
-          <input id="last-day-new" type="date" min={manilaToday()} value={date} onChange={(event) => setDate(event.target.value)}
+          <input id="last-day-new" type="date" value={date} onChange={(event) => setDate(event.target.value)}
             className="w-full rounded-lg border border-zinc-200 bg-white px-[12px] py-[9px] text-sm text-zinc-900 outline-none focus:border-[#8b5cf6]" />
           <p className="text-xs text-zinc-500">It can be changed until the last working day arrives. The status switches to Resigned after it.</p>
         </div>

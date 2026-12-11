@@ -41,7 +41,7 @@ const MODE_COPY: Record<TrainingMode, { icon: typeof Video; hint: string }> = {
 const REQUIRED = ["title", "trainer", "date", "startTime", "endTime", "location"] as const;
 
 /** The New training form: one dated session, with its materials. Saving returns to the list. */
-export function TrainingForm({ today }: { today: string }) {
+export function TrainingForm() {
   const [state, submit, pending] = useActionState(saveTraining, {} as SaveTrainingState);
   const errors = state.fieldErrors ?? {};
   const materialState = useMaterials([]);
@@ -80,7 +80,7 @@ export function TrainingForm({ today }: { today: string }) {
             <h2 className="text-[15px] font-semibold text-zinc-900">Schedule</h2>
             <div className="flex flex-col gap-[16px] sm:flex-row">
               <Field label="Date" htmlFor="training-date" required error={errors.date}>
-                <div className={box("date")}><input id="training-date" name="date" type="date" min={today} value={value("date")} onChange={set("date")} className={INPUT} /><Calendar className="size-4 text-zinc-500" aria-hidden /></div>
+                <div className={box("date")}><input id="training-date" name="date" type="date" value={value("date")} onChange={set("date")} className={INPUT} /><Calendar className="size-4 text-zinc-500" aria-hidden /></div>
               </Field>
               <Field label="Start time" htmlFor="training-start" required error={errors.startTime}>
                 <div className={box("startTime")}><input id="training-start" name="startTime" type="time" value={value("startTime")} onChange={setStart} className={INPUT} /><Clock className="size-4 text-zinc-500" aria-hidden /></div>

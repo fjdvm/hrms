@@ -26,14 +26,13 @@ export function moveLabel(previousStart: string, newStart: string): string {
 
 /**
  * Why the start date cannot be changed to this, or undefined when it can. The dialog checks before sending and the module checks
- * again. `today` is the Manila date: a start date cannot be moved into the past.
+ * again. `today` is the Manila date; a past start date is allowed.
  */
 export function startDateChangeProblem(input: unknown, current: StartDateChangeCurrent, today: string): string | undefined {
   if (current.status !== START_DATE_CHANGE_STATUS) return "The start date can only be changed while the Employee is Onboarding.";
   const { newStartDate, remark, emailApplicant } = (input && typeof input === "object" ? input : {}) as Partial<StartDateChangeInput>;
   if (!isValidDate(newStartDate)) return "Choose the new start date.";
   if (newStartDate === current.startDate) return "Choose a date other than the current start date.";
-  if (newStartDate < today) return "The new start date can't be in the past.";
   const text = cleanStartDateRemark(remark);
   if (!text) return "Write the reason for the change.";
   if (typeof remark !== "string" || hasDisallowedText(remark)) return "The remark has characters that can't be saved.";

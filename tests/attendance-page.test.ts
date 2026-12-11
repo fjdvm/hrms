@@ -94,9 +94,9 @@ describe("labels", () => {
 });
 
 describe("the sidebar", () => {
-  it("puts Attendance under Performance for Staff who hold the Performance Module, and nowhere for those who do not", () => {
+  it("leaves Attendance out while it is hidden", () => {
     const performance = sidebarFor(["/employee-information", "/performance"]).find((s) => s.label === "PERFORMANCE");
-    expect(performance?.items.map((i) => i.name)).toEqual(["Performance", "Attendance"]);
+    expect(performance?.items.map((i) => i.name)).toEqual(["Performance"]);
     expect(sidebarFor(["/employee-information"]).flatMap((s) => s.items.map((i) => i.name))).not.toContain("Attendance");
     expect(sidebarFor(["/performance"]).map((s) => s.label)).toEqual(["PERFORMANCE"]);
   });

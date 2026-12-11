@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { notFound } from "next/navigation";
 import { Card } from "@/components/ui/card";
 import { PAGE } from "@/components/hiring/parts";
 import { AttendanceBodySkeleton } from "@/components/attendance/attendance-skeleton";
@@ -31,7 +32,11 @@ async function Body({ tab }: { tab: AttendanceTab }) {
   );
 }
 
+/** Attendance is hidden for now: the page answers 404 and the sidebar leaves it out. The import still runs from Performance. */
+const HIDDEN: boolean = true;
+
 export default async function Page({ searchParams }: PageProps<"/attendance">) {
+  if (HIDDEN) notFound();
   await requireModule(ATTENDANCE_MODULE);
   const { tab } = await searchParams;
   return (

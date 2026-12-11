@@ -32,7 +32,6 @@ export function recordProblem(input: unknown, current: { status: string }, today
   if (receivedOn > today) return "The date received can't be in the future.";
   if (!isValidDate(lastWorkingDay)) return "Choose the last working day.";
   if (lastWorkingDay < receivedOn) return "The last working day can't be before the date received.";
-  if (lastWorkingDay < today) return "The last working day can't be in the past.";
   if (!(RESIGNATION_REASONS as readonly string[]).includes(reason as string)) return "Choose a reason.";
   if (typeof rehireEligible !== "boolean") return "Choose whether the Employee is eligible for rehire.";
   if (typeof emailEmployee !== "boolean") return "Choose whether to email the Employee.";
@@ -47,7 +46,6 @@ export function lastDayProblem(input: unknown, current: { status: string; receiv
   if (!isValidDate(lastWorkingDay)) return "Choose the last working day.";
   if (lastWorkingDay === current.lastWorkingDay) return "Choose a date other than the current last working day.";
   if (lastWorkingDay < current.receivedOn) return "The last working day can't be before the date received.";
-  if (lastWorkingDay < today) return "The last working day can't be in the past.";
   return undefined;
 }
 

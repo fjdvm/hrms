@@ -75,7 +75,7 @@ export function ChangeStartDate({ employeeId, name, position, startDate, probati
         </div>
         <div className="flex flex-col gap-[6px]">
           <label htmlFor="start-date-new" className={LABEL}>New start date <span className="text-destructive">*</span></label>
-          <input id="start-date-new" type="date" min={today} value={date} onChange={(event) => setDate(event.target.value)} className={FIELD} />
+          <input id="start-date-new" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={FIELD} />
           <p className="text-xs text-zinc-500">{[moveLabel(startDate, date), "Only available while Onboarding."].filter(Boolean).join(" ")}</p>
         </div>
         <div className="flex flex-col gap-[6px]">

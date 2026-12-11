@@ -33,7 +33,7 @@ const pick = (input: HTMLElement, value: string) => fireEvent.change(input, { ta
 const note = () => screen.queryByRole("note");
 
 describe("the New training form", () => {
-  const form = () => render(<TrainingForm today="2026-11-01" />);
+  const form = () => render(<TrainingForm />);
   const date = () => screen.getByLabelText(/^Date/);
 
   it("shows the amber note under the date row when the date is a holiday, and drops it when the date changes", async () => {

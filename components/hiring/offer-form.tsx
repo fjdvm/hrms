@@ -35,13 +35,12 @@ type Props = {
   staff: string[];
   /** The Draft's terms; an Offer written before structured schedules has no `workSchedule` and is asked for one on save. */
   initial?: Omit<OfferTerms, "workSchedule"> & { schedule: string; workSchedule: WorkSchedule | null };
-  today: string;
   /** The open workplaces a Draft can be moved to (editing only); the select shows the Draft's current workplace first, even if it has since closed. */
   workplaces?: { current: string; names: string[] };
 };
 
 /** The Draft form: terms only, in the same visual language as the other HRMS forms. Saving returns to the list. */
-export function OfferForm({ target, applicant, staff, initial, today, workplaces }: Props) {
+export function OfferForm({ target, applicant, staff, initial, workplaces }: Props) {
   const [state, submit, pending] = useActionState(saveOffer, {} as SaveOfferState);
   const errors = state.fieldErrors ?? {};
   const value = (name: TermField, fallback: string) => state.values?.[name] ?? fallback;
@@ -69,7 +68,7 @@ export function OfferForm({ target, applicant, staff, initial, today, workplaces
             </div>
             <div className="min-w-0 flex-1">
               <Labelled label="Start date" htmlFor="offer-start" error={errors.startDate}>
-                <div className={box("startDate")}><input id="offer-start" name="startDate" type="date" min={today} defaultValue={value("startDate", initial?.startDate ?? "")} className={INPUT} /></div>
+                <div className={box("startDate")}><input id="offer-start" name="startDate" type="date" defaultValue={value("startDate", initial?.startDate ?? "")} className={INPUT} /></div>
               </Labelled>
             </div>
           </div>

@@ -25,12 +25,12 @@ it("accepts a later or an earlier date, today included, with a remark", () => {
   expect(startDateChangeProblem({ ...valid, newStartDate: "2026-11-05" }, current, "2026-11-05")).toBeUndefined();
 });
 
-it("refuses a locked status, a missing, unchanged, impossible or past date, and a missing or unsaveable remark", () => {
+it("refuses a locked status, a missing, unchanged or impossible date, and a missing or unsaveable remark, but allows a past date", () => {
   expect(startDateChangeProblem(valid, { ...current, status: "Probationary" }, "2026-11-01")).toMatch(/only be changed while the Employee is Onboarding/);
   expect(startDateChangeProblem({ ...valid, newStartDate: "" }, current, "2026-11-01")).toBe("Choose the new start date.");
   expect(startDateChangeProblem({ ...valid, newStartDate: "2026-02-30" }, current, "2026-11-01")).toBe("Choose the new start date.");
   expect(startDateChangeProblem({ ...valid, newStartDate: "2026-11-10" }, current, "2026-11-01")).toMatch(/other than the current/);
-  expect(startDateChangeProblem(valid, current, "2026-11-18")).toMatch(/past/);
+  expect(startDateChangeProblem(valid, current, "2026-11-18")).toBeUndefined();
   expect(startDateChangeProblem({ ...valid, remark: "  " }, current, "2026-11-01")).toBe("Write the reason for the change.");
   expect(startDateChangeProblem({ ...valid, remark: "bad\u0007text" }, current, "2026-11-01")).toMatch(/can't be saved/);
   expect(startDateChangeProblem({ ...valid, remark: "x".repeat(301) }, current, "2026-11-01")).toMatch(/under 300/);

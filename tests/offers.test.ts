@@ -90,10 +90,10 @@ it("refuses a Draft for an Application not at Offer, with an Offer already, or u
   await expect(offers().create(9999, terms)).rejects.toMatchObject({ reason: "not-found" });
 });
 
-it("rejects terms outside the fixed lists, a past start date and a missing Work schedule", async () => {
+it("rejects terms outside the fixed lists and a missing Work schedule", async () => {
   const id = await seed(1);
   for (const bad of [
-    { monthlySalary: 0 }, { monthlySalary: 1.5 }, { startDate: "2020-01-01" }, { startDate: "2099-02-30" },
+    { monthlySalary: 0 }, { monthlySalary: 1.5 }, { startDate: "2099-02-30" },
     { employmentType: "Intern" }, { probation: "1 month" }, { workSchedule: { days: [], start: "06:00", end: "14:00" } }, { reportsTo: "" },
   ]) {
     await expect(offers().create(id, { ...terms, ...bad } as OfferTerms)).rejects.toMatchObject({ reason: "validation" });

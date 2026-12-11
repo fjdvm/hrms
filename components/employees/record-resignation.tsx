@@ -92,7 +92,7 @@ export function RecordResignation({ employeeId, name, position, status }: Props)
           </div>
           <div className="flex flex-col gap-[6px]">
             <label htmlFor="resignation-last-day" className={LABEL}>Last working day<Required /></label>
-            <input id="resignation-last-day" type="date" min={today} value={lastDay} onChange={(event) => { setLastDay(event.target.value); setLastDayEdited(true); }} className={FIELD} />
+            <input id="resignation-last-day" type="date" min={received || undefined} value={lastDay} onChange={(event) => { setLastDay(event.target.value); setLastDayEdited(true); }} className={FIELD} />
             <p className="text-xs text-zinc-500">{NOTICE_DAYS} days after the date received. You can change it.</p>
           </div>
         </div>
