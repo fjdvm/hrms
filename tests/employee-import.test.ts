@@ -181,7 +181,7 @@ describe("the rejected-rows file", () => {
   it("is built on demand for Staff with Employee Information only, and refuses a malformed list", async () => {
     const file = await importer().rejectedFile(rows);
     expect(file.name).toBe("employee-import-rejected-rows.xlsx");
-    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Attendance"]);
+    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Training"]);
     for (const session of [other, "not-a-session"]) await expect(importer(session).rejectedFile(rows)).rejects.toBeInstanceOf(EmployeeImportError);
     for (const bad of [null, "x", [{ line: 0, reason: "r", values: {} }], [{ ...rows[0], values: { employeeNumber: 5 } }], Array(2001).fill(rows[0])]) expect(await reason(importer().rejectedFile(bad))).toBe("validation:unreadable");
   });
@@ -189,7 +189,7 @@ describe("the rejected-rows file", () => {
 
 describe("who may import", () => {
   it("refuses Staff without Employee Information and a signed-out visitor, on every step", async () => {
-    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Attendance"]);
+    const other = portal.signIn({ ...staff, username: "bo", name: "Bo" }, ["Training"]);
     put([row()]);
     for (const session of [other, "not-a-session"]) {
       await expect(importer(session).start({ fileName: "a.csv", size: 10 })).rejects.toMatchObject({ reason: expect.stringMatching(/^(denied|invalid)$/) });

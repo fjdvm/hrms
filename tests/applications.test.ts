@@ -553,7 +553,7 @@ it('validates interview details without writing', async () => {
 });
 
 it.each(['denied', 'invalid', 'unavailable'] as const)('scheduling fails closed on %s', async (reason) => {
-  const restricted = reason === 'denied' ? portal.signIn(staff, ['Attendance']) : reason === 'invalid' ? undefined : handle;
+  const restricted = reason === 'denied' ? portal.signIn(staff, ['Training']) : reason === 'invalid' ? undefined : handle;
   portal.unavailable = reason === 'unavailable';
   await db.close();
   await expect(applicationsFor(restricted, db).scheduleInterview(1, 'Screening', interview)).rejects.toMatchObject({ reason });

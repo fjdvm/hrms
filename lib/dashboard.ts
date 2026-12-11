@@ -69,7 +69,7 @@ export interface ActivityEvent {
 }
 
 /**
- * One line of the Upcoming Events Widget. Holidays and leave belong to Attendance; a Training belongs to Training and
+ * One line of the Upcoming Events Widget. Holidays and leave belong to Performance; a Training belongs to Training and
  * Development. Each Staff member sees only the kinds of the Modules they hold.
  */
 export type UpcomingEvent = {
@@ -85,8 +85,8 @@ export type UpcomingEvent = {
   | { kind: "training"; startTime: string; link: string }
 );
 
-/** The Module pages that own Upcoming Events items. Attendance holders and Training holders see the Widget, each only the items of the Modules they hold. */
-export const ATTENDANCE_PAGE = "/attendance";
+/** The Module pages that own Upcoming Events items. Performance holders and Training holders see the Widget, each only the items of the Modules they hold. */
+export const PERFORMANCE_PAGE = "/performance";
 export const TRAINING_PAGE = "/training";
 
 export interface KeySummaryCard {
@@ -656,8 +656,8 @@ function upcomingEvents(summary: DashboardSummary, now: Date, permittedPages: re
   const from = dayNumber(now);
   const day = (e: UpcomingEvent) => dayNumber(new Date(`${e.date}T00:00`));
   const time = (e: UpcomingEvent) => (e.kind === "training" ? e.startTime : "");
-  // Each Module's items go only to its holders: holidays and leave to Attendance, Trainings to Training.
-  const owns = (e: UpcomingEvent) => permittedPages.includes(e.kind === "training" ? TRAINING_PAGE : ATTENDANCE_PAGE);
+  // Each Module's items go only to its holders: holidays and leave to Performance, Trainings to Training.
+  const owns = (e: UpcomingEvent) => permittedPages.includes(e.kind === "training" ? TRAINING_PAGE : PERFORMANCE_PAGE);
   const items = (summary.upcomingEvents ?? [])
     .filter(owns)
     .filter((e) => e.kind === "holiday" || e.kind === "training" || e.status === "approved")
@@ -990,7 +990,7 @@ const DETAIL_WIDGETS: readonly DetailWidgetSpec[] = [
   },
   {
     // Shown to a holder of at least one of the Modules that supply it, with only that Module's items.
-    audience: [ATTENDANCE_PAGE, TRAINING_PAGE],
+    audience: [PERFORMANCE_PAGE, TRAINING_PAGE],
     build: (s, now, pages) => ({
       id: "upcoming-events",
       label: "Upcoming Events",
