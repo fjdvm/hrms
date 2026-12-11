@@ -71,3 +71,14 @@ it("sent hires leave the selection and Not sent hires stay", () => {
   expect([...withoutSent(new Set([1, 2, 3]), [1, 3])]).toEqual([2]);
   expect([...withoutSent(new Set([1, 2]), [])]).toEqual([1, 2]);
 });
+
+it("a Role limited to one System starts with only that System's template Modules", () => {
+  const limited = {
+    roles: [{ id: 5, name: "Cashier", moduleIds: [10, 20] }],
+    systems: [{ id: "h", name: "HRMS", modules: [{ id: 10, name: "Orders" }] }, { id: "p", name: "POS", modules: [{ id: 20, name: "Sales Processing" }] }],
+  };
+  const cashiers = groupByPosition([hire(1, "Cashier")]);
+  const draft = startDraft(undefined, cashiers, limited);
+  expect([...draft.groups["cashier"].moduleKeys]).toEqual(["20"]);
+  expect([...chooseGroupRole(draft, "cashier", "5", limited).groups["cashier"].moduleKeys]).toEqual(["20"]);
+});

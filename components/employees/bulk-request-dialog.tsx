@@ -42,8 +42,8 @@ function BulkForm({ hires, options, draft, setDraft, onSent }: { hires: BulkHire
   };
 
   return (
-    <form onSubmit={submit} noValidate className="flex max-h-[calc(100vh-180px)] flex-col">
-      <div className="flex flex-col gap-[16px] overflow-y-auto px-[24px] py-[20px]">
+    <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-[16px] overflow-y-auto overscroll-contain px-[24px] py-[20px]">
         <p className="flex gap-[8px] bg-[#eef4fd] px-[12px] py-[10px] text-[13px] text-[#1d4f91]"><Info aria-hidden className="mt-[2px] size-[14px] shrink-0" />
           Each hire becomes its own request, so the admin can still create or decline them one at a time or in bulk.</p>
         {groups.map((group, index) => (
@@ -60,7 +60,7 @@ function BulkForm({ hires, options, draft, setDraft, onSent }: { hires: BulkHire
         </div>
         {failure && <p role="alert" className="text-sm text-destructive">{failure}</p>}
       </div>
-      <div className="flex items-center justify-end gap-[8px] border-t border-[#ebebeb] bg-zinc-50 px-[24px] py-[14px]">
+      <div className="flex shrink-0 items-center justify-end gap-[8px] border-t border-[#ebebeb] bg-zinc-50 px-[24px] py-[14px]">
         <p className="mr-auto text-xs text-zinc-500">{plural(count, "request")} · “Needs access from” defaults to each hire’s start date</p>
         <DialogClose asChild><Button type="button" variant="outline" disabled={pending} className="h-auto border-[#e6e1ee] px-[14px] py-[9px] shadow-none">Cancel</Button></DialogClose>
         <Button type="submit" disabled={pending || count === 0} className="h-auto bg-[#5b2a86] px-[14px] py-[9px]">
@@ -115,8 +115,8 @@ export function useBulkRequest({ onSent }: { onSent: (ids: number[]) => void }) 
   const node = (
     <>
       <Dialog open={phase === "form"} onOpenChange={(next) => { if (!next) close(); }}>
-        <DialogContent showClose={false} overlayClassName="bg-[rgba(18,13,26,0.45)]" className="w-[calc(100vw-32px)] max-w-[760px] gap-0 border-0 p-0 sm:max-w-[760px] md:max-w-[760px] lg:max-w-[760px]">
-          <div className="flex flex-col gap-[3px] border-b border-[#ebebeb] px-[24px] pb-[16px] pt-[20px]">
+        <DialogContent showClose={false} overlayClassName="bg-[rgba(18,13,26,0.45)]" className="flex max-h-[90vh] w-[calc(100vw-32px)] max-w-[760px] flex-col gap-0 overflow-hidden border-0 p-0 sm:max-w-[760px] md:max-w-[760px] lg:max-w-[760px]">
+          <div className="flex shrink-0 flex-col gap-[3px] border-b border-[#ebebeb] px-[24px] pb-[16px] pt-[20px]">
             <DialogTitle className="text-[17px] font-semibold leading-[normal] tracking-normal text-foreground">Request user accounts</DialogTitle>
             <DialogDescription className="text-[13px] leading-[normal] text-zinc-500">{plural(shown.length, "new hire")} · sent to the admin portal as one batch</DialogDescription>
           </div>

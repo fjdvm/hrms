@@ -168,7 +168,7 @@ describe("Use this draft", () => {
     await userEvent.click(screen.getByRole("combobox", { name: /Department/ }));
     await userEvent.click(screen.getByRole("option", { name: "Retail" }));
     await userEvent.click(screen.getByRole("combobox", { name: /Location/ }));
-    await userEvent.click(screen.getByRole("option", { name: /Custom/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Add custom location/ }));
     await userEvent.type(field("location-custom"), "Cainta branch");
     await userEvent.click(screen.getByLabelText("Part-time"));
     await userEvent.type(field("openings"), "3");

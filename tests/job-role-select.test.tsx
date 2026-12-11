@@ -132,7 +132,7 @@ describe("Location by role", () => {
 
   it("shows themed locations for each role and accepts a custom location", async () => {
     renderForm({ workplaces: ["Antipolo Store Branch", "Cainta Bazaar"], sites: ["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar"] });
-    expect(await options()).toEqual(["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Custom?"]);
+    expect(await options()).toEqual(["Main Kitchen", "Antipolo Store Branch", "Cainta Bazaar", "Add custom location"]);
     await userEvent.keyboard("{Escape}");
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Cashier" }));
@@ -141,7 +141,7 @@ describe("Location by role", () => {
     await open();
     await userEvent.click(screen.getByRole("option", { name: "Head Cook" }));
     await userEvent.click(location());
-    await userEvent.click(screen.getByRole("option", { name: "Custom?" }));
+    await userEvent.click(screen.getByRole("option", { name: "Add custom location" }));
     await userEvent.type(screen.getByRole("textbox", { name: "New location name" }), "Commissary, Cainta");
     expect((document.querySelector('input[name="location"]') as HTMLInputElement).value).toBe("Commissary, Cainta");
   });
