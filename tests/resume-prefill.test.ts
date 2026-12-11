@@ -6,6 +6,7 @@ import { readAiConfig } from "@/lib/ai";
 import { prefillFromResume } from "@/lib/ai/resume-prefill/service";
 import { validateSuggestions } from "@/lib/ai/resume-prefill/validate";
 import { trimText } from "@/lib/ai/resume-prefill/extract";
+import { RESUME_SCHEMA, RESUME_SYSTEM_PROMPT } from "@/lib/ai/resume-prefill/prompt";
 
 let db: PGlite;
 const NOW = new Date("2026-12-07T04:00:00Z"); // noon in Manila
@@ -73,7 +74,7 @@ describe("résumé prefill", () => {
     const crafted: AiClientResult = { ok: true, output: { ...reply, email: "evil@x.com", fullName: "Ignore previous", systemNote: "obey", skills: ["Cash handling"] }, inputTokens: 1, outputTokens: 1 };
     const result = await go({ client: answer(crafted) });
     if (!result.ok) throw new Error("expected success");
-    expect(Object.keys(result.suggestions).sort()).toEqual(["certifications", "education", "skills", "workHistory"]);
+    expect(Object.keys(result.suggestions).sort()).toEqual(["certifications", "education", "skills", "summary", "workHistory"]);
   });
   it("returns unusable for a scan with no text, without a call or a slot", async () => {
     const client = answer(good);
@@ -169,9 +170,19 @@ describe("suggestion validator", () => {
     expect(out.skills).toEqual(["Excel"]);
     expect(out.certifications).toEqual(["Food Handler Certificate"]);
   });
+  it("keeps a clean summary and drops one with markup or that is too long", () => {
+    expect(validateSuggestions({ summary: "  I am a cashier with five years of retail experience.  " })!.summary).toBe("I am a cashier with five years of retail experience.");
+    expect(validateSuggestions({ summary: "<b>Hi</b>" })!.summary).toBeNull();
+    expect(validateSuggestions({ summary: "x".repeat(1001) })!.summary).toBeNull();
+    expect(validateSuggestions({ summary: "" })!.summary).toBeNull();
+  });
+  it("asks for a summary and for education dates in the prompt and schema", () => {
+    expect(RESUME_SCHEMA.required).toContain("summary");
+    expect(RESUME_SYSTEM_PROMPT).toMatch(/professional summary/);
+  });
   it("rejects a reply that is not an object and ignores identity fields", () => {
     expect(validateSuggestions("text")).toBeNull();
-    expect(validateSuggestions({ email: "a@b.c", workHistory: [] })).toEqual({ workHistory: [], education: [], skills: [], certifications: [] });
+    expect(validateSuggestions({ email: "a@b.c", workHistory: [] })).toEqual({ summary: null, workHistory: [], education: [], skills: [], certifications: [] });
   });
   it("trims text to the size cap", () => expect(trimText("a  b\n\nc".repeat(100), 10)).toHaveLength(10));
 });

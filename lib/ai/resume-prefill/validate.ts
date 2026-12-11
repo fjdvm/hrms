@@ -4,7 +4,7 @@ import { EMPTY_SUGGESTIONS, type EducationSuggestion, type Suggestions, type Wor
  * Checks the provider's reply like typed input: a value that fails is dropped, never cut down or repaired. Unknown fields (a name, an
  * email, anything the reply adds) are ignored because only the fixed fields are read. Returns null when the reply is not an object.
  */
-const MAX = { employer: 120, title: 120, description: 1000, school: 120, qualification: 120, field: 120, item: 80 };
+const MAX = { employer: 120, title: 120, description: 1000, school: 120, qualification: 120, field: 120, item: 80, summary: 1000 };
 const CONTROL = /[\u0000-\u001f\u007f<>]/; // control characters and angle brackets never belong to these fields
 const MAX_ENTRIES = { workHistory: 20, education: 10, skills: 40, certifications: 20 };
 
@@ -63,6 +63,7 @@ export function validateSuggestions(output: unknown): Suggestions | null {
   const pick = <T,>(items: unknown, limit: number, one: (raw: unknown) => T | null) => list(items).map(one).filter((entry): entry is T => entry !== null).slice(0, limit);
   return {
     ...EMPTY_SUGGESTIONS,
+    summary: clean(root.summary, MAX.summary, true),
     workHistory: pick(root.workHistory, MAX_ENTRIES.workHistory, work),
     education: pick(root.education, MAX_ENTRIES.education, education),
     skills: names(root.skills, MAX_ENTRIES.skills),
