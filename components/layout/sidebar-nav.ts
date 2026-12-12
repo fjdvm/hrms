@@ -53,28 +53,28 @@ export const sidebarSections: NavSection[] = [
     ],
   },
   {
-    label: "RECRUITMENT",
+    label: "Recruitment",
     items: [
       { name: "Job Postings", href: "/job-postings", icon: Briefcase, module: "Job Postings" },
       { name: "Applicants", href: "/applicants", icon: UserSearch, module: "Applications" },
     ],
   },
   {
-    label: "HIRING",
+    label: "Hiring",
     items: [
       { name: "Interviews", href: "/interviews", icon: CalendarClock, module: "Interviews" },
       { name: "Offers", href: "/offers", icon: FileText, module: "Offers" },
     ],
   },
   {
-    label: "EMPLOYEE",
+    label: "Employee",
     items: [
       { name: "Information", href: "/employee-information", icon: Users, module: "Employee Information" },
       { name: "Onboarding", href: "/employee-onboarding", icon: UserCheck, module: "Employee Onboarding" },
     ],
   },
   {
-    label: "TRAINING",
+    label: "Training",
     items: [
       { name: "Trainings", href: "/training", icon: GraduationCap, module: "Training" },
       { name: "Calendar", href: "/training/calendar", icon: CalendarDays, module: "Training" },
@@ -82,7 +82,7 @@ export const sidebarSections: NavSection[] = [
     ],
   },
   {
-    label: "PERFORMANCE",
+    label: "Performance",
     items: [
       { name: "Performance", href: "/performance", icon: BarChart3, module: "Performance" },
     ],

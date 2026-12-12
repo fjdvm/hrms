@@ -1,9 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, LogOut } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -31,34 +30,42 @@ export function SidebarProfileFooter() {
     .substring(0, 2)
     .toUpperCase();
 
+  // One compact card on the purple sidebar: who is signed in, and Log out beside them (owner's design, 2026-12-12).
   const card = (
-    <div data-tour="profile" className="flex items-center gap-3 rounded-xl border border-sidebar-border bg-background p-3 shadow-xs">
-      <Avatar className="size-12 shrink-0">
-        <AvatarFallback className="bg-primary text-primary-foreground text-sm font-semibold">
+    <div data-tour="profile" className="flex min-w-0 flex-1 items-center gap-3">
+      <Avatar className="size-11 shrink-0">
+        <AvatarFallback className="bg-[#cdb8e6] text-[#2a0f3f] text-sm font-semibold">
           {initials}
         </AvatarFallback>
       </Avatar>
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm font-bold leading-tight text-zinc-900">{name}</p>
-        <p className="truncate text-xs leading-tight text-zinc-500">{username}</p>
-        <p className="truncate text-xs leading-tight text-zinc-500">{email || "No email"}</p>
-        <Badge variant="secondary" className="mt-1 w-fit px-2 py-0 text-[11px] font-semibold">
-          {role}
-        </Badge>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[15px] font-semibold leading-tight text-white" title={email || undefined}>
+          {name}
+        </p>
+        <p className="truncate text-xs leading-tight text-[#e5d8f3]">
+          <span>{role}</span> · <span>{username}</span>
+        </p>
       </div>
     </div>
   );
 
   return (
-    <div className="w-full space-y-3">
+    <div className="flex w-full items-center gap-3 rounded-2xl bg-white/10 p-3">
       {eligible ? <ProfileTourMenu>{card}</ProfileTourMenu> : card}
 
       {/* Loading starts on submit: disabling the button in its onClick cancels the submission. */}
       <form id="logout-form" action={LOGOUT_PATH} method="post" onSubmit={() => setLoggingOut(true)} />
       <AlertDialog>
         <AlertDialogTrigger asChild>
-          <Button type="button" variant="outline" className="w-full">
-            Log out
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Log out"
+            title="Log out"
+            className="size-10 shrink-0 rounded-xl border border-white/25 text-white hover:bg-white/10 hover:text-white"
+          >
+            <LogOut aria-hidden className="size-[18px]" />
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent

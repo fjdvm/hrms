@@ -12,17 +12,29 @@ const SYSTEM_NAMES = {
 
 export type BrandSystem = keyof typeof SYSTEM_NAMES;
 
+/** The short names the purple sidebar shows under "Bren Raphael's" (owner's design, 2026-12-12). */
+export const SHORT_SYSTEM_NAMES: Record<BrandSystem, string> = {
+  CREOMS: "CREO Management System",
+  HRMS: "HR Management System",
+  IMS: "Inventory Management System",
+  POS: "Point of Sale System",
+  "Enterprise Suite": "Enterprise Portal",
+};
+
 /**
  * The Figma "Logo/Lockup": chef tile, "Bren Raphael's" and the system name beside it.
- * Light is for white backgrounds, Dark for purple backgrounds.
+ * Light is for white backgrounds, Dark for purple backgrounds. `short` shows the sidebar's short,
+ * sentence-case system name instead of the full uppercase one.
  */
 export function BrandLockup({
   system,
   tone = "Light",
+  short = false,
   className,
 }: {
   system: BrandSystem;
   tone?: "Light" | "Dark";
+  short?: boolean;
   className?: string;
 }) {
   const dark = tone === "Dark";
@@ -55,11 +67,13 @@ export function BrandLockup({
         </p>
         <p
           className={cn(
-            "text-[9px] uppercase leading-[12px] tracking-[1.1px]",
-            dark ? "text-[#cdb8e6]" : "text-[#7a5899]",
+            short
+              ? "truncate text-[13px] font-normal leading-tight"
+              : "text-[9px] uppercase leading-[12px] tracking-[1.1px]",
+            dark ? (short ? "text-[#e5d8f3]" : "text-[#cdb8e6]") : "text-[#7a5899]",
           )}
         >
-          {SYSTEM_NAMES[system]}
+          {short ? SHORT_SYSTEM_NAMES[system] : SYSTEM_NAMES[system]}
         </p>
       </div>
     </div>

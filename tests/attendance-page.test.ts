@@ -95,9 +95,9 @@ describe("labels", () => {
 
 describe("the sidebar", () => {
   it("leaves Attendance out while it is hidden", () => {
-    const performance = sidebarFor(["/employee-information", "/performance"]).find((s) => s.label === "PERFORMANCE");
+    const performance = sidebarFor(["/employee-information", "/performance"]).find((s) => s.label === "Performance");
     expect(performance?.items.map((i) => i.name)).toEqual(["Performance"]);
     expect(sidebarFor(["/employee-information"]).flatMap((s) => s.items.map((i) => i.name))).not.toContain("Attendance");
-    expect(sidebarFor(["/performance"]).map((s) => s.label)).toEqual(["PERFORMANCE"]);
+    expect(sidebarFor(["/performance"]).map((s) => s.label)).toEqual(["Performance"]);
   });
 });

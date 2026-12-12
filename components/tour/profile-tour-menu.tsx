@@ -16,7 +16,7 @@ export function ProfileTourMenu({ children }: { children: React.ReactNode }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <div role="button" tabIndex={0} aria-haspopup="menu" aria-label="Profile menu" className="cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-[#5b2a86] focus-visible:ring-offset-2">
+        <div role="button" tabIndex={0} aria-haspopup="menu" aria-label="Profile menu" className="min-w-0 flex-1 cursor-pointer rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#cdb8e6]">
           {children}
         </div>
       </DropdownMenuTrigger>
