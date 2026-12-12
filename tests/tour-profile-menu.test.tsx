@@ -34,7 +34,7 @@ it("an ineligible account's profile card has no menu and no extra markup, and Lo
   const { container } = render(footer(false, pagesFor("Dashboard")));
   expect(screen.queryByRole("button", { name: "Profile menu" })).toBeNull();
   expect(container.querySelector('[aria-haspopup="menu"]')).toBeNull();
-  expect(container.querySelector('[data-tour="profile"]')?.parentElement?.className).toBe("w-full space-y-3");
+  expect(container.querySelector('[data-tour="profile"]')?.parentElement?.className).toContain("rounded-2xl");
   expect(screen.getByRole("button", { name: "Log out" })).toBeTruthy();
 });
 

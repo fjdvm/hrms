@@ -23,6 +23,10 @@ import { SidebarProfileFooter } from "./sidebar-profile-footer";
 import { SidebarNavSkeleton } from "./sidebar-nav-skeleton";
 import { SidebarEnterpriseHeader } from "./sidebar-enterprise-header";
 
+/** A white pill with dark purple text marks the page you are on (owner's design, 2026-12-12). */
+const ACTIVE_PILL =
+  "h-auto w-full flex items-center gap-3 px-3 py-[10px] rounded-xl text-[15px] font-medium text-sidebar-foreground transition-colors data-[active=true]:bg-white data-[active=true]:font-semibold data-[active=true]:text-[#2a0f3f] data-[active=true]:shadow-sm data-[active=true]:hover:bg-white data-[active=true]:hover:text-[#2a0f3f]";
+
 export function Sidebar() {
   const pathname = usePathname();
   const { open, openMobile, setOpenMobile, toggleSidebar, isMobile } =
@@ -52,7 +56,7 @@ export function Sidebar() {
           className="fixed inset-0 bg-background/80 backdrop-blur-sm z-[55] animate-in fade-in duration-200 motion-reduce:animate-none motion-reduce:transition-none"
         />
       )}
-      <aside data-tour="sidebar" className="fixed left-0 top-0 h-full w-(--sidebar-width) flex flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground z-[60] transition-all duration-300 shadow-xl md:shadow-none animate-in slide-in-from-left duration-300 motion-reduce:animate-none motion-reduce:transition-none">
+      <aside data-tour="sidebar" className="fixed left-0 top-0 h-full w-(--sidebar-width) flex flex-col sidebar-purple z-[60] transition-all duration-300 shadow-xl md:shadow-none animate-in slide-in-from-left duration-300 motion-reduce:animate-none motion-reduce:transition-none">
         <SidebarEnterpriseHeader isMobile={isMobile} />
 
         <SidebarContent className="px-3 py-4 overflow-y-auto">
@@ -64,7 +68,7 @@ export function Sidebar() {
                 sections.map((section, i) => (
                   <div key={section.label ?? i} className={i > 0 ? "mt-3" : undefined}>
                     {section.label && (
-                      <SidebarGroupLabel className="h-auto px-2.5 pb-1 pt-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60">
+                      <SidebarGroupLabel className="h-auto px-2.5 pb-1.5 pt-3 text-[13px] font-medium text-[#cdb8e6]/80">
                         {section.label}
                       </SidebarGroupLabel>
                     )}
@@ -79,7 +83,7 @@ export function Sidebar() {
                             <SidebarMenuButton
                               asChild
                               isActive={isActive}
-                              className="h-auto w-full flex items-center gap-3 px-2.5 py-[9px] rounded-lg text-[15px] font-medium text-sidebar-foreground transition-colors data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
+                              className={ACTIVE_PILL}
                             >
                               <Link href={href} onClick={handleNavClick}>
                                 <ItemIcon className="size-[18px] shrink-0" />
@@ -97,7 +101,7 @@ export function Sidebar() {
           </SidebarGroup>
         </SidebarContent>
 
-        <SidebarFooter className="py-3.5 pl-4 pr-3 border-t border-sidebar-border">
+        <SidebarFooter className="p-3">
           <SidebarProfileFooter />
         </SidebarFooter>
 

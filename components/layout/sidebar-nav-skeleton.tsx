@@ -24,16 +24,16 @@ export function SidebarNavSkeleton({ rows = 7 }: SidebarNavSkeletonProps) {
     >
       {/* Dashboard placeholder */}
       <div className="flex items-center gap-sm px-sm py-sm">
-        <Skeleton className="h-4 w-4 rounded" />
-        <Skeleton className="h-4 w-24 rounded" />
+        <Skeleton className="bg-white/15 h-4 w-4 rounded" />
+        <Skeleton className="bg-white/15 h-4 w-24 rounded" />
       </div>
 
       {/* Nav group placeholders */}
       {Array.from({ length: rows }).map((_, i) => (
         <div key={i} className="flex items-center gap-sm px-sm py-sm mt-xs">
-          <Skeleton className="h-4 w-4 rounded" />
-          <Skeleton className="h-4 flex-1 rounded" style={{ maxWidth: `${60 + ((i * 17) % 40)}%` }} />
-          <Skeleton className="h-4 w-4 rounded" />
+          <Skeleton className="bg-white/15 h-4 w-4 rounded" />
+          <Skeleton className="bg-white/15 h-4 flex-1 rounded" style={{ maxWidth: `${60 + ((i * 17) % 40)}%` }} />
+          <Skeleton className="bg-white/15 h-4 w-4 rounded" />
         </div>
       ))}
 

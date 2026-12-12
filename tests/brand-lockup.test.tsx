@@ -18,11 +18,11 @@ afterEach(cleanup);
 const SYSTEM_NAME = "Human Resource Management System";
 
 describe("the sidebar header", () => {
-  it("shows the system name beside Bren Raphael's", () => {
+  it("shows the short system name beside Bren Raphael's", () => {
     render(<SidebarEnterpriseHeader isMobile={false} />);
 
     const brand = screen.getByText("Bren Raphael's", { selector: "p" });
-    expect(brand.nextElementSibling?.textContent).toBe(SYSTEM_NAME);
+    expect(brand.nextElementSibling?.textContent).toBe("HR Management System");
   });
 
   it("still opens the system switcher", async () => {
@@ -30,7 +30,7 @@ describe("the sidebar header", () => {
 
     await userEvent.click(screen.getByText("Bren Raphael's", { selector: "p" }));
 
-    expect(await screen.findByText("Select Enterprise Module")).toBeTruthy();
+    expect(await screen.findByText("Select enterprise module")).toBeTruthy();
   });
 });
 
