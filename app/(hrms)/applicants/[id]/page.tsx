@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { BackLink, CardTitle, PAGE, PageHeader, ProfileColumns } from "@/components/hiring/parts";
 import { ApplicationError, type ApplicationProfile } from "@/lib/applications";
 import type { Interviewer } from "@/lib/interviewers";
+import { ApplicantTermsForm } from "@/components/hiring/applicant-terms-form";
+import { CareersProfileDetails } from "@/components/hiring/careers-profile-details";
 import { STAGE_BADGE, canReject, detailOrDash, formatAppliedFor, formatAvailableFrom, formatSalary, formatSource, trackerSteps } from "@/lib/application-view";
 import { applicationsForRequest } from "@/lib/portal/applications";
 import { requireModule } from "@/lib/portal/staff";
@@ -85,6 +87,8 @@ function ApplicationDetails({ profile }: { profile: ApplicationProfile }) {
         <Detail label="Available from" value={formatAvailableFrom(profile.availableFrom)} />
         <Detail label="Source" value={formatSource(profile.source, profile.referredBy)} />
       </dl>
+      <CareersProfileDetails snapshot={profile.snapshot} />
+      <ApplicantTermsForm applicationId={profile.id} expectedSalary={profile.expectedSalary == null ? "" : String(profile.expectedSalary)} availableFrom={profile.availableFrom ?? ""} />
       <ApplicationDocuments documents={profile.documents} applicantName={profile.applicantName} />
     </Card>
   );

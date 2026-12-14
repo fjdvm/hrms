@@ -1,3 +1,4 @@
+import { addressError, availableFromError, emailError, expectedSalaryError, joinName, mobileDigits, mobileError, namePartError } from "./applicant-input-rules";
 import { MANUAL_SOURCES } from "./application-sources";
 import type { ApplicationInterview, ApplicationProfile, ApplicationStage, ApplicationTab, InterviewInput, InterviewJobTab, ManualApplicantInput } from "./applications";
 
@@ -243,26 +244,38 @@ export const SCORE_LABELS = ["Poor", "Fair", "Good", "Strong", "Outstanding"];
 /** A result can be recorded once the interview has started, and only once. */
 export const canRecordResult = (interview: ApplicationInterview, now: Date) => interview.result === null && interview.startsAt <= now;
 
-export type ApplicantForm = Record<"fullName" | "email" | "mobile" | "address" | "jobPostingId" | "expectedSalary" | "availableFrom" | "source" | "referredBy", string>;
+export type ApplicantForm = Partial<Record<"firstName" | "middleName" | "lastName", string>> & Record<"fullName" | "email" | "mobile" | "address" | "jobPostingId" | "expectedSalary" | "availableFrom" | "source" | "referredBy", string>;
 export type ApplicantFormErrors = Partial<Record<keyof ApplicantForm, string>>;
 
-/** Reads the Add applicant form; the salary arrives as typed and leaves as a number. */
-export function readApplicantForm(form: ApplicantForm): { input?: ManualApplicantInput; errors?: ApplicantFormErrors } {
+/** Reads the Add applicant form; the salary arrives as typed and leaves as a number. A form with First/Middle/Last name parts builds the full name from them. */
+export function readApplicantForm(form: ApplicantForm, now = new Date()): { input?: ManualApplicantInput; errors?: ApplicantFormErrors } {
   const errors: ApplicantFormErrors = {};
-  const [fullName, email, mobile, address, salary] = [form.fullName, form.email, form.mobile, form.address, form.expectedSalary].map((value) => value.trim());
-  if (!fullName) errors.fullName = "Enter the full name.";
-  if (!email) errors.email = "Enter an email address.";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errors.email = "Enter a valid email address.";
-  if (!mobile) errors.mobile = "Enter a mobile number.";
-  if (!address) errors.address = "Enter the address.";
+  const parts = form.firstName !== undefined || form.lastName !== undefined;
+  const fullName = parts ? joinName(form.firstName ?? "", form.middleName ?? "", form.lastName ?? "") : form.fullName.trim();
+  const [email, mobile, address, salary] = [form.email, form.mobile, form.address, form.expectedSalary].map((value) => value.trim());
+  if (parts) {
+    const first = namePartError(form.firstName ?? "", "First name");
+    const middle = namePartError(form.middleName ?? "", "Middle name", true);
+    const last = namePartError(form.lastName ?? "", "Last name");
+    if (first) errors.firstName = first;
+    if (middle) errors.middleName = middle;
+    if (last) errors.lastName = last;
+  } else if (!fullName) errors.fullName = "Enter the full name.";
+  const emailProblem = emailError(email);
+  if (emailProblem) errors.email = emailProblem;
+  const mobileProblem = mobileError(mobile);
+  if (mobileProblem) errors.mobile = mobileProblem;
+  const addressProblem = addressError(address);
+  if (addressProblem) errors.address = addressProblem;
   if (!form.jobPostingId) errors.jobPostingId = "Choose a Job Posting.";
-  if (!salary) errors.expectedSalary = "Enter the expected salary.";
-  else if (!Number.isFinite(Number(salary)) || Number(salary) < 0) errors.expectedSalary = "Enter a salary of 0 or more.";
-  if (!form.availableFrom) errors.availableFrom = "Choose the date they can start.";
+  const salaryProblem = expectedSalaryError(salary);
+  if (salaryProblem) errors.expectedSalary = salaryProblem;
+  const availableProblem = availableFromError(form.availableFrom, now);
+  if (availableProblem) errors.availableFrom = availableProblem;
   const source = MANUAL_SOURCES.find((name) => name === form.source);
   const referredBy = form.referredBy.trim();
   if (!source) errors.source = "Choose a source.";
   else if (source === "Referral" && !referredBy) errors.referredBy = "Enter who referred them.";
   if (Object.keys(errors).length > 0 || !source) return { errors };
-  return { input: { fullName, email, mobile, address, jobPostingId: form.jobPostingId, expectedSalary: Number(salary), availableFrom: form.availableFrom, source, ...(source === "Referral" ? { referredBy } : {}) } };
+  return { input: { fullName, email, mobile: mobileDigits(mobile).replace(/^\+63/, "0"), address, jobPostingId: form.jobPostingId, expectedSalary: Number(salary), availableFrom: form.availableFrom, source, ...(source === "Referral" ? { referredBy } : {}) } };
 }
