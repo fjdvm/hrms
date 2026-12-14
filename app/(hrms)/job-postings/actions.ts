@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { fieldsFromForm as readFields } from "@/lib/job-posting-form";
+import { documentNameError, screeningCriteriaError, templateNameError } from "@/lib/job-posting-text-rules";
 import { scheduleFromForm } from "@/lib/posting-schedule";
 import { JobPostingError, retryJobPostingAnnouncements, type JobPostingFields, type PostingSubmitOptions, type jobPostingsFor } from "@/lib/job-postings";
 import { LOGIN_PATH, NO_ACCESS_PATH } from "@/lib/portal/config";
@@ -16,7 +17,16 @@ export type FormState = { error?: string; fieldErrors?: Partial<Record<keyof Job
 /** The form's fields. A half-filled Work schedule is a field error, so nothing is saved with it. */
 function fieldsFromForm(data: FormData) {
   if (scheduleFromForm(data).invalid) throw new JobPostingError("validation", { workSchedule: "invalid" });
-  return readFields(data);
+  const fields = readFields(data);
+  const errors: NonNullable<FormState["fieldErrors"]> = {};
+  const criteria = screeningCriteriaError(fields.screeningCriteria);
+  if (criteria) errors.screeningCriteria = criteria;
+  const documents = fields.requiredDocuments.map(documentNameError).find(Boolean);
+  if (documents) errors.requiredDocuments = documents;
+  const name = data.get("saveAsTemplate") || data.get("templateName") ? templateNameError(String(data.get("templateName") ?? "")) : "";
+  if (name) errors.templateName = name;
+  if (Object.keys(errors).length) throw new JobPostingError("validation", errors);
+  return fields;
 }
 
 /** The ticked "Save as template" box asks to save a named Job Template with the posting. */

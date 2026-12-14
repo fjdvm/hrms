@@ -605,6 +605,28 @@ it.each([0, 1.5, NaN, Infinity, 2_147_483_648])("validates the note's Applicatio
   await expect(applicationsFor(handle, db).addNote(id, "Note")).rejects.toMatchObject({ reason: "validation" });
 });
 
+it("lets HR record Expected salary and Available from, which then show on the profile", async () => {
+  const id = await seed(1);
+  const applications = applicationsFor(handle, db);
+  expect(await applications.readProfile(id)).toMatchObject({ expectedSalary: null, availableFrom: null });
+  await applications.setApplicantTerms(id, { expectedSalary: "18000", availableFrom: "2099-01-05" });
+  expect(await applications.readProfile(id)).toMatchObject({ expectedSalary: 18000, availableFrom: "2099-01-05" });
+  // A later edit of one field keeps the other.
+  await applications.setApplicantTerms(id, { expectedSalary: "20000", availableFrom: "" });
+  expect(await applications.readProfile(id)).toMatchObject({ expectedSalary: 20000, availableFrom: "2099-01-05" });
+});
+
+it.each([{ expectedSalary: "1234567", availableFrom: "" }, { expectedSalary: "12.5", availableFrom: "" }, { expectedSalary: "", availableFrom: "2020-01-01" }, { expectedSalary: "", availableFrom: "" }])("refuses invalid interview terms %j", async (terms) => {
+  const id = await seed(1);
+  await expect(applicationsFor(handle, db).setApplicantTerms(id, terms)).rejects.toMatchObject({ reason: "validation" });
+});
+
+it("refuses interview terms for an unknown Application and notes over the limit", async () => {
+  await expect(applicationsFor(handle, db).setApplicantTerms(123, { expectedSalary: "18000", availableFrom: "" })).rejects.toMatchObject({ reason: "not-found" });
+  const id = await seed(1);
+  await expect(applicationsFor(handle, db).addNote(id, "x".repeat(501))).rejects.toMatchObject({ reason: "validation" });
+});
+
 it("refuses notes for an unknown Application", async () => {
   await expect(applicationsFor(handle, db).addNote(123, "Note")).rejects.toMatchObject({ reason: "not-found" });
 });

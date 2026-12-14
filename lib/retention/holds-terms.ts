@@ -7,6 +7,9 @@ export const HOLD_KINDS: readonly HoldKind[] = ["employee", "applicant"];
 export const HOLD_MODULE = { employee: "Employee Information", applicant: "Applications" } as const;
 export const REASON_MAX = 200;
 export const REMARK_MAX = 500;
+/** The reasons offered for a hold, with "Other" for HR to type one (still checked and limited like any reason). */
+export const HOLD_REASONS = ["Pending complaint or dispute", "Legal or regulatory requirement", "Ongoing audit or investigation", "Applicant or employee requested it"] as const;
+export const OTHER_REASON = "Other";
 export const ENDING_SOON_DAYS = 14;
 
 export type HoldInput = { reason: unknown; remark?: unknown; endsOn?: unknown };

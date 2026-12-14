@@ -1,3 +1,5 @@
+import { availableFromError, expectedSalaryError } from "./applicant-input-rules";
+import { NOTE_MAX } from "./application-notes";
 import { randomUUID } from "node:crypto";
 import { invitePreview, manilaParts } from "./interview-form";
 import { interviewValidation, freeInterviewSlots, TAKES_PLACE, type InterviewConflict, type FreeInterviewSlot } from "./interview-booking";
@@ -55,6 +57,14 @@ export type ApplicationProfile = Omit<ApplicationListItem, "nextStep"> & {
   expectedSalary: number | null;
   availableFrom: string | null;
   referredBy: string | null;
+  /** What the Applicant saved on Careers when they applied; null for an Application HR entered by hand. */
+  snapshot: ApplicantSnapshot | null;
+};
+export type ApplicantSnapshot = {
+  summary?: string | null;
+  skills?: string | string[] | null;
+  education?: { school: string; qualification: string; fieldOfStudy?: string | null; startedOn?: string | null; completedOn?: string | null }[];
+  workHistory?: { employer: string; title: string; startedOn?: string | null; endedOn?: string | null; description?: string | null }[];
 };
 export type ManualApplicantInput = { fullName: string; email: string; mobile: string; address: string; jobPostingId: string; expectedSalary: number; availableFrom: string; source: ManualSource; referredBy?: string };
 export type ApplicationTab = "All" | Exclude<ApplicationStage, "Withdrawn">;
@@ -312,11 +322,29 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
         throw error;
       }
     },
+    /** HR records what the Applicant said at the Interview: Expected salary (a whole amount) and Available from (today or later). Either may be left blank. */
+    async setApplicantTerms(id: number, terms: { expectedSalary: string; availableFrom: string }): Promise<void> {
+      const access = await accessFor(sessionHandle).check("Applications");
+      if (access.decision !== "allowed") throw new ApplicationError(access.decision);
+      const salary = terms?.expectedSalary?.trim() ?? "";
+      const from = terms?.availableFrom?.trim() ?? "";
+      if (!validId(id) || (salary && expectedSalaryError(salary)) || (from && availableFromError(from)) || (!salary && !from)) throw new ApplicationError("validation");
+      const { rows } = await db.query<{ application_id: number }>(`
+        INSERT INTO public.hrms_application_terms (application_id, expected_salary, available_from, updated_by_name)
+        SELECT id, $2::double precision, $3::date, $4 FROM public.hrms_all_applications WHERE id = $1
+        ON CONFLICT (application_id) DO UPDATE SET
+          expected_salary = COALESCE(EXCLUDED.expected_salary, public.hrms_application_terms.expected_salary),
+          available_from = COALESCE(EXCLUDED.available_from, public.hrms_application_terms.available_from),
+          updated_by_name = EXCLUDED.updated_by_name, updated_at = clock_timestamp()
+        RETURNING application_id`,
+        [id, salary ? Number(salary) : null, from || null, access.staff.name]);
+      if (!rows.length) throw new ApplicationError("not-found");
+    },
     async addNote(id: number, text: string): Promise<void> {
       const access = await accessFor(sessionHandle).check("Applications");
       if (access.decision !== "allowed") throw new ApplicationError(access.decision);
       if (!validId(id)
-        || typeof text !== "string" || text.trim() === "") throw new ApplicationError("validation");
+        || typeof text !== "string" || text.trim() === "" || text.trim().length > NOTE_MAX) throw new ApplicationError("validation");
       const { rows } = await db.query<{ id: number }>(`
         INSERT INTO public.hrms_application_notes (application_id, text, author_name)
         SELECT id, $2, $3 FROM public.hrms_all_applications WHERE id = $1
@@ -435,8 +463,8 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
           ) || CASE WHEN COALESCE(e.interview_id, e.legacy_interview_id) IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('interviewId', COALESCE(e.interview_id, e.legacy_interview_id)) END ORDER BY e.occurred_at DESC, e.id DESC)
             FROM public.hrms_application_activity e WHERE e.application_id = a.id), '[]'::jsonb) AS activity, a.full_name AS "applicantName",
           a.email AS "applicantEmail", a.mobile, a.address,
-          a.expected_salary AS "expectedSalary", a.available_from AS "availableFrom",
-          a.job_posting_id AS "jobPostingId", j.title AS "jobPostingTitle", j.location,
+          COALESCE(t.expected_salary, a.expected_salary) AS "expectedSalary", COALESCE(t.available_from::text, a.available_from) AS "availableFrom",
+          a.snapshot, a.job_posting_id AS "jobPostingId", j.title AS "jobPostingTitle", j.location,
           a.created_at AS "appliedAt", a.stage, a.source, a.referred_by AS "referredBy"
         FROM (
           SELECT c.id, c.documents_snapshot, c.job_posting_id, c.created_at,
@@ -447,16 +475,18 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
             c.profile_snapshot->>'location' AS address,
             (c.profile_snapshot->>'expectedSalary')::double precision AS expected_salary,
             c.profile_snapshot->>'availableFrom' AS available_from,
+            c.profile_snapshot AS snapshot,
             'Careers page'::text AS source, NULL::text AS referred_by
           FROM public.applications c
           LEFT JOIN public.applicant_profiles p ON p.applicant_id = c.applicant_id
           UNION ALL
           SELECT m.id, '[]'::jsonb, m.job_posting_id, m.applied_at, m.status, m.full_name, m.email,
-            m.mobile, m.address, m.expected_salary, m.available_from::text,
+            m.mobile, m.address, m.expected_salary, m.available_from::text, NULL::jsonb,
             COALESCE(m.source, 'Unspecified'), m.referred_by
           FROM public.hrms_manual_applications m
         ) a
         JOIN public.job_postings j ON j.id = a.job_posting_id
+        LEFT JOIN public.hrms_application_terms t ON t.application_id = a.id
         WHERE a.id = $1`, [id]);
       if (!rows[0]) throw new ApplicationError("not-found");
       const { documents_snapshot, required_documents, stage_dates, activity, interviews, ...profile } = rows[0];

@@ -35,7 +35,8 @@ it("will not place a hold without a reason or with a long digit run, and shows w
   await open();
   await userEvent.click(screen.getByRole("button", { name: "Place hold" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Enter a reason.");
-  await userEvent.type(screen.getByLabelText(/^Reason/), "Call 09171234567");
+  await userEvent.selectOptions(screen.getByLabelText(/^Reason/), "Other");
+  await userEvent.type(screen.getByLabelText("Other reason"), "Call 09171234567");
   await userEvent.click(screen.getByRole("button", { name: "Place hold" }));
   expect((await screen.findByRole("alert")).textContent).toContain("Leave personal details out");
   expect(actions.placeRetentionHold).not.toHaveBeenCalled();
@@ -43,7 +44,8 @@ it("will not place a hold without a reason or with a long digit run, and shows w
 
 it("places the hold with the reason, end date and remark, then closes", async () => {
   await open();
-  await userEvent.type(screen.getByLabelText(/^Reason/), "Labour case pending");
+  await userEvent.selectOptions(screen.getByLabelText(/^Reason/), "Other");
+  await userEvent.type(screen.getByLabelText("Other reason"), "Labour case pending");
   fireEvent.change(screen.getByLabelText(/^Hold until/), { target: { value: "2026-12-31" } });
   await userEvent.type(screen.getByLabelText(/^Remark/), "Ask legal first");
   await userEvent.click(screen.getByRole("button", { name: "Place hold" }));
@@ -54,7 +56,8 @@ it("places the hold with the reason, end date and remark, then closes", async ()
 it("shows the server's refusal and stays open", async () => {
   actions.placeRetentionHold.mockResolvedValue({ error: "This record already has a retention hold. Reload the page to see it." });
   await open();
-  await userEvent.type(screen.getByLabelText(/^Reason/), "Dispute");
+  await userEvent.selectOptions(screen.getByLabelText(/^Reason/), "Other");
+  await userEvent.type(screen.getByLabelText("Other reason"), "Dispute");
   await userEvent.click(screen.getByRole("button", { name: "Place hold" }));
   expect((await screen.findByRole("alert")).textContent).toContain("already has a retention hold");
   expect(screen.getByRole("dialog")).toBeTruthy();
@@ -84,4 +87,11 @@ it("shows a Lift hold error", async () => {
   render(<HoldBanner kind="employee" subjectId="1" hold={hold} />);
   await userEvent.click(screen.getByRole("button", { name: "Lift hold" }));
   expect((await screen.findByRole("alert")).textContent).toContain("no active hold");
+});
+
+it("offers usual reasons in a dropdown and takes one without typing", async () => {
+  await open();
+  await userEvent.selectOptions(screen.getByLabelText(/^Reason/), "Ongoing audit or investigation");
+  await userEvent.click(screen.getByRole("button", { name: "Place hold" }));
+  await waitFor(() => expect(actions.placeRetentionHold).toHaveBeenCalledWith("employee", "1", expect.objectContaining({ reason: "Ongoing audit or investigation" })));
 });

@@ -7,6 +7,7 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { MANUAL_SOURCES } from "@/lib/application-sources";
 import type { ApplicationJobPostingOption } from "@/lib/applications";
 import { addApplicant, type AddApplicantState } from "@/app/(hrms)/applicants/actions";
+import { addressError, availableFromError, emailError, expectedSalaryError, mobileError, namePartError, todayInput } from "@/lib/applicant-input-rules";
 import { cn } from "@/lib/utils";
 
 const BOX = "flex items-center gap-sm rounded-lg border bg-white px-[12px] py-[9px] text-sm text-zinc-900 focus-within:border-[#8b5cf6]";
@@ -28,12 +29,17 @@ function Labelled({ label, htmlFor, required, error, hint, children }: { label: 
 export function AddApplicant({ jobs }: { jobs: ApplicationJobPostingOption[] }) {
   const [open, setOpen] = useState(false);
   const [source, setSource] = useState("");
+  const [live, setLive] = useState<Record<string, string>>({});
   const [state, submit, pending] = useActionState(async (previous: AddApplicantState, data: FormData) => {
     const next = await addApplicant(previous, data);
-    if (next.added) { setOpen(false); setSource(""); }
+    if (next.added) { setOpen(false); setSource(""); setLive({}); }
+    else setLive({});
     return next;
   }, {} as AddApplicantState);
-  const errors = state.fieldErrors ?? {};
+  // Each rule runs as the value changes, so a mistake shows at once instead of when the form is saved; the server checks again.
+  const check = (name: string, rule: (value: string) => string) => (event: { target: HTMLInputElement }) => setLive((previous) => ({ ...previous, [name]: rule(event.target.value) }));
+  const serverErrors = state.fieldErrors ?? {};
+  const errors = { ...serverErrors, ...live } as typeof serverErrors;
   const box = (name: keyof typeof errors) => cn(BOX, errors[name] ? "border-destructive" : "border-zinc-200");
   const value = (name: string) => state.values?.[name];
   return (
@@ -55,23 +61,37 @@ export function AddApplicant({ jobs }: { jobs: ApplicationJobPostingOption[] }) 
             <DialogClose aria-label="Close" className="cursor-pointer text-zinc-500 hover:text-foreground"><X className="size-[18px]" /></DialogClose>
           </div>
           <div className="flex flex-col gap-md px-[24px] py-[20px]">
-            <Labelled label="Full name" htmlFor="applicant-name" required error={errors.fullName}>
-              <div className={box("fullName")}><input id="applicant-name" name="fullName" defaultValue={value("fullName")} placeholder="e.g. Mylene Santos" className={INPUT} /></div>
-            </Labelled>
+            <div className="flex flex-col gap-md sm:flex-row sm:gap-[12px]">
+              <div className="min-w-0 flex-1">
+                <Labelled label="First name" htmlFor="applicant-first" required error={errors.firstName}>
+                  <div className={box("firstName")}><input id="applicant-first" name="firstName" maxLength={40} onChange={check("firstName", (v) => namePartError(v, "First name"))} defaultValue={value("firstName")} placeholder="e.g. Mylene" className={INPUT} /></div>
+                </Labelled>
+              </div>
+              <div className="min-w-0 flex-1">
+                <Labelled label="Middle name" htmlFor="applicant-middle" error={errors.middleName}>
+                  <div className={box("middleName")}><input id="applicant-middle" name="middleName" maxLength={40} onChange={check("middleName", (v) => namePartError(v, "Middle name", true))} defaultValue={value("middleName")} placeholder="Optional" className={INPUT} /></div>
+                </Labelled>
+              </div>
+              <div className="min-w-0 flex-1">
+                <Labelled label="Last name" htmlFor="applicant-last" required error={errors.lastName}>
+                  <div className={box("lastName")}><input id="applicant-last" name="lastName" maxLength={40} onChange={check("lastName", (v) => namePartError(v, "Last name"))} defaultValue={value("lastName")} placeholder="e.g. Santos" className={INPUT} /></div>
+                </Labelled>
+              </div>
+            </div>
             <div className="flex flex-col gap-md sm:flex-row sm:gap-[12px]">
               <div className="min-w-0 flex-1">
                 <Labelled label="Email" htmlFor="applicant-email" required error={errors.email}>
-                  <div className={box("email")}><input id="applicant-email" name="email" type="email" defaultValue={value("email")} placeholder="name@example.com" className={INPUT} /></div>
+                  <div className={box("email")}><input id="applicant-email" name="email" type="email" maxLength={254} onChange={check("email", emailError)} defaultValue={value("email")} placeholder="name@gmail.com" className={INPUT} /></div>
                 </Labelled>
               </div>
               <div className="min-w-0 flex-1">
                 <Labelled label="Mobile" htmlFor="applicant-mobile" required error={errors.mobile}>
-                  <div className={box("mobile")}><input id="applicant-mobile" name="mobile" type="tel" defaultValue={value("mobile")} placeholder="09XX XXX XXXX" className={INPUT} /></div>
+                  <div className={box("mobile")}><input id="applicant-mobile" name="mobile" type="tel" inputMode="tel" maxLength={16} onChange={check("mobile", mobileError)} defaultValue={value("mobile")} placeholder="09XX XXX XXXX" className={INPUT} /></div>
                 </Labelled>
               </div>
             </div>
             <Labelled label="Address" htmlFor="applicant-address" required error={errors.address}>
-              <div className={box("address")}><input id="applicant-address" name="address" defaultValue={value("address")} placeholder="Street, city, province" className={INPUT} /></div>
+              <div className={box("address")}><input id="applicant-address" name="address" maxLength={150} onChange={check("address", addressError)} defaultValue={value("address")} placeholder="Street, city, province" className={INPUT} /></div>
             </Labelled>
             <Labelled label="Job Posting" htmlFor="applicant-job" required error={errors.jobPostingId} hint="Only Open Job Postings can be chosen.">
               <div className={box("jobPostingId")}>
@@ -102,13 +122,13 @@ export function AddApplicant({ jobs }: { jobs: ApplicationJobPostingOption[] }) 
                 <Labelled label="Expected salary" htmlFor="applicant-salary" required error={errors.expectedSalary}>
                   <div className={box("expectedSalary")}>
                     <span className="text-zinc-500">₱</span>
-                    <input id="applicant-salary" name="expectedSalary" type="number" inputMode="decimal" min={0} step="any" defaultValue={value("expectedSalary")} placeholder="15,500" className={INPUT} />
+                    <input id="applicant-salary" name="expectedSalary" type="text" inputMode="numeric" maxLength={6} onInput={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "").slice(0, 6); }} onChange={check("expectedSalary", expectedSalaryError)} defaultValue={value("expectedSalary")} placeholder="15,500" className={INPUT} />
                   </div>
                 </Labelled>
               </div>
               <div className="min-w-0 flex-1">
                 <Labelled label="Available from" htmlFor="applicant-available" required error={errors.availableFrom}>
-                  <div className={box("availableFrom")}><input id="applicant-available" name="availableFrom" type="date" defaultValue={value("availableFrom")} className={INPUT} /></div>
+                  <div className={box("availableFrom")}><input id="applicant-available" name="availableFrom" type="date" min={todayInput()} onChange={check("availableFrom", (v) => availableFromError(v))} defaultValue={value("availableFrom")} className={INPUT} /></div>
                 </Labelled>
               </div>
             </div>

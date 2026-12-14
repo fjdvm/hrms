@@ -220,10 +220,10 @@ describe("interview rows", () => {
 });
 
 describe("add applicant form", () => {
-  const form = { fullName: " Mylene Santos ", email: " mylene@example.com ", mobile: "0917 123 4567", address: "Cainta, Rizal", jobPostingId: "job-1", expectedSalary: "15500", availableFrom: "2026-11-10", source: "Walk-in", referredBy: "" };
+  const form = { fullName: " Mylene Santos ", email: " mylene@example.com ", mobile: "0917 123 4567", address: "Cainta, Rizal", jobPostingId: "job-1", expectedSalary: "15500", availableFrom: "2099-11-10", source: "Walk-in", referredBy: "" };
 
   it("trims the fields and reads the salary as a number", () => {
-    expect(readApplicantForm(form)).toEqual({ input: { fullName: "Mylene Santos", email: "mylene@example.com", mobile: "0917 123 4567", address: "Cainta, Rizal", jobPostingId: "job-1", expectedSalary: 15500, availableFrom: "2026-11-10", source: "Walk-in" } });
+    expect(readApplicantForm(form)).toEqual({ input: { fullName: "Mylene Santos", email: "mylene@example.com", mobile: "09171234567", address: "Cainta, Rizal", jobPostingId: "job-1", expectedSalary: 15500, availableFrom: "2099-11-10", source: "Walk-in" } });
   });
 
   it("asks for a source, and for who referred a Referral", () => {
@@ -242,9 +242,28 @@ describe("add applicant form", () => {
   });
 
   it("rejects a malformed email and a negative salary", () => {
-    expect(readApplicantForm({ ...form, email: "mylene" }).errors).toEqual({ email: "Enter a valid email address." });
-    expect(readApplicantForm({ ...form, expectedSalary: "-1" }).errors).toEqual({ expectedSalary: "Enter a salary of 0 or more." });
-    expect(readApplicantForm({ ...form, expectedSalary: "abc" }).errors).toEqual({ expectedSalary: "Enter a salary of 0 or more." });
+    expect(readApplicantForm({ ...form, email: "mylene" }).errors).toEqual({ email: "Enter a valid email address, like name@gmail.com." });
+    expect(readApplicantForm({ ...form, expectedSalary: "-1" }).errors).toEqual({ expectedSalary: "Enter a whole amount of up to 6 digits." });
+    expect(readApplicantForm({ ...form, expectedSalary: "abc" }).errors).toEqual({ expectedSalary: "Enter a whole amount of up to 6 digits." });
+  });
+
+  it("builds the full name from first, middle and last name, and checks each part", () => {
+    const parts = { ...form, fullName: "", firstName: " Mylene ", middleName: "Reyes", lastName: "Santos" };
+    expect(readApplicantForm(parts).input?.fullName).toBe("Mylene Reyes Santos");
+    expect(readApplicantForm({ ...parts, middleName: "" }).input?.fullName).toBe("Mylene Santos");
+    expect(readApplicantForm({ ...parts, firstName: "", lastName: "R2D2" }).errors).toEqual({ firstName: "Enter the first name.", lastName: "Last name can only use letters, spaces and . ' -" });
+  });
+
+  it("accepts only Philippine mobile numbers, and normalizes +63 to 09", () => {
+    expect(readApplicantForm({ ...form, mobile: "+63 917 123 4567" }).input?.mobile).toBe("09171234567");
+    expect(readApplicantForm({ ...form, mobile: "12345" }).errors?.mobile).toMatch(/Philippine mobile/);
+    expect(readApplicantForm({ ...form, mobile: "0817 123 4567" }).errors?.mobile).toMatch(/Philippine mobile/);
+  });
+
+  it("limits the address, and refuses a start date in the past", () => {
+    expect(readApplicantForm({ ...form, address: "x".repeat(151) }).errors?.address).toMatch(/limited to 150/);
+    expect(readApplicantForm({ ...form, address: "<b>Hi</b>" }).errors?.address).toMatch(/can only use/);
+    expect(readApplicantForm({ ...form, availableFrom: "2020-01-01" }).errors).toEqual({ availableFrom: "Choose today or a later date." });
   });
 });
 

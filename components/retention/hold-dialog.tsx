@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { HoldReason } from "./hold-reason";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useTrackedTransition } from "@/hooks/use-loading-bar";
@@ -10,7 +11,7 @@ import { placeRetentionHold } from "@/app/(hrms)/retention-actions";
 import type { EraseOffer, EraseResult } from "@/lib/retention/erase";
 import { EraseForm } from "./erase-form";
 import { EraseResultView } from "./erase-result";
-import { REASON_MAX, REMARK_MAX, holdProblem, type HoldKind } from "@/lib/retention/holds-terms";
+import { REMARK_MAX, holdProblem, type HoldKind } from "@/lib/retention/holds-terms";
 
 const LABEL = "text-[13px] font-medium text-zinc-800";
 
@@ -59,11 +60,7 @@ export function HoldDialog({ kind, subjectId, subtitle, today, erase, primary = 
             </fieldset>
             {mode === "erase" && erase.ok ? <EraseForm kind={kind} subjectId={subjectId} note={erase.note} today={today} onDone={setResult} onCancel={() => setOpen(false)} /> : (
           <form onSubmit={(event) => { event.preventDefault(); submit(); }} className="flex flex-col gap-[16px]">
-          <div className="flex flex-col gap-[6px]">
-            <label htmlFor="hold-reason" className={LABEL}>Reason <span className="text-destructive">*</span></label>
-            <Input id="hold-reason" value={reason} maxLength={REASON_MAX} onChange={(event) => setReason(event.target.value)} className="shadow-none" />
-            <p className="text-xs text-zinc-500">Visible to HR only. Never shown to the employee or in any certificate.</p>
-          </div>
+          <HoldReason key={String(open)} onChange={setReason} />
           <div className="flex flex-col gap-[6px]">
             <label htmlFor="hold-until" className={LABEL}>Hold until</label>
             <Input id="hold-until" type="date" min={today} value={endsOn} onChange={(event) => setEndsOn(event.target.value)} className="shadow-none" />

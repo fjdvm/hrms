@@ -56,6 +56,7 @@ export async function rejectApplication(applicationId: number, fromStage: Applic
     if (error.reason === "invalid") redirect(LOGIN_PATH);
     return { error: REJECT_MESSAGES[error.reason] };
   }
+  after(() => retryApplicationNotifications());
   revalidatePath(`/applicants/${applicationId}`);
   revalidatePath("/applicants");
   return {};
@@ -82,6 +83,7 @@ export async function moveApplication(applicationId: number, fromStage: Applicat
     if (error.reason === "invalid") redirect(LOGIN_PATH);
     return { error: MOVE_MESSAGES[error.reason] };
   }
+  after(() => retryApplicationNotifications());
   revalidatePath(`/applicants/${applicationId}`);
   revalidatePath("/applicants");
   return {};
@@ -155,4 +157,23 @@ export async function recordInterviewResult(applicationId: number, interviewId: 
   revalidatePath("/interviews");
   after(() => retryApplicationNotifications());
   return { recorded: (previous.recorded ?? 0) + 1 };
+}
+
+export type TermsState = { error?: string; saved?: number };
+
+/** HR records the Expected salary and Available from the Applicant gave at the Interview. */
+export async function saveApplicantTerms(applicationId: number, previous: TermsState, data: FormData): Promise<TermsState> {
+  try {
+    await (await applicationsForRequest()).setApplicantTerms(applicationId, {
+      expectedSalary: String(data.get("expectedSalary") ?? ""),
+      availableFrom: String(data.get("availableFrom") ?? ""),
+    });
+  } catch (error) {
+    if (!(error instanceof ApplicationError)) throw error;
+    if (error.reason === "denied") redirect(NO_ACCESS_PATH);
+    if (error.reason === "invalid") redirect(LOGIN_PATH);
+    return { error: error.reason === "validation" ? "Enter a whole salary of up to 6 digits and/or a start date from today." : MESSAGES[error.reason] };
+  }
+  revalidatePath(`/applicants/${applicationId}`);
+  return { saved: (previous.saved ?? 0) + 1 };
 }
