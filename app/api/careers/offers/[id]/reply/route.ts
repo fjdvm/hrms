@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { careersError, isCareersCaller, readBody, unauthorized } from "@/lib/careers-caller";
 import { careersOffersFor } from "@/lib/careers-offers";
+import { retryApplicationNotifications } from "@/lib/application-notifications";
 import { deliverOfferEmails } from "@/lib/offer-emails";
 import { deliverStaffNotifications } from "@/lib/staff-notifications";
 import { OfferError } from "@/lib/offers";
@@ -15,6 +16,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch (error) {
     return careersError(error);
   }
-  after(async () => { await deliverOfferEmails(); await deliverStaffNotifications(); });
+  after(async () => { await retryApplicationNotifications(); await deliverOfferEmails(); await deliverStaffNotifications(); });
   return Response.json({ ok: true }, { headers: { "Cache-Control": "private, no-store" } });
 }

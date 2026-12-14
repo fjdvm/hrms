@@ -56,6 +56,7 @@ export async function rejectApplication(applicationId: number, fromStage: Applic
     if (error.reason === "invalid") redirect(LOGIN_PATH);
     return { error: REJECT_MESSAGES[error.reason] };
   }
+  after(() => retryApplicationNotifications());
   revalidatePath(`/applicants/${applicationId}`);
   revalidatePath("/applicants");
   return {};
@@ -82,6 +83,7 @@ export async function moveApplication(applicationId: number, fromStage: Applicat
     if (error.reason === "invalid") redirect(LOGIN_PATH);
     return { error: MOVE_MESSAGES[error.reason] };
   }
+  after(() => retryApplicationNotifications());
   revalidatePath(`/applicants/${applicationId}`);
   revalidatePath("/applicants");
   return {};
