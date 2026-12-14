@@ -24,6 +24,7 @@ export function DeadlinePicker({
   const [open, setOpen] = useState(false);
   // Parsed at local noon so the day never shifts with the time zone.
   const selected = value ? new Date(`${value}T12:00:00`) : undefined;
+  const today = new Date(new Date().setHours(0, 0, 0, 0));
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
@@ -48,6 +49,7 @@ export function DeadlinePicker({
       <PopoverContent className="w-auto p-sm" align="start">
         <Calendar
           mode="single"
+          disabled={{ before: today }}
           selected={selected}
           defaultMonth={selected}
           onSelect={(day) => {

@@ -37,5 +37,19 @@ export function scheduleFromForm(data: FormData): { text: string | null; invalid
   const values = { workDays: field(data, "workDays"), shiftStart: field(data, "shiftStart"), shiftEnd: field(data, "shiftEnd") };
   if (!values.workDays && !values.shiftStart && !values.shiftEnd) return { text: field(data, "workSchedule") || null, invalid: false };
   const { schedule } = readSchedule(values);
-  return schedule ? { text: scheduleSummary(schedule), invalid: false } : { text: null, invalid: true };
+  if (!schedule || postingShiftError(values.shiftStart, values.shiftEnd)) return { text: null, invalid: true };
+  return { text: scheduleSummary(schedule), invalid: false };
+}
+
+const minutesOf = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
+
+/** The client has no night shifts: the shift starts in the morning, ends in the afternoon or evening, and is at most 9 hours long. Blank when it fits. */
+export function postingShiftError(start: string, end: string): string {
+  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return "";
+  const from = minutesOf(start);
+  const to = minutesOf(end);
+  if (from >= 12 * 60) return "The start time must be in the morning (AM).";
+  if (to < 12 * 60) return "The end time must be in the afternoon or evening (PM).";
+  if (to - from > 9 * 60) return "A shift can be at most 9 hours long.";
+  return "";
 }

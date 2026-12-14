@@ -1,3 +1,4 @@
+import { documentNameError } from "./job-posting-text-rules";
 import { scheduleFromForm } from "./posting-schedule";
 import type { JobPostingFields, JobPostingStatus, JobTemplateFields } from "./job-postings";
 
@@ -98,6 +99,8 @@ export function addRequiredDocument(
 ): { documents: string[] } | { error: string } {
   const trimmed = name.trim();
   if (!trimmed) return { error: "Enter a document name." };
+  const invalid = documentNameError(trimmed);
+  if (invalid) return { error: invalid };
   if (documents.some((document) => document.toLowerCase() === trimmed.toLowerCase())) {
     return { error: "That document is already listed." };
   }

@@ -65,15 +65,18 @@ const fieldColumns = {
 } as const;
 const postingFieldColumns = { ...fieldColumns, responsibilities: "responsibilities", benefits: "benefits" } as const;
 
-// Match the positive PostgreSQL integer range before sending values to the driver.
+/** Openings are 1–99 (two digits) and a monthly salary is a whole number of up to five digits (QA, final defense). */
+export const MAX_OPENINGS = 99;
+export const MAX_SALARY = 99_999;
+
 function invalidOpenings(value: number | null | undefined): boolean {
   return value !== undefined && value !== null &&
-    (!Number.isInteger(value) || value <= 0 || value > 2_147_483_647);
+    (!Number.isInteger(value) || value <= 0 || value > MAX_OPENINGS);
 }
 
 function validatePostingOpenings(fields: Partial<JobPostingFields>) {
   if (invalidOpenings(fields.openings)) {
-    throw new JobPostingError("validation", { openings: "openings must be a positive integer" });
+    throw new JobPostingError("validation", { openings: "openings must be a whole number from 1 to 99" });
   }
 }
 
@@ -85,8 +88,8 @@ function validateSalary(fields: Partial<JobTemplateFields>, ErrorType: SalaryErr
   const errors: Partial<Record<"salaryFrom" | "salaryTo", string>> = {};
   for (const field of ["salaryFrom", "salaryTo"] as const) {
     const value = fields[field];
-    if (value !== undefined && value !== null && (typeof value !== "number" || !Number.isFinite(value) || value < 0)) {
-      errors[field] = "salary must be a finite non-negative number";
+    if (value !== undefined && value !== null && (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_SALARY)) {
+      errors[field] = "salary must be a whole number of up to 5 digits";
     }
   }
   if (Object.keys(errors).length) throw new ErrorType("validation", errors);
@@ -305,10 +308,10 @@ export function jobPostingsFor(sessionHandle: string | undefined, db: PostingDat
       await authorize();
       return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source = 'pos' ORDER BY lower(name)`)).rows.map((row) => row.name);
     },
-    /** The open workplaces a role that is not a POS role can be placed at: HRMS sites first, then POS stores and bazaars (the "Custom" choice adds to this list). Every open workplace is offered, so the dropdown is never empty while the POS list is loaded. */
+    /** The open workplaces a role that is not a POS role can be placed at: HRMS-owned sites only (main kitchen, offices); POS stores and bazaars are for POS roles (QA, final defense). The "Custom" choice still adds to this list. */
     async siteNames(): Promise<string[]> {
       await authorize();
-      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active ORDER BY (source = 'pos'), lower(name)`)).rows.map((row) => row.name);
+      return (await db.query<{ name: string }>(`SELECT name FROM public.hrms_workplaces WHERE is_active AND source <> 'pos' ORDER BY lower(name)`)).rows.map((row) => row.name);
     },
     async deleteDraft(id: string): Promise<void> {
       await authorize();
@@ -368,7 +371,7 @@ export function jobTemplatesFor(sessionHandle: string | undefined, db: PostingDa
     async create(fields: Partial<JobTemplateFields>): Promise<JobTemplate> {
       const staff = await authorize();
       validateSalary(fields, JobTemplateError);
-      if (invalidOpenings(fields.openings)) throw new JobTemplateError("validation", { openings: "openings must be a positive integer" });
+      if (invalidOpenings(fields.openings)) throw new JobTemplateError("validation", { openings: "openings must be a whole number from 1 to 99" });
       return (await salaryMutation<JobTemplate>(db, staff, "job_template.created",
         `INSERT INTO public.job_templates
           (id, title, department, employment_type, location, description, requirements,
@@ -382,7 +385,7 @@ export function jobTemplatesFor(sessionHandle: string | undefined, db: PostingDa
     async edit(id: string, fields: Partial<JobTemplateFields>): Promise<JobTemplate> {
       const staff = await authorize();
       validateSalary(fields, JobTemplateError);
-      if (invalidOpenings(fields.openings)) throw new JobTemplateError("validation", { openings: "openings must be a positive integer" });
+      if (invalidOpenings(fields.openings)) throw new JobTemplateError("validation", { openings: "openings must be a whole number from 1 to 99" });
       const values: unknown[] = [id];
       const updates: string[] = [`required_documents = ${normalisedDocuments("required_documents")}`];
       for (const field of Object.keys(postingFieldColumns) as (keyof typeof postingFieldColumns)[]) {

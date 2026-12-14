@@ -1,7 +1,8 @@
 "use client";
 
+import { useState } from "react";
 import { WorkSchedulePicker } from "@/components/hiring/work-schedule-picker";
-import { parseScheduleSummary } from "@/lib/posting-schedule";
+import { parseScheduleSummary, postingShiftError } from "@/lib/posting-schedule";
 import { scheduleFormValues } from "@/lib/work-schedule";
 
 /**
@@ -11,9 +12,17 @@ import { scheduleFormValues } from "@/lib/work-schedule";
 export function PostingScheduleField({ saved }: { saved: string | null | undefined }) {
   const schedule = parseScheduleSummary(saved);
   const earlier = saved?.trim() && !schedule ? saved.trim() : null;
+  const [shiftError, setShiftError] = useState("");
+  // Checked as the times change, not on Save.
+  const check = (event: React.ChangeEvent<HTMLDivElement>) => {
+    const form = (event.target as HTMLElement).closest("form");
+    const read = (name: string) => String((form?.elements.namedItem(name) as HTMLInputElement | null)?.value ?? "");
+    setShiftError(postingShiftError(read("shiftStart"), read("shiftEnd")));
+  };
   return (
-    <div className="flex flex-col gap-[8px]">
+    <div className="flex flex-col gap-[8px]" onChange={check}>
       <WorkSchedulePicker value={schedule ? scheduleFormValues(schedule) : null} idPrefix="posting-schedule" />
+      {shiftError && <p role="alert" className="text-xs text-destructive">{shiftError}</p>}
       {earlier && (
         <>
           <input type="hidden" name="workSchedule" value={earlier} />

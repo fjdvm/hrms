@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { startTransition, useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Sparkles, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -194,10 +194,11 @@ function PesoInput({
         id={name}
         name={name}
         {...invalid}
-        type="number"
-        inputMode="decimal"
-        min={0}
-        step="any"
+        type="text"
+        inputMode="numeric"
+        pattern="[0-9]{1,5}"
+        maxLength={5}
+        onInput={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "").slice(0, 5); }}
         placeholder={placeholder}
         className={cn(controlClass, "pl-[30px]")}
         defaultValue={defaultValue ?? ""}
@@ -238,10 +239,12 @@ function TemplateSection({ defaultName, error, initial }: { defaultName?: string
 
 const ERROR_TEXT: Record<string, string> = {
   deadline: "Choose a deadline in the future.",
-  openings: "Enter a whole number of 1 or more (up to 2,147,483,647).",
-  salaryFrom: "Enter a salary of 0 or more that is not above Salary to.",
-  salaryTo: "Enter a salary of 0 or more that is not below Salary from.",
-  templateName: "Enter a name for the template.",
+  openings: "Enter a whole number from 1 to 99.",
+  salaryFrom: "Enter up to 5 digits, not above Salary to.",
+  salaryTo: "Enter up to 5 digits, not below Salary from.",
+  templateName: "Enter a short name for the template (letters and numbers, up to 60 characters).",
+  screeningCriteria: "Use up to 10 short lines of plain text (15 words each).",
+  requiredDocuments: "Use a short plain-text document name (up to 60 characters).",
   workSchedule: "Choose the working days and a start and end time, with the end after the start.",
 };
 
@@ -271,6 +274,14 @@ export function JobPostingForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [title, setTitle] = useState(posting?.title ?? "");
   const [location, setLocation] = useState(posting?.location ?? "");
+  // Switching between a POS role and any other role drops a Location that belongs to the other kind (a POS branch never stays on a non-POS role).
+  const posKind = isPosRole(title);
+  const lastKind = useRef(posKind);
+  useEffect(() => {
+    if (lastKind.current === posKind) return;
+    lastKind.current = posKind;
+    setLocation((current) => (posKind ? (workplaces?.includes(current) ? current : "") : (workplaces?.includes(current) && !sites?.includes(current) ? "" : current)));
+  }, [posKind, workplaces, sites]);
   const [aiNote, setAiNote] = useState(false);
   const [templateChoice, setTemplateChoice] = useState<{ saveAsTemplate: boolean; templateName: string }>();
   const offerDrafter = Boolean(canDraftWithAi) && !readOnly && !published;
@@ -381,17 +392,19 @@ export function JobPostingForm({
               <Field name="employmentType" label="Employment type" required error={errors.employmentType}>
                 <EmploymentType value={values?.employmentType} invalid={invalid("employmentType")} />
               </Field>
-              <div className="grid gap-md sm:grid-cols-2">
+              <div className="flex">
                 <Field name="openings" label="Openings" error={errors.openings}>
                   <Input
                     id="openings"
                     name="openings"
                     {...invalid("openings")}
-                    type="number"
-                    min={1}
-                    step={1}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]{1,2}"
+                    maxLength={2}
+                    onInput={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "").slice(0, 2); }}
                     placeholder="1"
-                    className={controlClass}
+                    className={cn(controlClass, "w-[88px]")}
                     defaultValue={values?.openings ?? ""}
                   />
                 </Field>
