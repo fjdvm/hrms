@@ -1,4 +1,5 @@
 // Offer terms and their rules. No database or server imports, so the Draft form (a client component) can use it.
+import { shiftError } from "./shift-rule";
 import { scheduleProblems, type WorkSchedule } from "./work-schedule";
 
 export const OFFER_STATUSES = ["Draft", "Sent", "Accepted", "Declined"] as const;
@@ -44,6 +45,11 @@ export function termsProblems(terms: unknown, today = manilaToday()): Partial<Re
   if (schedule.days) problems.workDays = schedule.days;
   if (schedule.start) problems.shiftStart = schedule.start;
   if (schedule.end) problems.shiftEnd = schedule.end;
+  else if (!schedule.start) {
+    const { start, end } = workSchedule as { start: string; end: string };
+    const shift = shiftError(start, end);
+    if (shift) problems.shiftEnd = shift;
+  }
   if (!PROBATION_PERIODS.includes(probation as ProbationPeriod)) problems.probation = "Choose a probation period.";
   if (typeof reportsTo !== "string" || reportsTo.trim() === "") problems.reportsTo = "Choose who they report to.";
   return problems;

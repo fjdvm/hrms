@@ -8,7 +8,7 @@ let db: PGlite;
 let portal: FakePortal;
 let handle: string;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const names = async (): Promise<string[] | null> => ["Paolo Garcia", "Liza Bautista"];
 const offers = (sessionHandle: string | undefined = handle, staffNames = names) => offersFor(sessionHandle, db, staffNames);
 

@@ -21,7 +21,8 @@ import { DraftWithAiButton } from "./draft-with-ai";
 import { RequiredDocuments } from "./required-documents";
 import { RoleSelect } from "./role-select";
 import { SitePicker } from "@/components/workplaces/site-picker";
-import { PostingScheduleField } from "./posting-schedule-field";
+import { Field, Section, controlClass } from "./form-parts";
+import { PaySchedule } from "./pay-schedule";
 import { DEPARTMENTS } from "@/lib/departments";
 import { isPosRole } from "@/lib/pos-roles";
 import type { AddRoleResult } from "@/lib/job-roles-store";
@@ -61,68 +62,9 @@ type Props = {
 
 const noAction = async (): Promise<FormState> => ({});
 
-const controlClass =
-  "h-auto rounded-lg border-[#e4e4e7] bg-white px-[12px] py-[10px] text-sm text-[#18181b] shadow-none placeholder:text-[#a1a1aa] focus-visible:border-[#8b5cf6] aria-[invalid=true]:border-destructive";
 const textareaClass = "min-h-0 resize-y leading-[21px]";
 const buttonClass = "h-auto rounded-lg px-4 py-[9px] font-medium shadow-none";
 
-function Field({
-  name,
-  label,
-  error,
-  required,
-  children,
-}: {
-  name: string;
-  label: string;
-  error?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-[6px]">
-      <Label htmlFor={name} className="gap-[3px] text-[13px] font-medium text-[#27272a]">
-        {label}
-        {required && <span className="text-[#dc2626]"> *</span>}
-      </Label>
-      {children}
-      {error && (
-        <p id={`${name}-error`} className="text-xs text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function Section({
-  title,
-  description,
-  action,
-  className,
-  children,
-}: {
-  title: string;
-  /** Extra classes on the card, e.g. `flex-1` to fill its column. */
-  className?: string;
-  description?: string;
-  /** A control in the card header, beside the title. */
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className={`flex flex-col gap-[14px] rounded-xl border bg-card px-[20px] py-[18px] ${className ?? ""}`}>
-      <div className="flex items-start justify-between gap-sm">
-        <div className="flex flex-col gap-[2px]">
-          <h2 className="text-[15px] font-semibold text-[#18181b]">{title}</h2>
-          {description && <p className="text-xs text-[#71717a]">{description}</p>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function CheckRow({
   children,
@@ -170,39 +112,6 @@ function EmploymentType({
           {type}
         </label>
       ))}
-    </div>
-  );
-}
-
-function PesoInput({
-  name,
-  invalid,
-  defaultValue,
-  placeholder,
-}: {
-  name: string;
-  invalid: Record<string, unknown>;
-  defaultValue?: number | null;
-  placeholder: string;
-}) {
-  return (
-    <div className="relative">
-      <span className="pointer-events-none absolute inset-y-0 left-[12px] flex items-center text-sm text-[#71717a]">
-        ₱
-      </span>
-      <Input
-        id={name}
-        name={name}
-        {...invalid}
-        type="text"
-        inputMode="numeric"
-        pattern="[0-9]{1,5}"
-        maxLength={5}
-        onInput={(event) => { event.currentTarget.value = event.currentTarget.value.replace(/\D/g, "").slice(0, 5); }}
-        placeholder={placeholder}
-        className={cn(controlClass, "pl-[30px]")}
-        defaultValue={defaultValue ?? ""}
-      />
     </div>
   );
 }
@@ -489,30 +398,7 @@ export function JobPostingForm({
             </Section>
           </div>
           <div className="flex min-w-0 flex-col gap-md">
-            <Section title="Pay & schedule">
-              <div className="grid gap-[12px] sm:grid-cols-2">
-                <Field name="salaryFrom" label="Salary from" error={errors.salaryFrom}>
-                  <PesoInput
-                    name="salaryFrom"
-                    placeholder="Min"
-                    invalid={invalid("salaryFrom")}
-                    defaultValue={values?.salaryFrom}
-                  />
-                </Field>
-                <Field name="salaryTo" label="Salary to" error={errors.salaryTo}>
-                  <PesoInput
-                    name="salaryTo"
-                    placeholder="Max"
-                    invalid={invalid("salaryTo")}
-                    defaultValue={values?.salaryTo}
-                  />
-                </Field>
-              </div>
-              <p className="text-xs text-[#71717a]">Monthly. Leave blank to hide the salary on the careers page.</p>
-              <Field name="workSchedule" label="Work schedule" error={errors.workSchedule}>
-                <PostingScheduleField saved={values?.workSchedule} />
-              </Field>
-            </Section>
+            <PaySchedule errors={errors} invalid={invalid} values={values} salaryFrom={posting?.salaryFrom} />
             <Section title="Applications">
               {!template && (
                 <Field name="deadline" label="Application deadline" error={errors.deadline}>

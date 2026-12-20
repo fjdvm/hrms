@@ -8,7 +8,7 @@ let db: PGlite;
 let portal: FakePortal;
 let handle: string;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const names = async (): Promise<string[] | null> => ["Paolo Garcia", "Liza Bautista"];
 const offers = (sessionHandle: string | undefined = handle, staffNames = names) => offersFor(sessionHandle, db, staffNames);
 
@@ -77,7 +77,7 @@ const shiftOf = async (employeeId: number) => (await db.query<{ schedule: string
 it("copies a structured Work schedule to the Employee's shift fields", async () => {
   const { id } = await acceptedOffer();
   const { employeeId } = await offers().hire(id);
-  expect(await shiftOf(employeeId)).toEqual({ schedule: "Mon–Sat · 6:00 AM – 2:00 PM", start: "06:00", end: "14:00", days: [1, 2, 3, 4, 5, 6] });
+  expect(await shiftOf(employeeId)).toEqual({ schedule: "Mon–Sat · 6:00 AM – 3:00 PM", start: "06:00", end: "15:00", days: [1, 2, 3, 4, 5, 6] });
 });
 
 it("hires an Offer with only old schedule text exactly as before, with the shift left empty", async () => {

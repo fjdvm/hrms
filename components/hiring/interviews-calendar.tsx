@@ -206,12 +206,16 @@ export function InterviewsCalendar({ state, title, interviews: serverInterviews,
             {jobs.map((job) => <SelectItem key={job.id} value={job.id}>{job.title}</SelectItem>)}
           </FilterSelect>
           <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-          <FilterChip pressed={filters.type === "online"} onClick={() => filter({ type: filters.type === "online" ? undefined : "online" })}><Video className="size-3.5" />Online</FilterChip>
-          <FilterChip pressed={filters.type === "in-person"} onClick={() => filter({ type: filters.type === "in-person" ? undefined : "in-person" })}><MapPin className="size-3.5" />In person</FilterChip>
+          <div role="group" aria-label="Interview type" className="flex shrink-0 items-center gap-2">
+            <FilterChip pressed={filters.type === "online"} onClick={() => filter({ type: filters.type === "online" ? undefined : "online" })}><Video className="size-3.5" />Online</FilterChip>
+            <FilterChip pressed={filters.type === "in-person"} onClick={() => filter({ type: filters.type === "in-person" ? undefined : "in-person" })}><MapPin className="size-3.5" />In person</FilterChip>
+          </div>
           <span className="mx-1 h-6 w-px bg-border" aria-hidden />
-          {(Object.keys(PHASE_LABELS) as CalendarPhase[]).map((phase) => (
-            <FilterChip key={phase} pressed={filters.status === phase} onClick={() => filter({ status: filters.status === phase ? undefined : phase })}>{PHASE_LABELS[phase]}</FilterChip>
-          ))}
+          <div role="group" aria-label="Interview status" className="flex shrink-0 items-center gap-2">
+            {(Object.keys(PHASE_LABELS) as CalendarPhase[]).map((phase) => (
+              <FilterChip key={phase} pressed={filters.status === phase} onClick={() => filter({ status: filters.status === phase ? undefined : phase })}>{PHASE_LABELS[phase]}</FilterChip>
+            ))}
+          </div>
           {filtered && <ClearFilters onClick={clear} />}
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { readSchedule, scheduleSummary, type WorkSchedule } from "./work-schedule";
+import { shiftError } from "./shift-rule";
 import { WEEKDAYS } from "./validators/weekdays";
 
 /**
@@ -41,15 +42,5 @@ export function scheduleFromForm(data: FormData): { text: string | null; invalid
   return { text: scheduleSummary(schedule), invalid: false };
 }
 
-const minutesOf = (time: string) => { const [h, m] = time.split(":").map(Number); return h * 60 + m; };
-
-/** The client has no night shifts: the shift starts in the morning, ends in the afternoon or evening, and is at most 9 hours long. Blank when it fits. */
-export function postingShiftError(start: string, end: string): string {
-  if (!/^\d{2}:\d{2}$/.test(start) || !/^\d{2}:\d{2}$/.test(end)) return "";
-  const from = minutesOf(start);
-  const to = minutesOf(end);
-  if (from >= 12 * 60) return "The start time must be in the morning (AM).";
-  if (to < 12 * 60) return "The end time must be in the afternoon or evening (PM).";
-  if (to - from > 9 * 60) return "A shift can be at most 9 hours long.";
-  return "";
-}
+/** A Job Posting shift: see `shiftError`. */
+export const postingShiftError = shiftError;

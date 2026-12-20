@@ -37,7 +37,11 @@ export function Tour({ steps, replay = false, whatsNew = false, onClose }: { ste
   const measure = useCallback(() => {
     const next = { width: window.innerWidth, height: window.innerHeight };
     setViewport(next);
-    const boxes = [...document.querySelectorAll(`[data-tour="${step.target}"]`)].map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
+    const targets = [...document.querySelectorAll(`[data-tour="${step.target}"]`)];
+    // The sidebar scrolls on a short screen: bring the area into view first, or Training and Performance are measured below the fold and outlined wrong.
+    targets[0]?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    targets[targets.length - 1]?.scrollIntoView?.({ block: "nearest", behavior: "instant" });
+    const boxes = targets.map((el) => el.getBoundingClientRect()).filter((box) => box.width > 0);
     const around = union(boxes.map((box) => ({ x: box.x, y: box.y, width: box.width, height: box.height })));
     setHole(around ? spotlight(around, next) : null);
     const own = callout.current?.getBoundingClientRect();

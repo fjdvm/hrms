@@ -5,7 +5,7 @@ import { database, type Database } from "./database";
 import { deliverAuditEvents } from "./audit";
 import { hiredEmail } from "./offer-reply";
 import { accessFor } from "./portal/access";
-import { listStaffNames } from "./portal/client";
+import { listManagerNames } from "./portal/client";
 import { isValidDate } from "./offer-terms";
 import { insertDraft, updateDraft } from "./offer-draft-write";
 import { changeDraftWorkplace, checkOfferWorkplace, offerWorkplaceNames } from "./offer-workplace";
@@ -210,8 +210,8 @@ export async function readChecklist(db: Database, id: number): Promise<OfferChec
         COALESCE((SELECT c.documents_snapshot FROM public.applications c WHERE c.id = o.application_id), '[]'::jsonb) AS snapshot
       FROM public.hrms_offers o JOIN public.hrms_all_applications a ON a.id = o.application_id WHERE o.id = $1`, [id]);
     if (!rows[0]) throw new OfferError("not-found");
-    const { rows: stored } = await db.query<{ type: DocumentType; status: "Requested" | "Submitted"; dueDate: string | null; fileName: string | null }>(`
-      SELECT document_type AS type, status, due_date::text AS "dueDate", file_name AS "fileName"
+    const { rows: stored } = await db.query<{ type: DocumentType; status: "Requested" | "Submitted"; dueDate: string | null; fileName: string | null; fileId: string | null }>(`
+      SELECT document_type AS type, status, due_date::text AS "dueDate", file_name AS "fileName", file_id AS "fileId"
       FROM public.hrms_offer_documents WHERE offer_id = $1`, [id]);
     const { applicationId, status, stage, forfeited, snapshot } = rows[0];
     const items = PRE_EMPLOYMENT_DOCUMENTS.map((document): OfferDocument => {
@@ -219,7 +219,7 @@ export async function readChecklist(db: Database, id: number): Promise<OfferChec
       const row = stored.find((item) => item.type === document.type);
       if (row) {
         return { ...base, status: row.status, dueDate: row.dueDate, source: row.status === "Submitted" ? "upload" : null,
-          file: row.status === "Submitted" ? { name: row.fileName ?? document.label, downloadUrl: null } : null };
+          file: row.status === "Submitted" ? { name: row.fileName ?? document.label, downloadUrl: row.fileId ? `/api/offers/${id}/documents/${document.type}` : null } : null };
       }
       const sent = snapshot.find((item) => matchDocumentType(item.requiredFor, item.name) === document.type);
       if (sent) {
@@ -235,7 +235,7 @@ export async function readChecklist(db: Database, id: number): Promise<OfferChec
 }
 
 /** Server-side boundary. Recheck the Portal on every operation, including repeated reads. */
-export function offersFor(sessionHandle: string | undefined, db: Database = database, staffNames: () => Promise<string[] | null> = listStaffNames) {
+export function offersFor(sessionHandle: string | undefined, db: Database = database, staffNames: () => Promise<string[] | null> = listManagerNames) {
   async function authorise() {
     const access = await accessFor(sessionHandle).check("Offers");
     if (access.decision !== "allowed") throw new OfferError(access.decision);

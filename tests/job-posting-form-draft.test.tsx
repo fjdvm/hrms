@@ -195,8 +195,8 @@ describe("Use this draft", () => {
     expect(screen.getByRole("combobox", { name: /Location/ }).textContent).toBe("Cainta branch");
     expect((screen.getByLabelText("Part-time") as HTMLInputElement).checked).toBe(true);
     expect(field("openings").value).toBe("3");
-    expect(field("salaryFrom").value).toBe("15000");
-    expect(field("salaryTo").value).toBe("18000");
+    expect(field("salaryFrom").value).toBe("15,000");
+    expect(field("salaryTo").value).toBe("18,000");
     expect((screen.getByLabelText("Start time") as HTMLInputElement).value).toBe("09:00");
     expect((screen.getByLabelText("End time") as HTMLInputElement).value).toBe("18:00");
     expect(document.querySelector<HTMLInputElement>('input[name="workDays"]')?.value).toBe("1,2,3,4,5,6");

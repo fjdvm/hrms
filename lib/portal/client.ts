@@ -1,4 +1,5 @@
 import { portalConfig } from "./config";
+import { onlyRole } from "./role-filter";
 
 export type Staff = {
   /** Portal user id; older Portal deployments omit it, so username remains available. */
@@ -154,21 +155,22 @@ export async function listStaffNames(): Promise<string[] | null> {
 }
 
 /** Named directory for Interviewer selection. Missing names are a contract failure, never usernames. */
-export async function listModuleStaff(module: string): Promise<{ id: string; name: string }[] | null> {
+export async function listModuleStaff(module: string, options: { role?: string } = {}): Promise<{ id: string; name: string }[] | null> {
   const response = await postJson("/api/integrations/recipients", {});
   if (!response?.ok) return null;
   const body: unknown = await response.json().catch(() => null);
   if (!body || typeof body !== "object" || !("staff" in body) || !Array.isArray(body.staff)) return null;
-  const staff: { id: string; name: string }[] = [];
+  const staff: { id: string; name: string; role?: string }[] = [];
   for (const member of body.staff) {
     if (!member || typeof member !== "object" || !Array.isArray(member.modules)
       || !member.modules.every((value: unknown) => typeof value === "string")) return null;
     if (!member.modules.includes(module)) continue;
     if (typeof member.id !== "string" || !member.id.trim() || typeof member.name !== "string" || !member.name.trim()) return null;
     if (staff.some(existing => existing.id === member.id)) return null;
-    staff.push({ id: member.id, name: member.name.trim() });
+    staff.push({ id: member.id, name: member.name.trim(), ...(typeof member.role === "string" ? { role: member.role } : {}) });
   }
-  return staff.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  const eligible = options.role ? onlyRole(staff, options.role) : staff;
+  return eligible.map(({ id, name }) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 }
 
 /**
@@ -183,4 +185,17 @@ export async function listStaffDirectory(ids?: readonly string[]): Promise<{ id:
   if (!body || typeof body !== "object" || !("staff" in body) || !Array.isArray(body.staff)) return null;
   return body.staff.flatMap((member: { id?: unknown; name?: unknown }) =>
     member && typeof member.id === "string" && member.id.trim() && typeof member.name === "string" && member.name.trim() ? [{ id: member.id, name: member.name.trim() }] : []);
+}
+
+/** Names of the Staff whose Portal role is HRMS Manager, for an Offer's "Reports to". `null` means the Portal could not answer. */
+export async function listManagerNames(): Promise<string[] | null> {
+  const response = await postJson("/api/integrations/recipients", {});
+  if (!response?.ok) return null;
+  const body = (await response.json().catch(() => null)) as { staff?: { name?: unknown; username?: unknown; role?: unknown }[] } | null;
+  if (!Array.isArray(body?.staff)) return null;
+  const members = body.staff.flatMap((member) => {
+    const name = typeof member.name === "string" && member.name.trim() ? member.name.trim() : typeof member.username === "string" ? member.username.trim() : "";
+    return name ? [{ name, ...(typeof member.role === "string" ? { role: member.role } : {}) }] : [];
+  });
+  return [...new Set(onlyRole(members).map((member) => member.name))].sort((a, b) => a.localeCompare(b));
 }

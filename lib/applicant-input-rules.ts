@@ -43,11 +43,20 @@ export function addressError(value: string): string {
   return text.length > ADDRESS_MAX ? `The address is limited to ${ADDRESS_MAX} characters.` : "";
 }
 
-/** A whole monthly amount of up to six digits. */
-export function expectedSalaryError(value: string): string {
-  const text = value.trim();
+/** The pay a Job Posting advertises, monthly in whole pesos; either end can be unset. */
+export type SalaryRange = { from: number | null; to: number | null };
+
+const pesos = (amount: number) => `₱${amount.toLocaleString("en-US")}`;
+
+/** A whole monthly amount of up to six digits (commas allowed, as typed). With the job's pay range, it must also fit between Salary from and Salary to. */
+export function expectedSalaryError(value: string, range?: SalaryRange): string {
+  const text = value.trim().replace(/,/g, "");
   if (!text) return "Enter the expected salary.";
-  return new RegExp(`^\\d{1,${EXPECTED_SALARY_MAX_DIGITS}}$`).test(text) ? "" : `Enter a whole amount of up to ${EXPECTED_SALARY_MAX_DIGITS} digits.`;
+  if (!new RegExp(`^\\d{1,${EXPECTED_SALARY_MAX_DIGITS}}$`).test(text)) return `Enter a whole amount of up to ${EXPECTED_SALARY_MAX_DIGITS} digits.`;
+  const amount = Number(text);
+  if (range?.to != null && amount > range.to) return `The expected salary can't be above the job's Salary to of ${pesos(range.to)}.`;
+  if (range?.from != null && amount < range.from) return `The expected salary can't be below the job's Salary from of ${pesos(range.from)}.`;
+  return "";
 }
 
 /** Today as `YYYY-MM-DD` in the local calendar, the earliest a start date can be. */
