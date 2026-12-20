@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 import { BackLink, CardTitle, PAGE, PageHeader, ProfileColumns } from "@/components/hiring/parts";
 import { ApplicationError, type ApplicationProfile } from "@/lib/applications";
 import type { Interviewer } from "@/lib/interviewers";
+import { RescheduleRequestNotice } from "@/components/hiring/reschedule-request-notice";
+import { database } from "@/lib/database";
+import { readRescheduleRequests } from "@/lib/reschedule-requests";
 import { ApplicantTermsForm } from "@/components/hiring/applicant-terms-form";
 import { CareersProfileDetails } from "@/components/hiring/careers-profile-details";
 import { STAGE_BADGE, canReject, detailOrDash, formatAppliedFor, formatAvailableFrom, formatSalary, formatSource, trackerSteps } from "@/lib/application-view";
@@ -88,7 +91,7 @@ function ApplicationDetails({ profile }: { profile: ApplicationProfile }) {
         <Detail label="Source" value={formatSource(profile.source, profile.referredBy)} />
       </dl>
       <CareersProfileDetails snapshot={profile.snapshot} />
-      <ApplicantTermsForm applicationId={profile.id} expectedSalary={profile.expectedSalary == null ? "" : String(profile.expectedSalary)} availableFrom={profile.availableFrom ?? ""} />
+      <ApplicantTermsForm applicationId={profile.id} expectedSalary={profile.expectedSalary == null ? "" : String(profile.expectedSalary)} availableFrom={profile.availableFrom ?? ""} salaryFrom={profile.postingSalaryFrom} salaryTo={profile.postingSalaryTo} />
       <ApplicationDocuments documents={profile.documents} applicantName={profile.applicantName} />
     </Card>
   );
@@ -109,6 +112,8 @@ async function Profile({ id }: { id: number }) {
     if (error instanceof ApplicationError && (error.reason === "not-found" || error.reason === "validation")) notFound();
     throw error;
   }
+  // The Applicant's own reschedule requests; best effort, so a missing table never hides the profile.
+  const rescheduleRequests = await readRescheduleRequests(database, id);
   // The previous employee banner. A failure here never hides the profile.
   let previous: FlagSummary | null = null;
   let birthday: BirthdayCheck | null = null;
@@ -145,7 +150,7 @@ async function Profile({ id }: { id: number }) {
       {hold && <HoldBanner kind="applicant" subjectId={String(id)} hold={hold} />}
       {previous && <PreviousEmployeeBanner applicationId={id} applicantName={profile.applicantName} jobTitle={profile.jobPostingTitle} flag={previous} />}
       {birthday && <BirthdayCheckNote check={birthday} />}
-      <ProfileColumns main={<><ApplicationDetails profile={profile} /><ApplicationInterviews applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} interviews={profile.interviews} /></>} aside={<><ApplicationActivity profile={profile} /><ApplicationNotes applicationId={id} notes={profile.notes} /></>} />
+      <ProfileColumns main={<><ApplicationDetails profile={profile} /><RescheduleRequestNotice requests={rescheduleRequests} /><ApplicationInterviews applicationId={id} stage={profile.stage} applicantName={profile.applicantName} applicantEmail={profile.applicantEmail} jobTitle={profile.jobPostingTitle} location={profile.location} interviewers={interviewers} interviews={profile.interviews} /></>} aside={<><ApplicationActivity profile={profile} /><ApplicationNotes applicationId={id} notes={profile.notes} /></>} />
     </ProfileInterviewsProvider>
   );
 }

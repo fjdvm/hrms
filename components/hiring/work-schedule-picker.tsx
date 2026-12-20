@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { PRESET_DAYS, SCHEDULE_PRESETS, DAY_CHIPS, presetOf, scheduleFormValues, type SchedulePreset, type WorkSchedule } from "@/lib/work-schedule";
+import { shiftError } from "@/lib/shift-rule";
 import { parseWorkingDays, serializeWorkingDays } from "@/lib/validators/weekdays";
 
 const CHIP = "rounded-full border px-[12px] py-[6px] text-sm transition-colors";
@@ -24,10 +25,12 @@ export type WorkScheduleHints = { chips?: (preset: SchedulePreset | null) => str
  * under Custom, and a start and end time. It submits `workDays` ("1,2,3"), `shiftStart` and `shiftEnd` with its form; the rules are `lib/work-schedule.ts`.
  * `value` is the schedule to start from, or the raw text a failed save left in the form.
  */
-export function WorkSchedulePicker({ value, errors = {}, idPrefix = "schedule", appearance = "pill", hints, onChange }: {
+export function WorkSchedulePicker({ value, errors = {}, idPrefix = "schedule", appearance = "pill", hints, onChange, shiftRule = false }: {
   value: WorkSchedule | WorkScheduleValues | null; errors?: WorkScheduleErrors; idPrefix?: string; appearance?: "pill" | "dialog"; hints?: WorkScheduleHints;
   /** Called with the three form values after every change, for a parent that keeps them in its own state. */
   onChange?: (values: WorkScheduleValues) => void;
+  /** Also check the shift as it is typed: morning start, afternoon end, exactly 9 hours (Offers and Job Postings; Employees are not held to it). */
+  shiftRule?: boolean;
 }) {
   const initial = value && "days" in value ? scheduleFormValues(value) : (value ?? scheduleFormValues(null));
   const [days, setDays] = useState<number[]>(parseWorkingDays(initial.workDays) ?? []);
@@ -46,17 +49,19 @@ export function WorkSchedulePicker({ value, errors = {}, idPrefix = "schedule", 
     chooseDays(PRESET_DAYS[next]);
   };
   const toggle = (day: number) => chooseDays(days.includes(day) ? days.filter((d) => d !== day) : [...days, day].sort((a, b) => a - b));
+  const live = shiftRule ? shiftError(start, end) : "";
+  const shown = (id: "shiftStart" | "shiftEnd") => errors[id] || (id === "shiftEnd" ? live : "");
   const dialog = appearance === "dialog";
   const chip = (on: boolean) => (dialog ? cn(CHIP_DIALOG, on ? CHIP_DIALOG_ON : CHIP_DIALOG_OFF) : cn(CHIP, on ? CHIP_ON : CHIP_OFF));
   const time = (id: "shiftStart" | "shiftEnd", label: string, current: string, set: (v: string) => void, hint?: string) => (
     <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
       <label htmlFor={`${idPrefix}-${id}`} className="text-xs text-zinc-500">{label}</label>
-      <div className={cn(TIME_BOX, errors[id] ? "border-destructive" : "border-zinc-200")}>
-        <input id={`${idPrefix}-${id}`} name={id} type="time" value={current} aria-invalid={errors[id] ? true : undefined}
+      <div className={cn(TIME_BOX, shown(id) ? "border-destructive" : "border-zinc-200")}>
+        <input id={`${idPrefix}-${id}`} name={id} type="time" value={current} aria-invalid={shown(id) ? true : undefined}
           onChange={(e) => { set(e.target.value); report(days, id === "shiftStart" ? e.target.value : start, id === "shiftEnd" ? e.target.value : end); }}
           className="min-w-0 flex-1 bg-transparent text-sm text-zinc-900 outline-none" />
       </div>
-      {errors[id] && <p role="alert" className="text-xs text-destructive">{errors[id]}</p>}
+      {shown(id) && <p role="alert" className="text-xs text-destructive">{shown(id)}</p>}
       {hint && <p className="text-xs text-zinc-500">{hint}</p>}
     </div>
   );

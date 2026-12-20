@@ -10,7 +10,7 @@ let portal: FakePortal;
 let both: string;
 let appsOnly: string;
 const staff = { id: "u-bea", name: "Bea Manager", username: "bea", email: "bea@example.test", role: "HRMS Manager" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const names = async (): Promise<string[] | null> => ["Paolo Garcia", "Liza Bautista"];
 const offers = () => offersFor(both, db, names);
 const people = (session = both) => previousEmployeeFor(session, db);

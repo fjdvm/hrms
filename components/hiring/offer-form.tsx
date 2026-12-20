@@ -100,6 +100,7 @@ export function OfferForm({ target, applicant, staff, initial, workplaces }: Pro
               key={state.attempt}
               value={state.values ? { workDays: state.values.workDays ?? "", shiftStart: state.values.shiftStart ?? "", shiftEnd: state.values.shiftEnd ?? "" } : (initial?.workSchedule ?? null)}
               errors={errors}
+              shiftRule
             />
             {initial && !initial.workSchedule && !state.values && <p className="text-xs text-zinc-500">Earlier text: {initial.schedule}. Choose the days and times to save.</p>}
           </div>

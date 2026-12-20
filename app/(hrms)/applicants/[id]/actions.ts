@@ -172,7 +172,7 @@ export async function saveApplicantTerms(applicationId: number, previous: TermsS
     if (!(error instanceof ApplicationError)) throw error;
     if (error.reason === "denied") redirect(NO_ACCESS_PATH);
     if (error.reason === "invalid") redirect(LOGIN_PATH);
-    return { error: error.reason === "validation" ? "Enter a whole salary of up to 6 digits and/or a start date from today." : MESSAGES[error.reason] };
+    return { error: error.reason === "validation" ? (error.detail || "Enter a whole salary of up to 6 digits and/or a start date from today.") : MESSAGES[error.reason] };
   }
   revalidatePath(`/applicants/${applicationId}`);
   return { saved: (previous.saved ?? 0) + 1 };

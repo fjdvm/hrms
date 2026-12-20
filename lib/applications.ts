@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { invitePreview, manilaParts } from "./interview-form";
 import { interviewValidation, freeInterviewSlots, TAKES_PLACE, type InterviewConflict, type FreeInterviewSlot } from "./interview-booking";
 import { listModuleStaff } from "./portal/client";
+import { HRMS_MANAGER_ROLE } from "./portal/role-filter";
 import { interviewsOnDay, isFullDay, MAX_INTERVIEWS_PER_DAY } from "./interviewer-load";
 import { INTERVIEWER_COLOURS, type Interviewer } from "./interviewers";
 import { gatewayDocumentFiles, type DocumentFiles } from "@/lib/document-files";
@@ -56,6 +57,9 @@ export type ApplicationProfile = Omit<ApplicationListItem, "nextStep"> & {
   address: string | null;
   expectedSalary: number | null;
   availableFrom: string | null;
+  /** The pay the Job Posting advertises, so Expected salary can be held to it. */
+  postingSalaryFrom: number | null;
+  postingSalaryTo: number | null;
   referredBy: string | null;
   /** What the Applicant saved on Careers when they applied; null for an Application HR entered by hand. */
   snapshot: ApplicantSnapshot | null;
@@ -225,10 +229,10 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
     if (stage !== "Interview") throw new ApplicationError("validation", "Application must be in the Interview Stage.");
     const detail = interviewValidation(input);
     if (detail) throw new ApplicationError("validation", detail);
-    const staff = await listModuleStaff("Interviews");
+    const staff = await listModuleStaff("Interviews", { role: HRMS_MANAGER_ROLE });
     if (!staff) throw new ApplicationError("unavailable");
     const interviewer = staff.find(member => member.id === input.interviewerId);
-    if (!interviewer) throw new ApplicationError("validation", "Interviewer must hold Interviews.");
+    if (!interviewer) throw new ApplicationError("validation", "Interviewer must be an HRMS Manager who holds Interviews.");
     const fullDay = await interviewsOnDay(db, manilaParts(input.startsAt).date, interviewId);
     if (isFullDay(fullDay, interviewer.id)) throw new ApplicationError("validation", `${interviewer.name} already has ${MAX_INTERVIEWS_PER_DAY} interviews that day. Choose another Interviewer or day.`);
     const { rows: applicants } = await db.query<{ applicant_name: string; job_posting_title: string }>(
@@ -267,7 +271,7 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
     async interviewers(): Promise<Interviewer[]> {
       const access = await accessFor(sessionHandle).check("Interviews");
       if (access.decision !== "allowed") throw new ApplicationError(access.decision);
-      const staff = await listModuleStaff("Interviews");
+      const staff = await listModuleStaff("Interviews", { role: HRMS_MANAGER_ROLE });
       if (!staff) throw new ApplicationError("unavailable");
       if (staff.length === 0) return [];
       try {
@@ -326,9 +330,13 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
     async setApplicantTerms(id: number, terms: { expectedSalary: string; availableFrom: string }): Promise<void> {
       const access = await accessFor(sessionHandle).check("Applications");
       if (access.decision !== "allowed") throw new ApplicationError(access.decision);
-      const salary = terms?.expectedSalary?.trim() ?? "";
+      const salary = (terms?.expectedSalary?.trim() ?? "").replace(/,/g, "");
       const from = terms?.availableFrom?.trim() ?? "";
-      if (!validId(id) || (salary && expectedSalaryError(salary)) || (from && availableFromError(from)) || (!salary && !from)) throw new ApplicationError("validation");
+      if (!validId(id) || (!salary && !from)) throw new ApplicationError("validation");
+      const range = salary ? (await db.query<{ from: number | null; to: number | null }>(`
+        SELECT j.salary_from AS "from", j.salary_to AS "to" FROM public.hrms_all_applications a JOIN public.job_postings j ON j.id = a.job_posting_id WHERE a.id = $1`, [id])).rows[0] : undefined;
+      const problem = (salary && expectedSalaryError(salary, range)) || (from && availableFromError(from));
+      if (problem) throw new ApplicationError("validation", problem);
       const { rows } = await db.query<{ application_id: number }>(`
         INSERT INTO public.hrms_application_terms (application_id, expected_salary, available_from, updated_by_name)
         SELECT id, $2::double precision, $3::date, $4 FROM public.hrms_all_applications WHERE id = $1
@@ -465,6 +473,7 @@ export function applicationsFor(sessionHandle: string | undefined, db: Database 
           a.email AS "applicantEmail", a.mobile, a.address,
           COALESCE(t.expected_salary, a.expected_salary) AS "expectedSalary", COALESCE(t.available_from::text, a.available_from) AS "availableFrom",
           a.snapshot, a.job_posting_id AS "jobPostingId", j.title AS "jobPostingTitle", j.location,
+          j.salary_from AS "postingSalaryFrom", j.salary_to AS "postingSalaryTo",
           a.created_at AS "appliedAt", a.stage, a.source, a.referred_by AS "referredBy"
         FROM (
           SELECT c.id, c.documents_snapshot, c.job_posting_id, c.created_at,

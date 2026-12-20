@@ -76,7 +76,7 @@ export function splitRequirements(requirements: string): RequirementSections {
 /** Blank means unset; anything else is sent as typed so the backend can reject it. */
 function numberFromForm(data: FormData, name: string): number | null {
   const value = text(data, name);
-  return value ? Number(value) : null;
+  return value ? Number(value.replace(/,/g, "")) : null;
 }
 
 const openingsFromForm = (data: FormData) => numberFromForm(data, "openings");

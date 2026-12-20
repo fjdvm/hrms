@@ -7,7 +7,7 @@ import { FAKE_PORTAL_URL, FAKE_SECRET, FAKE_SYSTEM, FakePortal, portalFetch } fr
 let db: PGlite;
 let handle: string;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const offers = () => offersFor(handle, db, async () => ["Paolo Garcia"]);
 const rows = async (sql: string) => (await db.query<Record<string, unknown>>(sql)).rows;
 

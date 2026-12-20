@@ -1,4 +1,5 @@
 import { deliverAnnouncements } from "./job-posting-announcements";
+import { MAX_SALARY } from "./salary-limits";
 import { auditedMutation, deliverAuditEvents } from "./audit";
 import { randomUUID } from "node:crypto";
 import { database, type Database } from "./database";
@@ -67,7 +68,7 @@ const postingFieldColumns = { ...fieldColumns, responsibilities: "responsibiliti
 
 /** Openings are 1–99 (two digits) and a monthly salary is a whole number of up to five digits (QA, final defense). */
 export const MAX_OPENINGS = 99;
-export const MAX_SALARY = 99_999;
+export { MAX_SALARY };
 
 function invalidOpenings(value: number | null | undefined): boolean {
   return value !== undefined && value !== null &&

@@ -1110,7 +1110,7 @@ it("enforces Manila weekdays, hours, type-specific locations and Interviewer eli
     [{ meetingLink: "javascript:alert(1)" }, "Online Interviews need a valid meeting link."],
     [{ type: "In person", province: "Cebu", city: "Baguio", address: "Street" }, "In person Interviews need a listed Philippine province and city or municipality, and an address."],
     [{ type: "In person", province: "Cebu", city: "Argao", address: " " }, "In person Interviews need a listed Philippine province and city or municipality, and an address."],
-    [{ interviewerId: "payroll" }, "Interviewer must hold Interviews."],
+    [{ interviewerId: "payroll" }, "Interviewer must be an HRMS Manager who holds Interviews."],
   ] as const;
   portal.directory.push({ id: "payroll", username: "pay", name: "Payroll Staff", modules: ["Performance"] });
   for (const [change, detail] of cases) {
@@ -1240,5 +1240,5 @@ it("only accepts a Interviewer who holds Interviews", async () => {
   await applicationsFor(handle, db).moveStage(id, "New", "Screening");
   await applicationsFor(handle, db).moveStage(id, "Screening", "Interview");
   portal.directory = [{ id: "bea", username: "bea", name: "Bea Santos", modules: ["Applications"] }];
-  await expect(applicationsFor(handle, db).scheduleInterview(id, "Interview", input)).rejects.toMatchObject({ reason: "validation", detail: "Interviewer must hold Interviews." });
+  await expect(applicationsFor(handle, db).scheduleInterview(id, "Interview", input)).rejects.toMatchObject({ reason: "validation", detail: "Interviewer must be an HRMS Manager who holds Interviews." });
 });

@@ -3,15 +3,16 @@ import { postingShiftError, scheduleFromForm } from "@/lib/posting-schedule";
 import { MAX_OPENINGS, MAX_SALARY } from "@/lib/job-postings";
 
 describe("job posting QA rules", () => {
-  it("allows a morning start, an afternoon end and at most 9 hours", () => {
+  it("allows a morning start, an afternoon end and exactly 9 hours", () => {
     expect(postingShiftError("08:00", "17:00")).toBe("");
     expect(postingShiftError("09:00", "18:00")).toBe("");
   });
 
-  it("refuses an afternoon start, a morning end and a shift over 9 hours", () => {
+  it("refuses an afternoon start, a morning end and any shift that is not 9 hours", () => {
     expect(postingShiftError("13:00", "20:00")).toMatch(/morning/);
     expect(postingShiftError("06:00", "11:00")).toMatch(/PM/);
-    expect(postingShiftError("07:00", "17:00")).toMatch(/9 hours/);
+    expect(postingShiftError("07:00", "17:00")).toMatch(/exactly 9 hours/);
+    expect(postingShiftError("09:00", "17:00")).toMatch(/exactly 9 hours/);
   });
 
   it("rejects such a schedule when the form is saved", () => {

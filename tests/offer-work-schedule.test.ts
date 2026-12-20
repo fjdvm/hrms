@@ -10,7 +10,7 @@ let db: PGlite;
 let portal: FakePortal;
 let handle: string;
 const staff = { name: "Ada Okafor", username: "ada", email: "ada@example.test", role: "HR Officer" };
-const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
+const terms: OfferTerms = { monthlySalary: 19000, startDate: "2099-11-03", employmentType: "Full-time", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" }, probation: "6 months", reportsTo: "Paolo Garcia" };
 const names = async (): Promise<string[] | null> => ["Paolo Garcia", "Liza Bautista"];
 const offers = (sessionHandle: string | undefined = handle, staffNames = names) => offersFor(sessionHandle, db, staffNames);
 
@@ -54,29 +54,38 @@ const stored = async (id: number) => (await db.query<{ schedule: string; days: n
 
 it("saves a preset schedule as structured values and as the summary text", async () => {
   const id = await offers().create(await seed(1), terms);
-  expect(await stored(id)).toEqual({ schedule: "Mon–Sat · 6:00 AM – 2:00 PM", days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" });
+  expect(await stored(id)).toEqual({ schedule: "Mon–Sat · 6:00 AM – 3:00 PM", days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" });
   const draft = await offers().read(id);
-  expect(draft).toMatchObject({ schedule: "Mon–Sat · 6:00 AM – 2:00 PM", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "14:00" } });
-  expect((await offers().detail(id)).schedule).toBe("Mon–Sat · 6:00 AM – 2:00 PM");
+  expect(draft).toMatchObject({ schedule: "Mon–Sat · 6:00 AM – 3:00 PM", workSchedule: { days: [1, 2, 3, 4, 5, 6], start: "06:00", end: "15:00" } });
+  expect((await offers().detail(id)).schedule).toBe("Mon–Sat · 6:00 AM – 3:00 PM");
 });
 
 it("saves a Custom schedule and rewrites the summary when it is edited", async () => {
-  const id = await offers().create(await seed(1), { ...terms, workSchedule: { days: [1, 3, 5], start: "09:30", end: "17:00" } });
-  expect((await stored(id)).schedule).toBe("Mon, Wed, Fri · 9:30 AM – 5:00 PM");
-  await offers().update(id, { ...terms, workSchedule: { days: [1, 2, 3, 4, 5], start: "08:00", end: "16:00" } });
-  expect(await stored(id)).toEqual({ schedule: "Mon–Fri · 8:00 AM – 4:00 PM", days: [1, 2, 3, 4, 5], start: "08:00", end: "16:00" });
+  const id = await offers().create(await seed(1), { ...terms, workSchedule: { days: [1, 3, 5], start: "09:30", end: "18:30" } });
+  expect((await stored(id)).schedule).toBe("Mon, Wed, Fri · 9:30 AM – 6:30 PM");
+  await offers().update(id, { ...terms, workSchedule: { days: [1, 2, 3, 4, 5], start: "08:00", end: "17:00" } });
+  expect(await stored(id)).toEqual({ schedule: "Mon–Fri · 8:00 AM – 5:00 PM", days: [1, 2, 3, 4, 5], start: "08:00", end: "17:00" });
+});
+
+it("refuses a shift that is not exactly 9 hours, on create and on edit", async () => {
+  const id = await offers().create(await seed(1), terms);
+  let extra = 10;
+  for (const workSchedule of [{ days: [1, 2], start: "09:00", end: "17:00" }, { days: [1, 2], start: "08:00", end: "19:00" }]) {
+    await expect(offers().create(await seed(++extra), { ...terms, workSchedule })).rejects.toMatchObject({ reason: "validation" });
+    await expect(offers().update(id, { ...terms, workSchedule })).rejects.toMatchObject({ reason: "validation" });
+  }
 });
 
 it("refuses a night shift, an equal start and end, and no working day, on create and on edit", async () => {
   const id = await offers().create(await seed(1), terms);
   let extra = 1;
   for (const workSchedule of [
-    { days: [1, 2], start: "22:00", end: "06:00" }, { days: [1, 2], start: "08:00", end: "08:00" }, { days: [], start: "06:00", end: "14:00" },
+    { days: [1, 2], start: "22:00", end: "06:00" }, { days: [1, 2], start: "08:00", end: "08:00" }, { days: [], start: "06:00", end: "15:00" },
   ]) {
     await expect(offers().create(await seed(++extra), { ...terms, workSchedule })).rejects.toMatchObject({ reason: "validation" });
     await expect(offers().update(id, { ...terms, workSchedule })).rejects.toMatchObject({ reason: "validation" });
   }
-  expect((await stored(id)).schedule).toBe("Mon–Sat · 6:00 AM – 2:00 PM");
+  expect((await stored(id)).schedule).toBe("Mon–Sat · 6:00 AM – 3:00 PM");
 });
 
 it("keeps the database to all-or-none days and times, in order", async () => {
@@ -101,5 +110,5 @@ it("asks a legacy Draft for the structured schedule before it can be edited", as
   await db.query(`UPDATE hrms_offers SET work_days = NULL, shift_start = NULL, shift_end = NULL, schedule = 'Mon-Sat, 6 AM-2 PM' WHERE id = $1`, [id]);
   await expect(offers().update(id, { ...terms, workSchedule: undefined } as unknown as OfferTerms)).rejects.toMatchObject({ reason: "validation" });
   await offers().update(id, terms);
-  expect((await stored(id)).schedule).toBe("Mon–Sat · 6:00 AM – 2:00 PM");
+  expect((await stored(id)).schedule).toBe("Mon–Sat · 6:00 AM – 3:00 PM");
 });

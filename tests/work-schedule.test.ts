@@ -35,7 +35,7 @@ it("reads the form's text values, or reports what is wrong", () => {
 
 it("names each wrong schedule input on the Offer form, including a night shift", () => {
   const base = { monthlySalary: "19000", startDate: "2099-11-03", employmentType: "Full-time", probation: "None", reportsTo: "Paolo Garcia" };
-  expect(readOfferForm({ ...base, workDays: "1,2", shiftStart: "06:00", shiftEnd: "14:00" }).terms?.workSchedule).toEqual({ days: [1, 2], start: "06:00", end: "14:00" });
+  expect(readOfferForm({ ...base, workDays: "1,2", shiftStart: "06:00", shiftEnd: "15:00" }).terms?.workSchedule).toEqual({ days: [1, 2], start: "06:00", end: "15:00" });
   expect(readOfferForm({ ...base, workDays: "", shiftStart: "", shiftEnd: "" }).errors).toMatchObject({ workDays: expect.any(String), shiftStart: expect.any(String), shiftEnd: expect.any(String) });
   expect(readOfferForm({ ...base, workDays: "1", shiftStart: "22:00", shiftEnd: "06:00" }).errors.shiftEnd).toBe(SCHEDULE_MESSAGES.order);
 });
